@@ -38,6 +38,7 @@ const DovaIngreso = (() => {
             <p id="login-error" class="dova-error-text" style="display:none;"></p>
           </form>
         </div>
+        <p class="dova-login-legal"><a href="/dova/terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="/dova/privacidad.html" target="_blank" rel="noopener">Privacidad</a></p>
       </div>`;
   }
   function initLogin(onSuccess) {

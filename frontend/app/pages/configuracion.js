@@ -37,6 +37,12 @@ const DovaConfiguracion = (() => {
         <button type="button" class="dova-btn-secundario" id="btn-logout-todas">Cerrar sesión en todos los dispositivos</button>
       </div>
       ${window.DovaSeguridad ? DovaSeguridad.seccionHtml() : ''}
+      ${DOVA.tienePermiso('backup.manage') ? `
+      <h3 class="dova-section-title">Tus datos</h3>
+      <div class="dova-card dova-card-clave">
+        <p class="dova-nota">Descargá todos los datos de la clínica en una planilla de Excel: pacientes, turnos, historia clínica, odontograma, presupuestos, cuotas, cobros, inventario y más, una hoja por tema. No incluye contraseñas. Queda registrado en la auditoría.</p>
+        <button type="button" class="dova-btn-secundario" id="btn-exportar-todo">Descargar todos los datos (Excel)</button>
+      </div>` : ''}
       ${window.DovaPWA ? DovaPWA.tarjetaHtml() + DovaPWA.avisosHtml() : ''}
     `;
   }
@@ -50,6 +56,14 @@ const DovaConfiguracion = (() => {
       bt.disabled = true;
       try { await DOVA.logoutTodas(); } catch (_e) { /* igual se cierra acá */ }
       location.reload();
+    });
+    const be = document.getElementById('btn-exportar-todo');
+    if (be) be.addEventListener('click', async () => {
+      const texto = be.textContent; be.disabled = true; be.textContent = 'Preparando el archivo… (puede tardar un minuto)';
+      try {
+        await DOVA.descargarPdf('/clinica/exportar-todo?formato=xlsx', `dova-todos-los-datos-${new Date().toISOString().slice(0, 10)}.xlsx`);
+        toast('Listo: el archivo se descargó', 'ok');
+      } catch (e) { toast('No se pudo descargar el archivo. Probá de nuevo en un rato.', 'error'); } finally { be.disabled = false; be.textContent = texto; }
     });
     if (window.DovaPWA) { DovaPWA.activarTarjeta(); DovaPWA.activarAvisosUI(); }
     if (window.DovaSeguridad) DovaSeguridad.activar();

@@ -20,12 +20,12 @@ const DovaPlataforma = (() => {
     const activas = clinicas.filter((c) => c.activa);
     const mensual = activas.reduce((a, c) => a + c.mensualidad, 0);
     root.innerHTML = `<div class="dova-plat">
-      <div class="dova-view-header"><h2 class="dova-view-title">Plataforma</h2><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></div>
+      <div class="dova-view-header"><h2 class="dova-view-title">Plataforma</h2><span class="dova-ext-toolbar-botones"><button type="button" class="dova-btn-secundario" data-plat-sistema>Estado del sistema</button><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></span></div>
       <p class="dova-nota">Las clínicas que usan DOVA. Acá cambiás su plan, las suspendés o anotás sus pagos. Nunca ves datos de sus pacientes.</p>
       <div class="dova-plat-resumen"><div><strong>${clinicas.length}</strong><span>clínicas</span></div><div><strong>${activas.length}</strong><span>activas</span></div><div><strong>${fmtGs(mensual)}</strong><span>por mes (activas)</span></div></div>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Clínica</th><th>Código</th><th>Plan</th><th>Mensualidad</th><th>Último mes pagado</th><th>Estado</th><th></th></tr></thead><tbody>
       ${clinicas.map((c) => `<tr>
-        <td><strong>${esc(c.nombre)}</strong><div class="dova-nota">${c.usuarios} usuarios</div></td>
+        <td><strong>${esc(c.nombre)}</strong>${c.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}<div class="dova-nota">${c.usuarios} usuarios</div></td>
         <td><code>${esc(c.slug)}</code></td>
         <td>${esc(c.nombrePlan)}${c.modulosExtra.length || c.modulosQuitar.length ? ' <span class="dova-nota">(ajustado)</span>' : ''}</td>
         <td>${c.mensualidad ? fmtGs(c.mensualidad) : '-'}</td>
@@ -34,15 +34,18 @@ const DovaPlataforma = (() => {
         <td class="dova-plat-acc">
           <button type="button" class="dova-btn-link" data-plat-plan="${c.id}">Plan</button>
           <button type="button" class="dova-btn-link" data-plat-pagos="${c.id}">Pagos</button>
+          ${c.vacia ? `<button type="button" class="dova-btn-link" data-plat-demo="${c.id}">Cargar datos de ejemplo</button>` : ''}
           ${c.activa ? `<button type="button" class="dova-btn-link" data-plat-susp="${c.id}">Suspender</button>` : `<button type="button" class="dova-btn-link" data-plat-react="${c.id}">Reactivar</button>`}
         </td></tr>`).join('')}
       </tbody></table></div></div>`;
     const por = (id) => clinicas.find((c) => c.id === Number(id));
     const recargar = () => seccion(root);
     root.querySelector('[data-plat-nueva]').addEventListener('click', () => nueva(cat, recargar));
+    root.querySelector('[data-plat-sistema]').addEventListener('click', () => sistema());
     root.querySelectorAll('[data-plat-plan]').forEach((b) => b.addEventListener('click', () => editarPlan(por(b.dataset.platPlan), cat, recargar)));
     root.querySelectorAll('[data-plat-pagos]').forEach((b) => b.addEventListener('click', () => pagos(por(b.dataset.platPagos), recargar)));
     root.querySelectorAll('[data-plat-susp]').forEach((b) => b.addEventListener('click', () => suspender(por(b.dataset.platSusp), recargar)));
+    root.querySelectorAll('[data-plat-demo]').forEach((b) => b.addEventListener('click', () => demo(por(b.dataset.platDemo), recargar)));
     root.querySelectorAll('[data-plat-react]').forEach((b) => b.addEventListener('click', async () => {
       try { await DOVA.post(`/plataforma/clinicas/${b.dataset.platReact}/reactivar`, {}); toast('Clínica reactivada', 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); }
     }));
@@ -98,6 +101,62 @@ const DovaPlataforma = (() => {
         await DOVA.put(`/plataforma/clinicas/${c.id}`, { plan: form.querySelector('#pe-plan').value, mensualidad: Number(form.querySelector('#pe-mens').value || 0), modulosExtra: sel('extra'), modulosQuitar: sel('quitar') });
         toast('Plan guardado', 'ok'); X.cerrarModal(); recargar();
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    });
+  }
+
+  // Estado del sistema: base, versión, memoria, servicios configurados y últimos errores.
+  async function sistema() {
+    const box = X.modal('Estado del sistema', '<div data-sis>Cargando…</div>', { ancho: 'ancho' });
+    const pintar = async () => {
+      const e = await DOVA.get('/plataforma/sistema');
+      const si = (v, ok = 'Configurado', no = 'Sin configurar') => (v ? X.badge(ok, 'ok') : X.badge(no, 'atencion'));
+      const horas = e.minutosEncendido >= 60 ? `${Math.floor(e.minutosEncendido / 60)} h ${e.minutosEncendido % 60} min` : `${e.minutosEncendido} min`;
+      box.querySelector('[data-sis]').innerHTML = `
+        <div class="dova-plat-resumen">
+          <div><strong>${e.base.ok ? 'Responde' : 'Sin respuesta'}</strong><span>base de datos (${e.base.ms} ms)</span></div>
+          <div><strong>${esc(horas)}</strong><span>encendido</span></div>
+          <div><strong>${e.memoriaMB} MB</strong><span>memoria</span></div>
+          <div><strong>${e.erroresDesdeInicio}</strong><span>errores desde que arrancó</span></div>
+        </div>
+        <p class="dova-nota">Versión <code>${esc(e.version)}</code>. Los errores se borran al reiniciar el servidor; el detalle completo queda en el registro de Render, buscando la referencia.</p>
+        <table class="dova-tabla"><tbody>
+          <tr><td>WhatsApp automático</td><td>${si(e.whatsapp)}</td></tr>
+          <tr><td>Correo electrónico</td><td>${si(e.correo)}</td></tr>
+          <tr><td>Avisos al celular (push)</td><td>${si(e.avisosPush)}</td></tr>
+          <tr><td>Cobro online (Pagopar)</td><td>${si(e.cobroOnline)}</td></tr>
+        </tbody></table>
+        <h4>Últimos errores</h4>
+        ${e.ultimosErrores.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Cuándo</th><th>Pedido</th><th>Tipo</th><th>Referencia</th></tr></thead><tbody>
+          ${e.ultimosErrores.map((x) => `<tr><td>${esc(X.fmtFechaHora ? X.fmtFechaHora(x.fecha) : x.fecha)}</td><td><code>${esc(x.metodo)} ${esc(x.ruta)}</code><div class="dova-nota">${esc(x.mensaje)}</div></td><td>${esc(x.tipo)}</td><td><code>${esc(x.ref)}</code></td></tr>`).join('')}
+          </tbody></table></div>` : '<p class="dova-vacio">Sin errores desde el último arranque.</p>'}
+        <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-sis-recargar>Actualizar</button><button type="button" class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`;
+      box.querySelector('[data-sis-recargar]').addEventListener('click', () => pintar().catch(() => {}));
+      box.querySelector('[data-cerrar-modal]').addEventListener('click', () => X.cerrarModal());
+    };
+    try { await pintar(); } catch (ex) { box.querySelector('[data-sis]').innerHTML = `<p class="dova-error-text">${esc(ex.message)}</p>`; }
+  }
+
+  // Datos de ejemplo para mostrar DOVA (solo en una clínica sin pacientes).
+  function demo(c, recargar) {
+    const box = X.modal(`Datos de ejemplo en ${c.nombre}`, `<form class="dova-ext-modal-form">
+      <p>Se cargan pacientes, turnos de las últimas semanas y las próximas, cobros, cuotas, presupuestos, odontogramas e inventario, todo inventado. Sirve para mostrar DOVA en una demostración.</p>
+      <p class="dova-nota">Los envíos automáticos de esta clínica quedan apagados y los teléfonos de ejemplo (0900…) nunca reciben mensajes. Usalo solo en una clínica de demostración: los datos no se borran después.</p>
+      <p class="dova-error-text" data-error hidden></p>
+      <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Cargar datos de ejemplo</button></div>
+    </form>`);
+    const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const boton = form.querySelector('[type=submit]'); boton.disabled = true; boton.textContent = 'Cargando… (puede tardar un minuto)';
+      try {
+        const r = await DOVA.post(`/plataforma/clinicas/${c.id}/demo`, {});
+        box.querySelector('form').outerHTML = `<div class="dova-ext-modal-form">
+          <p>Listo: ${r.pacientes} pacientes, ${r.turnos} turnos, ${r.pagos} cobros, ${r.presupuestos} presupuestos y ${r.insumos} insumos.</p>
+          ${r.usuarios.length ? `<p>Usuarios para mostrar cada rol (código de la clínica <code>${esc(c.slug)}</code>):</p>
+          <table class="dova-tabla"><thead><tr><th>Usuario</th><th>Contraseña</th><th>Rol</th></tr></thead><tbody>${r.usuarios.map((u) => `<tr><td><code>${esc(u.usuario)}</code></td><td><code>${esc(u.clave)}</code></td><td>${esc(u.rol === 'recepcion' ? 'Recepción' : 'Odontóloga')}</td></tr>`).join('')}</tbody></table>` : ''}
+          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-primary" data-listo>Listo</button></div></div>`;
+        box.querySelector('[data-listo]').addEventListener('click', () => { X.cerrarModal(); recargar(); });
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; boton.disabled = false; boton.textContent = 'Cargar datos de ejemplo'; }
     });
   }
 

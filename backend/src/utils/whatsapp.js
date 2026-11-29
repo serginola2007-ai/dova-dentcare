@@ -32,6 +32,8 @@ function configurado() { const c = cfg(); return !!(c.token && c.numeroId); }
 async function enviarPlantilla(telefono, valores, { numeroId, plantilla } = {}) {
   const c = cfg();
   if (!configurado()) throw new Error('WhatsApp no está configurado');
+  // Números de la clínica de demostración (0900…): nunca se les manda nada.
+  if (require('../modules/plataforma/demo').esTelefonoDemo(telefono)) throw new Error('Número de demostración: no se envían mensajes');
   // Número que envía: el del odontólogo (si está conectado) o el de la clínica.
   const desde = numeroId && /^\d{5,30}$/.test(String(numeroId)) ? String(numeroId) : c.numeroId;
   const ctrl = new AbortController();

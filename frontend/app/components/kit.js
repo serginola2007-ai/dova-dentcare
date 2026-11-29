@@ -153,7 +153,8 @@ const DovaExt = (() => {
     root.innerHTML = `
       <div class="dova-toolbar dova-ext-toolbar">
         ${cfg.titulo ? `<h3 class="dova-section-title" style="margin:0">${esc(cfg.titulo)}</h3>` : '<span></span>'}
-        ${cfg.puedeCrear && cfg.campos ? `<button class="dova-btn-primary" data-nuevo>${esc(cfg.nuevoTexto || '+ Nuevo')}</button>` : ''}
+        <span class="dova-ext-toolbar-botones">${(cfg.botonesExtra || []).map((b, j) => `<button type="button" class="dova-btn-secundario" data-extra="${j}">${esc(b.texto)}</button>`).join('')}
+        ${cfg.puedeCrear && cfg.campos ? `<button class="dova-btn-primary" data-nuevo>${esc(cfg.nuevoTexto || '+ Nuevo')}</button>` : ''}</span>
       </div>
       ${cfg.descripcion ? `<p class="dova-nota">${cfg.descripcion}</p>` : ''}
       <div class="dova-ext-tabla-wrap">
@@ -169,6 +170,7 @@ const DovaExt = (() => {
         </tbody>
       </table></div>`;
     const campos = typeof cfg.campos === 'function' ? await cfg.campos() : cfg.campos;
+    root.querySelectorAll('[data-extra]').forEach((b) => b.addEventListener('click', () => cfg.botonesExtra[Number(b.dataset.extra)].fn(recargar)));
     const btnNuevo = root.querySelector('[data-nuevo]');
     if (btnNuevo) btnNuevo.addEventListener('click', () => modalForm(cfg.tituloModal || cfg.titulo || 'Nuevo registro', campos.filter((c) => !c.soloEditar), cfg.valoresNuevo ? cfg.valoresNuevo() : {}, async (d) => {
       const datos = { ...d, ...(cfg.fijos || {}) };

@@ -176,3 +176,22 @@ img { max-width: 100%; height: auto; display: block; }
   .plan-para { min-height: 0; }
   .portada-captura { box-shadow: 5px 5px 0 var(--grafito-2); }
 }
+
+/* Páginas legales (términos y privacidad): una columna de lectura cómoda. */
+.legal { max-width: 760px; margin: 0 auto; padding: 56px 20px 88px; }
+.legal h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 700; color: var(--grafito); }
+.legal-fecha { margin-top: 10px; color: var(--suave); font-size: 15px; }
+.legal-resumen { margin-top: 28px; padding: 16px 20px; border-left: 3px solid var(--verde); background: var(--verde-tinte); }
+.legal-indice { margin: 32px 0 8px; padding: 18px 0; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+.legal-indice ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; font-size: 15px; }
+.legal-indice li { break-inside: avoid; margin: 2px 0; }
+.legal section { margin-top: 40px; }
+.legal h2 { font-size: 22px; font-weight: 700; color: var(--grafito); margin-bottom: 12px; }
+.legal h3 { font-size: 17px; font-weight: 600; margin: 20px 0 6px; }
+.legal p + p { margin-top: 12px; }
+.legal ul { margin: 10px 0 0; padding-left: 22px; }
+.legal li { margin: 6px 0; }
+.legal-tabla { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15px; }
+.legal-tabla th, .legal-tabla td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.legal-tabla th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+@media (max-width: 600px) { .legal-indice ol { columns: 1; } .legal { padding-top: 36px; } }

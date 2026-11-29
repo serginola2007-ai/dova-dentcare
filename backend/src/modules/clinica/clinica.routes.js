@@ -19,6 +19,12 @@ router.put('/', authMiddleware, resolverClinicaMiddleware, requirePermiso('clini
 router.get('/seguridad', authMiddleware, resolverClinicaMiddleware, requirePermiso('clinica.config.manage'), controller.obtenerSeguridad);
 router.put('/seguridad', authMiddleware, resolverClinicaMiddleware, requirePermiso('clinica.config.manage'), controller.actualizarSeguridad);
 
+// Descargar TODOS los datos de la clínica en un Excel (salida del servicio y portabilidad).
+// Solo quien tiene backup.manage (el administrador). ?formato=xlsx activa el límite de exportaciones.
+router.get('/exportar-todo', authMiddleware, resolverClinicaMiddleware, requirePermiso('backup.manage'), async (req, res, next) => {
+  try { await require('./exportar-todo').exportar(req.clinicaId, req.usuario, res); } catch (e) { if (res.headersSent) { res.destroy(e); return; } next(e); }
+});
+
 // Puesta en marcha: qué falta configurar para empezar a usar DOVA.
 const puesta = require('./puesta-en-marcha');
 router.get('/puesta-en-marcha', authMiddleware, resolverClinicaMiddleware, requirePermiso('clinica.config.manage'), async (req, res, next) => {

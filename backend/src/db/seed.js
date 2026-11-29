@@ -150,6 +150,14 @@ async function run() {
       }
     }
 
+    // 5) Proveedor de la plataforma: en una base NUEVA la migración 0054 corre antes de que
+    //    exista el admin y no marca a nadie. Si no hay ningún proveedor, lo es el admin
+    //    protegido de la primera clínica (el dueño de la instalación). Nunca saca la marca.
+    const prov = await client.query(`UPDATE usuarios SET proveedor=true
+        WHERE es_admin_protegido AND clinica_id=(SELECT min(id) FROM clinicas)
+          AND NOT EXISTS (SELECT 1 FROM usuarios WHERE proveedor) RETURNING id`);
+    if (prov.rowCount) console.log('[seed] El administrador de la primera clínica quedó como proveedor de la plataforma.');
+
     await client.query('COMMIT');
     console.log('Seed completado: clínica inicial, roles, permisos y usuario admin listos.');
   } catch (err) {

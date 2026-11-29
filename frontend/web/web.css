@@ -416,3 +416,12 @@ input[type=file] { padding: 10px; background: var(--porcelana); }
 .aviso-control { background: var(--suave); border-radius: var(--radio); padding: 14px 18px; margin-bottom: 16px; }
 .lista-indicaciones { margin: 18px 0 0; padding-left: 20px; line-height: 1.6; }
 .lista-indicaciones li + li { margin-top: 8px; }
+
+/* Aviso de privacidad para pacientes: una columna de lectura. */
+.texto-legal { max-width: 760px; }
+.texto-legal h2 { font: 500 24px/1.2 var(--titulo); margin: 36px 0 10px; }
+.texto-legal h2:first-child { margin-top: 0; }
+.texto-legal p + p { margin-top: 10px; }
+.texto-legal ul { padding-left: 22px; }
+.texto-legal li { margin: 6px 0; }
+.texto-legal .datos-contacto { padding-left: 0; }

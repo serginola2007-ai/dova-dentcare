@@ -46,7 +46,9 @@ async function listar() {
   const r = await query(`
     SELECT c.id, c.nombre, c.slug, c.plan, c.modulos_extra, c.modulos_quitar, c.activa, c.suspendida_motivo, c.mensualidad, c.creado_en,
            (SELECT count(*)::int FROM usuarios u WHERE u.clinica_id=c.id AND u.activo AND u.eliminado_en IS NULL) AS usuarios,
-           (SELECT max(periodo) FROM suscripcion_pagos s WHERE s.clinica_id=c.id) AS ultimo_periodo
+           (SELECT max(periodo) FROM suscripcion_pagos s WHERE s.clinica_id=c.id) AS ultimo_periodo,
+           NOT EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) AS vacia,
+           COALESCE((c.config->>'demo')::boolean, false) AS demo
     FROM clinicas c ORDER BY c.id`);
   const hoy = new Date(); const actual = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
   return r.rows.map((c) => {
@@ -59,6 +61,7 @@ async function listar() {
     return {
       id: c.id, nombre: c.nombre, slug: c.slug, plan: c.plan, nombrePlan: planes.NOMBRE_PLAN[c.plan],
       modulosExtra: c.modulos_extra || [], modulosQuitar: c.modulos_quitar || [],
+      vacia: c.vacia, demo: c.demo,
       activa: c.activa, motivoSuspension: c.suspendida_motivo, mensualidad: Number(c.mensualidad), usuarios: c.usuarios,
       ultimoPeriodoPagado: c.ultimo_periodo ? new Date(c.ultimo_periodo).toISOString().slice(0, 7) : null, mesesAtraso,
     };

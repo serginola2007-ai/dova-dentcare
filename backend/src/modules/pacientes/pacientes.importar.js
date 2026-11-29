@@ -4,7 +4,10 @@
    - POST /pacientes/importar             → multipart: archivo, modo=revisar|importar, duplicados=saltar|completar
    "revisar" no guarda nada: muestra cómo se leyó cada columna, las filas con
    errores y las cédulas que ya existen. "importar" guarda las filas válidas en
-   una sola transacción (si algo falla, no queda nada a medias). */
+   una sola transacción (si algo falla, no queda nada a medias).
+   Columna opcional "Saldo anterior": lo que el paciente ya debía antes de DOVA.
+   Entra a su cuenta como un recargo con el motivo SALDO_MOTIVO (una sola vez por
+   paciente: reimportar la misma planilla no lo duplica). Necesita ajustes.manage. */
 const express = require('express');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
@@ -37,11 +40,14 @@ const COLUMNAS = {
   observaciones: ['observaciones', 'observacion', 'notas', 'nota', 'obs', 'comentarios'],
   ruc: ['ruc'],
   razonSocial: ['razon social', 'facturar a'],
+  saldo: ['saldo', 'saldo anterior', 'saldo pendiente', 'saldo a pagar', 'deuda', 'debe', 'pendiente de pago', 'saldo gs'],
 };
+const SALDO_MOTIVO = 'Saldo anterior a DOVA (importado)';
 const ETIQUETAS = {
   nombre: 'Nombre', apellido: 'Apellido', nombreCompleto: 'Nombre completo', ci: 'C.I.', telefono: 'Teléfono', whatsapp: 'WhatsApp', email: 'Email',
   fechaNacimiento: 'Fecha de nacimiento', sexo: 'Sexo', direccion: 'Dirección', ciudad: 'Ciudad', ocupacion: 'Ocupación', alergias: 'Alergias',
   medicamentos: 'Medicamentos', antecedentesMedicos: 'Antecedentes médicos', observaciones: 'Observaciones', ruc: 'RUC', razonSocial: 'Razón social',
+  saldo: 'Saldo anterior',
 };
 // Columna de la tabla y largo máximo.
 const DESTINO = {
@@ -107,6 +113,19 @@ function fechaIso(v) {
   return { valor: s };
 }
 
+// Monto en guaraníes: 1500000 · "1.500.000" · "Gs. 1.500.000" · "1500000,00".
+function montoGs(v) {
+  if (v === '' || v === null || v === undefined) return { valor: null };
+  if (typeof v === 'number') return Number.isFinite(v) ? { valor: Math.round(v) } : { error: 'Saldo inválido' };
+  let t = String(v).replace(/gs\.?|₲|\s/gi, '');
+  if (!t) return { valor: null };
+  const negativo = /^-|^\(.*\)$/.test(t); t = t.replace(/[-()]/g, '');
+  t = t.replace(/,\d{1,2}$/, '').replace(/[.,]/g, ''); // separadores de miles (y centavos, que el guaraní no usa)
+  if (!/^\d{1,13}$/.test(t)) return { error: `Saldo no reconocido: "${limpio(v).slice(0, 25)}" (escribí solo el número, por ejemplo 150000)` };
+  const n = Number(t);
+  return { valor: negativo ? -n : n };
+}
+
 // "Pérez Gómez, Juan Carlos" o "Juan Carlos Pérez Gómez".
 function partirNombreCompleto(t) {
   const s = limpio(t);
@@ -150,6 +169,13 @@ function convertirFila(celdas, mapa) {
   }
   const f = fechaIso(tomar('fechaNacimiento'));
   if (f.error) errores.push(f.error); else if (f.valor) d.fechaNacimiento = f.valor;
+  const sal = montoGs(tomar('saldo'));
+  if (sal.error) errores.push(sal.error);
+  else if (sal.valor < 0) avisos.push('Saldo a favor: no se importa (cargalo después como un pago a cuenta)');
+  else if (sal.valor > 0) {
+    if (sal.valor > 1000000000) errores.push('Saldo demasiado alto: revisá el número');
+    else d.saldo = sal.valor;
+  }
   for (const [campo, [, max]] of Object.entries(DESTINO)) {
     if (d[campo] && d[campo].length > max) {
       if (['nombre', 'apellido', 'ci', 'email'].includes(campo)) errores.push(`${ETIQUETAS[campo]} demasiado largo`);
@@ -200,7 +226,7 @@ async function leerXlsx(buf) {
   return filas;
 }
 
-async function leerArchivo(archivo) {
+async function leerArchivo(archivo, { cosa = 'un paciente', cosas = 'pacientes' } = {}) {
   if (!archivo || !archivo.buffer || !archivo.buffer.length) throw new ApiError(400, 'Elegí un archivo .xlsx o .csv');
   const nombre = String(archivo.originalname || '').toLowerCase();
   const esZip = archivo.buffer.slice(0, 2).toString('latin1') === 'PK';
@@ -217,8 +243,8 @@ async function leerArchivo(archivo) {
   } else throw new ApiError(400, 'Formato no admitido: subí un .xlsx o un .csv');
   // Saltear filas totalmente vacías y quedarse con el encabezado como primera fila.
   filas = filas.filter((f) => f.some((v) => String(valorCelda(v)).trim() !== ''));
-  if (filas.length < 2) throw new ApiError(400, 'La planilla no tiene datos: hace falta una fila de encabezados y al menos un paciente');
-  if (filas.length - 1 > MAX_FILAS) throw new ApiError(400, `El archivo tiene más de ${MAX_FILAS} pacientes. Dividilo en partes.`);
+  if (filas.length < 2) throw new ApiError(400, `La planilla no tiene datos: hace falta una fila de encabezados y al menos ${cosa}`);
+  if (filas.length - 1 > MAX_FILAS) throw new ApiError(400, `El archivo tiene más de ${MAX_FILAS} ${cosas}. Dividilo en partes.`);
   return filas;
 }
 
@@ -258,7 +284,9 @@ async function analizar(cliente, clinicaId, filas) {
 
 function resumen(a) {
   const validas = a.filas.filter((r) => !r.errores.length);
+  const conSaldo = validas.filter((r) => r.datos.saldo > 0);
   return {
+    saldos: { cantidad: conSaldo.length, total: conSaldo.reduce((t, r) => t + r.datos.saldo, 0) },
     total: a.filas.length,
     nuevos: validas.filter((r) => !r.existente).length,
     yaExisten: validas.filter((r) => r.existente).length,
@@ -273,12 +301,22 @@ function resumen(a) {
 }
 
 // ---- Importar ----
-async function importar(cliente, clinicaId, a, duplicados) {
-  let creados = 0; let completados = 0; let omitidos = 0;
+async function importar(cliente, clinicaId, a, duplicados, usuario) {
+  let creados = 0; let completados = 0; let omitidos = 0; let saldosCargados = 0; let saldosOmitidos = 0;
+  const hoy = hoyIso();
+  // Saldo anterior: entra como recargo, una sola vez por paciente.
+  const cargarSaldo = async (pacienteId, monto) => {
+    const ya = await cliente.query("SELECT 1 FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id=$2 AND tipo='recargo' AND motivo=$3 AND NOT anulado", [clinicaId, pacienteId, SALDO_MOTIVO]);
+    if (ya.rowCount) { saldosOmitidos += 1; return; }
+    await cliente.query("INSERT INTO ajustes_cuenta (clinica_id, paciente_id, tipo, monto, motivo, fecha, usuario_id) VALUES ($1,$2,'recargo',$3,$4,$5,$6)",
+      [clinicaId, pacienteId, monto, SALDO_MOTIVO, hoy, usuario && usuario.id ? usuario.id : null]);
+    saldosCargados += 1;
+  };
   for (const r of a.filas) {
     if (r.errores.length) continue;
     const campos = Object.keys(DESTINO).filter((k) => r.datos[k] !== undefined && r.datos[k] !== '');
     if (r.existente) {
+      if (r.datos.saldo > 0 && r.existente.activo) await cargarSaldo(r.existente.id, r.datos.saldo);
       if (duplicados !== 'completar' || !r.existente.activo) { omitidos += 1; continue; }
       // Completar solo lo que está vacío: nunca pisa un dato cargado en DOVA.
       const sets = campos.filter((k) => !['nombre', 'apellido', 'ci'].includes(k)).map((k, i) => `${DESTINO[k][0]} = COALESCE(NULLIF(${DESTINO[k][0]}::text, ''), $${i + 3})${k === 'fechaNacimiento' ? '::date' : ''}`);
@@ -292,10 +330,11 @@ async function importar(cliente, clinicaId, a, duplicados) {
     }
     const cols = ['clinica_id', ...campos.map((k) => DESTINO[k][0])];
     const vals = [clinicaId, ...campos.map((k) => r.datos[k])];
-    await cliente.query(`INSERT INTO pacientes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, vals);
+    const nuevo = await cliente.query(`INSERT INTO pacientes (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`, vals);
     creados += 1;
+    if (r.datos.saldo > 0) await cargarSaldo(nuevo.rows[0].id, r.datos.saldo);
   }
-  return { creados, completados, omitidos };
+  return { creados, completados, omitidos, saldosCargados, saldosOmitidos };
 }
 
 const router = express.Router();
@@ -313,13 +352,15 @@ router.get('/importar/plantilla', requirePermiso('pacientes.create'), async (req
       { header: 'Email', width: 26 }, { header: 'Fecha de nacimiento', width: 18 }, { header: 'Sexo', width: 7 }, { header: 'Dirección', width: 28 },
       { header: 'Ciudad', width: 14 }, { header: 'Ocupación', width: 16 }, { header: 'Alergias', width: 18 }, { header: 'Medicamentos', width: 18 },
       { header: 'Antecedentes médicos', width: 22 }, { header: 'Observaciones', width: 26 }, { header: 'RUC', width: 12 }, { header: 'Razón social', width: 22 },
+      { header: 'Saldo anterior', width: 15 },
     ];
     h.getRow(1).font = { bold: true };
-    h.addRow(['María', 'González Benítez', '1234567', '0981 123 456', 'maria@ejemplo.com', '15/03/1990', 'F', 'Calle 1 N.º 123', 'Luque', 'Docente', 'Penicilina', '', '', 'Ejemplo: borrar esta fila', '', '']);
+    h.addRow(['María', 'González Benítez', '1234567', '0981 123 456', 'maria@ejemplo.com', '15/03/1990', 'F', 'Calle 1 N.º 123', 'Luque', 'Docente', 'Penicilina', '', '', 'Ejemplo: borrar esta fila', '', '', 150000]);
     h.getColumn(3).numFmt = '@'; h.getColumn(4).numFmt = '@';
     const a = wb.addWorksheet('Cómo llenarla');
     [['Obligatorio: Nombre y Apellido (o una sola columna "Nombre completo").'], ['La C.I. evita duplicados: si ya existe en DOVA, ese paciente no se vuelve a crear.'],
       ['Fechas: día/mes/año (15/03/1990) o con formato de fecha de Excel.'], ['Sexo: M o F.'], ['Se puede subir la planilla tal cual: DOVA reconoce los títulos de columna más comunes.'],
+      ['Saldo anterior (opcional): lo que el paciente ya debía antes de DOVA, solo el número (150000). Entra a su cuenta una sola vez.'],
       ['Antes de guardar, DOVA muestra una revisión con los errores para corregirlos.']].forEach((f) => a.addRow(f));
     a.getColumn(1).width = 100;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -349,7 +390,11 @@ router.post('/importar', requirePermiso('pacientes.create'), subir, async (req, 
     // Un solo proceso a la vez por clínica (también entre varias instancias del servidor).
     await cliente.query("SELECT pg_advisory_xact_lock(hashtext('dova:importar-pacientes:' || $1::text))", [req.clinicaId]);
     const a = await analizar(cliente, req.clinicaId, filas);
-    const r = await importar(cliente, req.clinicaId, a, duplicados);
+    if (a.filas.some((x) => !x.errores.length && x.datos.saldo > 0)) {
+      if (!(req.usuario.permisos || []).includes('ajustes.manage')) throw new ApiError(403, 'La planilla trae saldos anteriores: para cargarlos hace falta el permiso de ajustes de cuenta. Quitá la columna de saldo o pedile a un administrador que importe.');
+      await require('../finanzas-ext/cuentas.service').verificarBloqueoContable(req.clinicaId, hoyIso());
+    }
+    const r = await importar(cliente, req.clinicaId, a, duplicados, req.usuario);
     await cliente.query('COMMIT');
     await auditoria.registrar({
       clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'importar', modulo: 'pacientes',
@@ -366,4 +411,4 @@ router.post('/importar', requirePermiso('pacientes.create'), subir, async (req, 
 });
 
 module.exports = router;
-module.exports._internos = { detectarColumnas, convertirFila, fechaIso, partirNombreCompleto, leerCsv };
+module.exports._internos = { detectarColumnas, convertirFila, fechaIso, partirNombreCompleto, leerCsv, montoGs, SALDO_MOTIVO, leerArchivo, valorCelda, normalizar, limpio, MAX_BYTES };

@@ -49,6 +49,8 @@ function html(titulo, parrafos, clinica) {
 async function enviar({ para, asunto, texto, htmlCuerpo }) {
   const m = modo();
   if (!m) throw Object.assign(new Error('El envío de emails no está configurado'), { codigo: 'SIN_CORREO' });
+  // Dominio reservado .invalid (correos de la demo): nunca se entrega, ni se intenta.
+  if ([].concat(para).some((x) => /\.invalid$/i.test(String(x).trim()))) throw Object.assign(new Error('Correo de demostración: no se envía'), { codigo: 'CORREO_DEMO' });
   const msg = { from: process.env.SMTP_FROM || process.env.SMTP_USER || 'no-responder@dova.local', to: para, subject: asunto, text: texto, html: htmlCuerpo };
   if (m === 'archivo') { fs.appendFileSync(process.env.MAIL_ARCHIVO, JSON.stringify({ ...msg, fecha: new Date().toISOString() }) + '\n'); return { ok: true }; }
   if (m === 'brevo') {

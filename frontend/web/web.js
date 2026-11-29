@@ -194,7 +194,7 @@
     if (wa) c.push(`<li>WhatsApp: <a href="${esc(wa)}" target="_blank" rel="noopener">${esc(info.whatsapp)}</a></li>`);
     if (info.email) c.push(`<li>Email: <a href="mailto:${esc(info.email)}">${esc(info.email)}</a></li>`);
     if (info.instagram) c.push(`<li>Instagram: <a href="https://instagram.com/${esc(info.instagram.replace(/^@|https?:\/\/(www\.)?instagram\.com\//g, ''))}" target="_blank" rel="noopener">${esc(info.instagram)}</a></li>`);
-    if (hay('[data-contacto]')) $('[data-contacto]').innerHTML = c.join('');
+    if (hay('[data-contacto]')) $('[data-contacto]').innerHTML = c.join('') || (hay('[data-sin-contacto]') ? '<li>Consultá en la recepción de la clínica.</li>' : '');
     if (info.mapaUrl && hay('[data-mapa]')) { const m = $('[data-mapa]'); m.innerHTML = `<iframe src="${esc(info.mapaUrl)}" title="Cómo llegar" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`; m.hidden = false; }
   }
 
@@ -366,7 +366,7 @@
       <form class="formulario" data-form-reserva novalidate>
         ${camposPersona('r')}
         <div class="campo"><label for="r-com">¿Algo que debamos saber? <span class="opcional">(opcional)</span></label><textarea id="r-com" name="comentario" rows="2" maxlength="500" placeholder="Por ejemplo: me duele una muela de abajo"></textarea></div>
-        <label class="check"><input type="checkbox" name="acepta" required /> Acepto que ${esc(info.nombre)} use estos datos para darme el turno y contactarme.</label>
+        <label class="check"><input type="checkbox" name="acepta" required /> Acepto que ${esc(info.nombre)} use estos datos para darme el turno y contactarme. <a href="privacidad.html" target="_blank" rel="noopener">Ver aviso de privacidad</a></label>
         <div class="trampa" aria-hidden="true"><label>Sitio <input name="sitio" tabindex="-1" autocomplete="off" /></label></div>
         <p class="error" data-error role="alert" hidden></p>
         <div class="reserva-pie"><button type="button" class="boton-texto" data-atras>Cambiar día u hora</button><button class="boton" type="submit">Confirmar turno</button></div>
@@ -458,7 +458,7 @@
           <label><input type="radio" name="s_${k}" value="si" /><span>Sí</span></label><label><input type="radio" name="s_${k}" value="no" /><span>No</span></label></div>
           <input class="detalle" name="d_${k}" maxlength="300" placeholder="¿Cuál? (opcional)" aria-label="Detalle" hidden /></div>`).join('')}</fieldset>
       <div class="campo"><label for="f-com">¿Algo más? <span class="opcional">(opcional)</span></label><textarea id="f-com" name="comentario" rows="2" maxlength="1000"></textarea></div>
-      <label class="check"><input type="checkbox" name="acepta" /> Acepto que ${esc(info.nombre)} guarde estos datos en mi ficha de paciente.</label>
+      <label class="check"><input type="checkbox" name="acepta" /> Acepto que ${esc(info.nombre)} guarde estos datos en mi ficha de paciente. <a href="privacidad.html" target="_blank" rel="noopener">Ver aviso de privacidad</a></label>
       <div class="trampa" aria-hidden="true"><label>Sitio <input name="sitio" tabindex="-1" autocomplete="off" /></label></div>
       <p class="error" data-error role="alert" hidden></p>
       <div><button class="boton" type="submit">Enviar mi ficha</button></div>`;
@@ -551,7 +551,7 @@
           <form class="formulario" data-f-crear novalidate>
             ${camposPersona('n')}
             ${camposClave('n')}
-            <label class="check"><input type="checkbox" name="acepta" /> Acepto que ${esc(info.nombre)} guarde estos datos en mi ficha de paciente.</label>
+            <label class="check"><input type="checkbox" name="acepta" /> Acepto que ${esc(info.nombre)} guarde estos datos en mi ficha de paciente. <a href="privacidad.html" target="_blank" rel="noopener">Ver aviso de privacidad</a></label>
             <div class="trampa" aria-hidden="true"><label>Sitio <input name="sitio" tabindex="-1" autocomplete="off" /></label></div>
             <div class="error" data-error role="alert" hidden></div>
             <button class="boton" type="submit">Crear mi cuenta</button>

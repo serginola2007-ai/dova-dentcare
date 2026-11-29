@@ -4,7 +4,7 @@
 # Secretos (GitHub → Settings → Secrets and variables → Actions):
 #   DOVA_BACKUP_DATABASE_URL  la "External Database URL" de Render (dova-db → Connect)
 #   DOVA_BACKUP_CLAVE         una frase larga (20+ caracteres) guardada también FUERA de GitHub
-# Sin los dos secretos no hace nada. Restaurar: docs/COPIAS.md.
+# Sin los dos secretos la corrida falla (en rojo) para avisar. Restaurar: docs/COPIAS.md.
 name: Copia de seguridad
 on:
   schedule:
@@ -25,7 +25,8 @@ jobs:
           CLAVE: ${{ secrets.DOVA_BACKUP_CLAVE }}
         run: |
           set -euo pipefail
-          if [ -z "$BASE" ] || [ -z "$CLAVE" ]; then echo "Faltan DOVA_BACKUP_DATABASE_URL o DOVA_BACKUP_CLAVE: no se hace nada."; echo "hay=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Sin los secretos la copia NO se hace: se marca en rojo para que llegue el aviso de GitHub (antes pasaba en verde y nadie se enteraba).
+          if [ -z "$BASE" ] || [ -z "$CLAVE" ]; then echo "::error::Faltan DOVA_BACKUP_DATABASE_URL o DOVA_BACKUP_CLAVE: NO se hizo la copia de seguridad. Ver docs/COPIAS.md"; echo "hay=no" >> "$GITHUB_OUTPUT"; exit 1; fi
           if [ ${#CLAVE} -lt 20 ]; then echo "::error::DOVA_BACKUP_CLAVE tiene que tener al menos 20 caracteres"; exit 1; fi
           umask 077
           nombre="dova-$(date -u +%Y%m%d-%H%M).dump"

@@ -1,0 +1,353 @@
+/* Datos de demostración para una clínica vacía.
+   Sirve para mostrar DOVA a una clínica nueva con la agenda, la caja y las
+   fichas "vivas" en vez de pantallas vacías.
+
+   Reglas de seguridad:
+   - Solo carga en una clínica SIN pacientes (nunca mezcla con datos reales).
+   - Todo pasa por los servicios de siempre (validaciones, auditoría, cargo al
+     atender, caja), así los números cierran igual que en una clínica real.
+   - Los teléfonos de ejemplo empiezan con 0900 (ninguna línea real del país usa
+     ese prefijo) y utils/whatsapp.js se niega a mandarles mensajes; los correos
+     terminan en .invalid (dominio reservado, nunca se entrega).
+   - Los envíos automáticos de la clínica quedan apagados.
+   Todo es inventado: nombres, cédulas y montos no corresponden a personas reales. */
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const { query } = require('../../config/db');
+const { ApiError } = require('../../middlewares/error.middleware');
+const { hoyIso } = require('../../utils/recurso');
+
+const PREFIJO_DEMO = '0900';
+// 0900 123 456 · +595 900 123 456 · 595900123456 → número de demostración.
+function esTelefonoDemo(tel) {
+  const d = String(tel || '').replace(/\D/g, '').replace(/^595/, '').replace(/^0/, '');
+  return d.startsWith('900');
+}
+
+// Generador pseudoaleatorio con semilla: la demo sale siempre igual.
+function azar(semilla) {
+  let s = semilla >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+const NOMBRES = [
+  ['María José', 'Benítez', 'F'], ['Juan Carlos', 'González', 'M'], ['Ana Belén', 'Ramírez', 'F'], ['Luis Alberto', 'Martínez', 'M'],
+  ['Rocío', 'Fernández', 'F'], ['Diego', 'Villalba', 'M'], ['Gabriela', 'Duarte', 'F'], ['Hugo', 'Cáceres', 'M'],
+  ['Natalia', 'Ortiz', 'F'], ['Fernando', 'Rojas', 'M'], ['Patricia', 'Acosta', 'F'], ['Ricardo', 'Giménez', 'M'],
+  ['Lorena', 'Báez', 'F'], ['Sebastián', 'Núñez', 'M'], ['Carolina', 'Sosa', 'F'], ['Marcelo', 'Insfrán', 'M'],
+  ['Andrea', 'Cabrera', 'F'], ['José Luis', 'Franco', 'M'], ['Verónica', 'Aquino', 'F'], ['Rodrigo', 'Escobar', 'M'],
+  ['Camila', 'Ayala', 'F'], ['Óscar', 'Medina', 'M'], ['Liz', 'Paredes', 'F'], ['Matías', 'Chamorro', 'M'],
+  ['Silvia', 'Vera', 'F'], ['Alejandro', 'Riquelme', 'M'], ['Fátima', 'Galeano', 'F'], ['Gustavo', 'Ocampos', 'M'],
+  ['Mónica', 'Brítez', 'F'], ['Iván', 'Samaniego', 'M'], ['Valeria', 'Coronel', 'F'], ['Néstor', 'Alonso', 'M'],
+  ['Elena', 'Cardozo', 'F'], ['Tomás', 'Morínigo', 'M'], ['Belén', 'Ledesma', 'F'], ['Pablo', 'Zárate', 'M'],
+];
+const CIUDADES = ['Asunción', 'Lambaré', 'Fernando de la Mora', 'San Lorenzo', 'Luque', 'Villa Elisa', 'Mariano Roque Alonso', 'Capiatá'];
+
+const ODONTOLOGOS = [
+  { nombre: 'Dra. Laura Benítez', especialidad: 'Ortodoncia', matricula: 'DEMO-1001', colorAgenda: '#3E7C62' },
+  { nombre: 'Dr. Martín Giménez', especialidad: 'Endodoncia', matricula: 'DEMO-1002', colorAgenda: '#2F6690' },
+  { nombre: 'Dra. Sofía Ayala', especialidad: 'Odontología general', matricula: 'DEMO-1003', colorAgenda: '#9C6B30' },
+];
+
+// [nombre, categoría, precio, duración, peso para la agenda (0 = solo en presupuestos)]
+const TRATAMIENTOS = [
+  ['Consulta y diagnóstico', 'Diagnóstico', 100000, 30, 8],
+  ['Limpieza dental (profilaxis)', 'Prevención', 180000, 45, 9],
+  ['Aplicación de flúor', 'Prevención', 80000, 20, 2],
+  ['Sellante de fosas y fisuras', 'Prevención', 90000, 20, 2],
+  ['Restauración con resina (1 cara)', 'Operatoria', 250000, 45, 8],
+  ['Restauración con resina (2 caras)', 'Operatoria', 320000, 60, 4],
+  ['Endodoncia unirradicular', 'Endodoncia', 850000, 90, 3],
+  ['Endodoncia multirradicular', 'Endodoncia', 1300000, 120, 2],
+  ['Extracción simple', 'Cirugía', 250000, 30, 4],
+  ['Extracción de muela de juicio', 'Cirugía', 750000, 60, 2],
+  ['Corona de porcelana', 'Prótesis', 1800000, 60, 1],
+  ['Blanqueamiento en consultorio', 'Estética', 1200000, 90, 2],
+  ['Control de ortodoncia', 'Ortodoncia', 200000, 30, 6],
+  ['Instalación de brackets', 'Ortodoncia', 3500000, 120, 0],
+  ['Implante dental', 'Implantes', 6500000, 120, 0],
+  ['Urgencia odontológica', 'Urgencias', 150000, 30, 3],
+];
+
+const INSUMOS = [
+  // nombre, categoría, stock, mínimo, precio de compra, proveedor (0/1), vence en días (o null)
+  ['Guantes de nitrilo (caja x100)', 'Descartables', 24, 10, 45000, 0, null],
+  ['Barbijos tricapa (caja x50)', 'Descartables', 6, 8, 25000, 0, null],
+  ['Eyectores de saliva (bolsa x100)', 'Descartables', 15, 5, 18000, 0, null],
+  ['Baberos descartables (x500)', 'Descartables', 4, 2, 60000, 0, null],
+  ['Anestesia lidocaína 2% (caja x50)', 'Anestesia', 3, 4, 220000, 1, 40],
+  ['Agujas dentales cortas (caja x100)', 'Anestesia', 5, 2, 95000, 1, null],
+  ['Resina compuesta A2', 'Operatoria', 9, 4, 150000, 1, 300],
+  ['Adhesivo universal', 'Operatoria', 4, 2, 280000, 1, 200],
+  ['Ácido grabador 37%', 'Operatoria', 6, 3, 60000, 1, 250],
+  ['Limas endodónticas (set)', 'Endodoncia', 7, 3, 180000, 1, null],
+  ['Conos de gutapercha', 'Endodoncia', 10, 4, 75000, 1, null],
+  ['Pasta profiláctica', 'Prevención', 2, 3, 70000, 1, 25],
+  ['Flúor barniz', 'Prevención', 8, 3, 110000, 1, 180],
+  ['Alginato para impresiones', 'Prótesis', 5, 2, 90000, 1, 120],
+];
+
+const pad = (n) => String(n).padStart(2, '0');
+function sumarDias(iso, dias) {
+  const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+const diaSemana = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 domingo
+function horaLocal() {
+  const p = new Intl.DateTimeFormat('es-PY', { timeZone: process.env.DOVA_TZ || 'America/Asuncion', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const v = (t) => Number((p.find((x) => x.type === t) || {}).value || 0);
+  return v('hour') * 60 + v('minute');
+}
+const aMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/* Carga la demo en la clínica `clinicaId`. `actor` es quien la pide (para la
+   auditoría). Devuelve un resumen y los usuarios de prueba con su clave. */
+async function cargar(clinicaId, actor) {
+  const cid = Number(clinicaId);
+  const cli = await query('SELECT id, nombre FROM clinicas WHERE id=$1', [cid]);
+  if (!cli.rowCount) throw new ApiError(404, 'Clínica no encontrada');
+  const hayPacientes = await query('SELECT 1 FROM pacientes WHERE clinica_id=$1 LIMIT 1', [cid]);
+  if (hayPacientes.rowCount) throw new ApiError(409, 'Esta clínica ya tiene pacientes. Los datos de demostración solo se cargan en una clínica vacía.');
+
+  const adm = await query(`SELECT u.id, u.nombre FROM usuarios u JOIN roles r ON r.id=u.rol_id
+                            WHERE u.clinica_id=$1 AND r.codigo='admin' AND u.eliminado_en IS NULL ORDER BY u.id LIMIT 1`, [cid]);
+  if (!adm.rowCount) throw new ApiError(409, 'La clínica no tiene usuario administrador');
+  const usuario = { id: adm.rows[0].id, nombre: adm.rows[0].nombre, clinicaId: cid };
+
+  const pacientesSrv = require('../pacientes/pacientes.service');
+  const odontologosSrv = require('../odontologos/odontologos.service');
+  const tratamientosSrv = require('../tratamientos/tratamientos.service');
+  const agenda = require('../agenda/agenda.service');
+  const pagos = require('../pagos/pagos.service');
+  const planesPago = require('../planes-pago/planespago.service');
+  const presupuestos = require('../presupuestos/presupuestos.service');
+  const caja = require('../caja/caja.service');
+  const inventario = require('../inventario/inventario.service');
+  const odontograma = require('../odontograma/odontograma.service');
+  const historia = require('../historia-clinica/historia.service');
+
+  const r = azar(20261129 + cid);
+  const elegir = (l) => l[Math.floor(r() * l.length)];
+  const hoy = hoyIso();
+  const resumen = { pacientes: 0, turnos: 0, pagos: 0, presupuestos: 0, insumos: 0 };
+
+  // 1) Clínica: datos visibles y envíos automáticos apagados.
+  await query(`UPDATE clinicas SET
+      direccion = COALESCE(NULLIF(direccion,''), 'Av. Mcal. López 1234 c/ Kubitschek, Asunción'),
+      telefono = COALESCE(NULLIF(telefono,''), '0900 100 000'),
+      whatsapp = COALESCE(NULLIF(whatsapp,''), '0900 100 000'),
+      email = COALESCE(NULLIF(email,''), 'contacto@demo.dova.invalid'),
+      horario_atencion = COALESCE(NULLIF(horario_atencion,''), 'Lunes a viernes de 08:00 a 19:00. Sábados de 08:00 a 12:00.'),
+      recordatorio_auto=false, cobranza_auto=false, lista_espera_auto=false, controles_auto=false, encuesta_auto=false,
+      resumen_activo=false, indicaciones_auto=false, presupuesto_seguimiento=false, cargo_al_atender=true,
+      config = COALESCE(config, '{}'::jsonb) || '{"demo": true}'::jsonb, actualizado_en=now()
+    WHERE id=$1`, [cid]);
+
+  // 2) Sillones
+  const sillones = [];
+  for (const [nombre, ubicacion] of [['Sillón 1', 'Consultorio A'], ['Sillón 2', 'Consultorio B'], ['Sillón 3', 'Consultorio C']]) {
+    const s = await query('INSERT INTO sillones (clinica_id, nombre, ubicacion, activo) VALUES ($1,$2,$3,true) RETURNING id', [cid, nombre, ubicacion]);
+    sillones.push(s.rows[0].id);
+  }
+
+  // 3) Odontólogos con su horario
+  const odontologos = [];
+  for (const [i, o] of ODONTOLOGOS.entries()) {
+    const creado = await odontologosSrv.crear(cid, { ...o, telefono: `${PREFIJO_DEMO} 100 0${pad(i + 1)}`, email: `odontologo${i + 1}@demo.dova.invalid` }, usuario);
+    // 0 = domingo … 6 = sábado
+    const horarios = { 0: [], 1: [['08:00', '19:00']], 2: [['08:00', '19:00']], 3: [['08:00', '19:00']], 4: [['08:00', '19:00']], 5: [['08:00', '19:00']], 6: [['08:00', '12:00']] };
+    await odontologosSrv.guardarHorarios(cid, Number(creado.id), { horarios }, usuario);
+    odontologos.push(creado.id);
+  }
+
+  // 4) Tratamientos
+  const tratamientos = [];
+  for (const [nombre, categoria, precio, duracionMinutos, peso] of TRATAMIENTOS) {
+    const t = await tratamientosSrv.crear(cid, { nombre, categoria, precio, duracionMinutos, descripcion: '' }, usuario);
+    tratamientos.push({ id: t.id, nombre, precio, duracion: duracionMinutos, peso, categoria });
+  }
+  const porNombre = (n) => tratamientos.find((t) => t.nombre === n);
+  const pesoTotal = tratamientos.reduce((a, t) => a + t.peso, 0);
+  const tratamientoAlAzar = () => { let x = r() * pesoTotal; for (const t of tratamientos) { x -= t.peso; if (x <= 0) return t; } return tratamientos[0]; };
+
+  // 5) Pacientes
+  const pacientes = [];
+  for (const [i, [nombre, apellido, sexo]] of NOMBRES.entries()) {
+    const anio = 1955 + Math.floor(r() * 55);
+    const p = await pacientesSrv.crear(cid, {
+      nombre, apellido, sexo,
+      ci: String(9100100 + i * 37),
+      fechaNacimiento: `${anio}-${pad(1 + Math.floor(r() * 12))}-${pad(1 + Math.floor(r() * 28))}`,
+      telefono: `${PREFIJO_DEMO} 2${pad(i)} ${100 + i}`,
+      whatsapp: `${PREFIJO_DEMO} 2${pad(i)} ${100 + i}`,
+      email: i % 3 === 0 ? null : `${nombre.split(' ')[0].normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}.${apellido.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}@demo.dova.invalid`,
+      ciudad: elegir(CIUDADES),
+      direccion: `Calle ${elegir(['Mcal. Estigarribia', 'Eusebio Ayala', 'España', 'Brasilia', 'Sacramento', 'Defensores del Chaco'])} ${100 + Math.floor(r() * 3000)}`,
+      ocupacion: elegir(['Docente', 'Comerciante', 'Estudiante', 'Contadora', 'Ingeniero', 'Abogada', 'Enfermera', 'Jubilado', 'Administrativo', 'Arquitecta']),
+      alergias: i % 9 === 4 ? 'Penicilina' : null,
+      antecedentesMedicos: i % 7 === 3 ? 'Hipertensión controlada' : null,
+      odontologoPrincipalId: odontologos[i % odontologos.length],
+    }, usuario);
+    pacientes.push(p);
+    resumen.pacientes++;
+  }
+
+  // 6) Agenda: 6 semanas atrás, hoy y 2 semanas adelante.
+  const HORAS = ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+  const ahora = horaLocal();
+  const atendidos = [];
+  for (let d = -42; d <= 14; d++) {
+    const fecha = sumarDias(hoy, d);
+    const dow = diaSemana(fecha);
+    if (dow === 0) continue;
+    for (const [k, odontologoId] of odontologos.entries()) {
+      const horas = HORAS.filter((h) => (dow === 6 ? aMin(h) < 12 * 60 : true));
+      const cantidad = d === 0 ? 4 : (d > 7 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * 3));
+      const elegidas = [...horas].sort(() => r() - 0.5).slice(0, cantidad).sort();
+      for (const horaInicio of elegidas) {
+        const t = odontologoId === odontologos[0] && r() < 0.5 ? porNombre('Control de ortodoncia') : tratamientoAlAzar();
+        const paciente = elegir(pacientes);
+        let turno;
+        try {
+          turno = await agenda.crear(cid, {
+            pacienteId: paciente.id, odontologoId, sillonId: sillones[k], fecha, horaInicio,
+            duracionMinutos: Math.min(t.duracion, 60), tratamientoId: t.id, motivo: t.nombre, forzar: true,
+          }, usuario);
+        } catch (_e) { continue; } // choque de horario: se saltea
+        resumen.turnos++;
+        let estado = null;
+        if (d < 0) { const x = r(); estado = x < 0.82 ? 'atendido' : (x < 0.91 ? 'no_asistio' : 'cancelado'); }
+        else if (d === 0) estado = aMin(horaInicio) + 60 <= ahora ? 'atendido' : 'confirmado';
+        else if (d <= 2) estado = r() < 0.7 ? 'confirmado' : null;
+        if (estado) await agenda.actualizar(cid, turno.id, { estado }, usuario);
+        if (estado === 'atendido') atendidos.push({ turno, paciente, tratamiento: t, fecha, horaInicio, odontologoId });
+      }
+    }
+  }
+
+  // 7) Cobros de las atenciones (la mayoría pagada; algunos quedan debiendo).
+  const metodos = ['efectivo', 'efectivo', 'efectivo', 'transferencia', 'tarjeta_debito', 'tarjeta_credito', 'qr'];
+  const pagosHoy = [];
+  for (const a of atendidos) {
+    if (a.tratamiento.precio <= 0) continue;
+    const esHoy = a.fecha === hoy;
+    if (!esHoy && r() < 0.12) continue; // queda pendiente
+    const pago = await pagos.crear(cid, {
+      pacienteId: a.paciente.id, monto: a.tratamiento.precio, metodo: elegir(metodos), concepto: a.tratamiento.nombre,
+    }, usuario);
+    resumen.pagos++;
+    if (esHoy) pagosHoy.push(pago);
+    else await query(`UPDATE pagos SET fecha = ($3::date + $4::time + interval '50 minutes') AT TIME ZONE $5 WHERE clinica_id=$1 AND id=$2`,
+      [cid, pago.id, a.fecha, a.horaInicio, process.env.DOVA_TZ || 'America/Asuncion']);
+  }
+
+  // 8) Evoluciones clínicas y odontograma de los últimos atendidos.
+  const PIEZAS = ['11', '12', '14', '16', '21', '24', '26', '36', '37', '46', '47'];
+  for (const a of atendidos.slice(-30)) {
+    const pieza = elegir(PIEZAS);
+    try {
+      await historia.crear(cid, {
+        pacienteId: a.paciente.id, odontologoId: a.odontologoId, fecha: a.fecha, turnoId: a.turno.id, tratamientoId: a.tratamiento.id,
+        motivoConsulta: a.tratamiento.categoria === 'Prevención' ? 'Control y limpieza' : 'Molestia al masticar',
+        diagnostico: a.tratamiento.categoria === 'Operatoria' ? `Caries en pieza ${pieza}` : 'Sin hallazgos de urgencia',
+        procedimiento: a.tratamiento.nombre,
+        piezas: ['Operatoria', 'Endodoncia', 'Cirugía'].includes(a.tratamiento.categoria) ? [pieza] : null,
+        indicaciones: 'Evitar alimentos muy fríos o calientes por 24 horas.',
+      }, usuario);
+    } catch (_e) { /* una evolución que no entra no frena la demo */ }
+  }
+  const marcas = [
+    ['16', 'restauracion', 'oclusal_incisal'], ['26', 'caries', 'oclusal_incisal'], ['36', 'endodoncia', 'raiz'], ['36', 'corona', 'general'],
+    ['46', 'caries', 'distal'], ['18', 'ausente', 'general'], ['48', 'extraccion_indicada', 'general'], ['11', 'restauracion', 'mesial'],
+    ['24', 'sellante', 'oclusal_incisal'], ['37', 'restauracion', 'vestibular'], ['21', 'fractura', 'general'], ['46', 'implante', 'general'],
+  ];
+  for (const p of pacientes.slice(0, 14)) {
+    const cuantas = 2 + Math.floor(r() * 4);
+    const usadas = new Set();
+    for (let k = 0; k < cuantas; k++) {
+      const [pieza, estado, superficie] = elegir(marcas);
+      if (usadas.has(pieza)) continue;
+      usadas.add(pieza);
+      try { await odontograma.actualizarPieza(cid, p.id, { pieza, estado, superficie, observacion: null }, usuario); } catch (_e) { /* idem */ }
+    }
+  }
+
+  // 9) Presupuestos y planes de pago en cuotas.
+  const presu = async (paciente, odontologoId, items, estado) => {
+    const pr = await presupuestos.crear(cid, {
+      pacienteId: paciente.id, odontologoId,
+      items: items.map(([t, pieza]) => ({ tratamientoId: t.id, descripcion: t.nombre, cantidad: 1, precioUnitario: t.precio, pieza: pieza || null })),
+      observaciones: 'Presupuesto válido por 30 días.',
+    }, usuario);
+    if (estado === 'rechazado') await presupuestos.cambiarEstado(cid, pr.id, 'enviado', usuario);
+    if (estado !== 'borrador') await presupuestos.cambiarEstado(cid, pr.id, estado, usuario);
+    resumen.presupuestos++;
+    return pr;
+  };
+  await presu(pacientes[2], odontologos[1], [[porNombre('Endodoncia multirradicular'), '36'], [porNombre('Corona de porcelana'), '36']], 'enviado');
+  await presu(pacientes[5], odontologos[2], [[porNombre('Restauración con resina (2 caras)'), '16'], [porNombre('Restauración con resina (1 cara)'), '26']], 'enviado');
+  await presu(pacientes[11], odontologos[2], [[porNombre('Blanqueamiento en consultorio')]], 'rechazado');
+  await presu(pacientes[17], odontologos[1], [[porNombre('Extracción de muela de juicio'), '48']], 'borrador');
+  const prOrto = await presu(pacientes[0], odontologos[0], [[porNombre('Instalación de brackets')]], 'aceptado');
+  const prImpl = await presu(pacientes[8], odontologos[1], [[porNombre('Implante dental'), '46']], 'aceptado');
+
+  const cuotas = async (paciente, presupuesto, total, entrega, cantidad, mesesAtras, pagadas) => {
+    const plan = await planesPago.crear(cid, {
+      pacienteId: paciente.id, presupuestoId: presupuesto.id, total, entrega, cantidadCuotas: cantidad, fechaInicio: sumarDias(hoy, -30 * mesesAtras),
+    }, usuario);
+    const lista = (await query('SELECT c.id, c.monto, c.vencimiento FROM cuotas c WHERE c.plan_pago_id=$1 ORDER BY c.numero', [plan.id])).rows;
+    for (const c of lista.slice(0, pagadas)) {
+      const pago = await pagos.crear(cid, { pacienteId: paciente.id, cuotaId: c.id, monto: Number(c.monto), metodo: 'transferencia', concepto: 'Cuota' }, usuario);
+      await query(`UPDATE pagos SET fecha = ($3::date + time '10:30') AT TIME ZONE $4 WHERE clinica_id=$1 AND id=$2`,
+        [cid, pago.id, new Date(c.vencimiento).toISOString().slice(0, 10), process.env.DOVA_TZ || 'America/Asuncion']);
+      resumen.pagos++;
+    }
+  };
+  // Ortodoncia: 12 cuotas, empezó hace 4 meses, pagó 2 (la 3ª está vencida).
+  await cuotas(pacientes[0], prOrto, 3500000, 500000, 12, 4, 2);
+  // Implante: 6 cuotas, empezó hace 2 meses, al día.
+  await cuotas(pacientes[8], prImpl, 6500000, 2000000, 6, 2, 1);
+
+  // 10) Inventario
+  const proveedores = [];
+  for (const p of [
+    { nombre: 'Distribuidora Odonto Sur (demo)', empresa: 'Odonto Sur S.A.', telefono: `${PREFIJO_DEMO} 300 001`, email: 'ventas@demo.dova.invalid' },
+    { nombre: 'Dental Insumos Paraguay (demo)', empresa: 'DIP S.R.L.', telefono: `${PREFIJO_DEMO} 300 002`, email: 'pedidos@demo.dova.invalid' },
+  ]) proveedores.push((await inventario.crearProveedor(cid, p, usuario)).id);
+  for (const [nombre, categoria, stockActual, stockMinimo, precioCompra, prov, vence] of INSUMOS) {
+    await inventario.crearInsumo(cid, {
+      nombre, categoria, stockActual, stockMinimo, precioCompra, proveedorId: proveedores[prov],
+      lote: vence ? `L-${2600 + Math.floor(r() * 300)}` : null, fechaVencimiento: vence ? sumarDias(hoy, vence) : null,
+    }, usuario);
+    resumen.insumos++;
+  }
+
+  // 11) Caja de hoy abierta (toma los cobros de hoy) y un gasto chico.
+  try {
+    await caja.abrir(cid, { montoInicial: 300000 }, usuario);
+    await caja.registrarMovimiento(cid, { tipo: 'egreso', concepto: 'Compra de agua y café para sala de espera', monto: 45000, metodo: 'efectivo' }, usuario);
+  } catch (_e) { /* si ya había caja abierta, se deja como está */ }
+
+  // 12) Usuarios de prueba para mostrar cada rol.
+  const roles = Object.fromEntries((await query('SELECT id, codigo FROM roles WHERE clinica_id=$1', [cid])).rows.map((x) => [x.codigo, x.id]));
+  const usuarios = [];
+  for (const u of [
+    { username: 'recepcion', nombre: 'Recepción (demo)', rol: 'recepcion', odontologoId: null },
+    { username: 'odontologa', nombre: 'Dra. Sofía Ayala', rol: 'odontologo', odontologoId: odontologos[2] },
+  ]) {
+    if (!roles[u.rol]) continue;
+    const clave = `Demo-${crypto.randomBytes(6).toString('base64url')}`;
+    const ins = await query(`INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, odontologo_id, activo, debe_cambiar_clave)
+                             VALUES ($1,$2,$3,$4,$5,$6,true,false) ON CONFLICT DO NOTHING RETURNING id`,
+    [cid, roles[u.rol], u.nombre, u.username, await bcrypt.hash(clave, 12), u.odontologoId]);
+    if (ins.rowCount) usuarios.push({ usuario: u.username, clave, rol: u.rol });
+  }
+
+  await require('../../utils/auditoria').registrar({
+    clinicaId: actor && actor.clinicaId ? actor.clinicaId : cid, usuarioId: actor && actor.id, usuarioNombre: actor && actor.nombre,
+    accion: 'demo_cargada', modulo: 'plataforma', entidadId: cid, detalle: resumen,
+  });
+  return { ...resumen, usuarios, aviso: 'Anotá las claves ahora: no se vuelven a mostrar. Los datos son inventados y los envíos automáticos quedaron apagados.' };
+}
+
+module.exports = { cargar, esTelefonoDemo, PREFIJO_DEMO };

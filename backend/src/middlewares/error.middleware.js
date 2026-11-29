@@ -48,6 +48,7 @@ function errorHandler(err, req, res, next) {
     // mensajes internos (SQL, rutas, nombres de tablas).
     const ref = require('crypto').randomBytes(4).toString('hex');
     console.error(`[error ${ref}] ${req.method} ${(req.originalUrl || '').split('?')[0]}`, err);
+    require('../utils/monitoreo').registrarError({ ref, metodo: req.method, ruta: req.originalUrl, error: err });
     res.status(500).json({ error: { message: `Ocurrió un error inesperado. Si se repite, avisá al soporte (referencia ${ref}).` } });
     return;
   }

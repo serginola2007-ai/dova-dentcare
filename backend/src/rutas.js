@@ -69,7 +69,16 @@ const RUTAS = [
 ];
 
 function montarRutas(app) {
-  app.get('/api/health', (req, res) => res.json({ ok: true, producto: 'DOVA', version: '0.1.0' }));
+  // Salud: /api/health responde si el servidor está vivo (lo usa Render: no depende de la base,
+  // así una caída corta de la base no reinicia el servidor). /api/health/completo además
+  // prueba la base y responde 503 si no contesta (para el monitor externo, ver docs/MONITOREO.md).
+  const monitoreo = require('./utils/monitoreo');
+  app.get('/api/health', (req, res) => res.json({ ok: true, producto: 'DOVA', version: monitoreo.version() }));
+  app.get('/api/health/completo', async (req, res) => {
+    const base = await monitoreo.estadoBase();
+    res.set('Cache-Control', 'no-store');
+    res.status(base.ok ? 200 : 503).json({ ok: base.ok, producto: 'DOVA', version: monitoreo.version(), base: base.ok ? 'ok' : 'sin respuesta' });
+  });
 
   // Eventos en tiempo real (la pantalla queda conectada y se entera de los cambios al instante).
   const tiempoReal = require('./utils/tiempoReal');

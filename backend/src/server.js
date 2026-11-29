@@ -25,6 +25,12 @@ const server = app.listen(env.port, () => {
     setInterval(correr, 10 * 60 * 1000).unref();
   }
 });
+// Errores que se escaparon de un pedido: quedan en el registro y en el monitoreo
+// (Plataforma → Sistema) en vez de pasar inadvertidos.
+process.on('unhandledRejection', (e) => {
+  console.error('[error sin capturar] promesa rechazada', e);
+  require('./utils/monitoreo').registrarError({ ref: 'proceso', metodo: '-', ruta: 'promesa sin capturar', error: e instanceof Error ? e : new Error(String(e)) });
+});
 // Las conexiones de tiempo real quedan abiertas: que el servidor no las corte.
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;

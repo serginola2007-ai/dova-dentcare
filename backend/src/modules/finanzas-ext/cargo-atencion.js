@@ -20,9 +20,10 @@ const cuentas = require('./cuentas.service');
 
 const fechaDe = (f) => (f instanceof Date ? new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(f) : String(f).slice(0, 10));
 
-async function motivoParaNoCargar(clinicaId, t) {
+async function motivoParaNoCargar(clinicaId, t, { ignorarApagado = false } = {}) {
   const c = await query('SELECT cargo_al_atender, fecha_bloqueo_contable FROM clinicas WHERE id=$1', [clinicaId]);
-  if (!c.rowCount || !c.rows[0].cargo_al_atender) return 'apagado';
+  if (!c.rowCount) return 'apagado';
+  if (!c.rows[0].cargo_al_atender && !ignorarApagado) return 'apagado';
   if (!t.tratamiento_id) return 'sin_tratamiento';
   const fecha = fechaDe(t.fecha);
   const bloqueo = c.rows[0].fecha_bloqueo_contable;
@@ -47,14 +48,14 @@ async function motivoParaNoCargar(clinicaId, t) {
 }
 
 /** Genera el cargo del turno atendido. Devuelve { ajusteId, monto } o { omitido: motivo }. Nunca tira error. */
-async function cargarAtencion(clinicaId, turnoId, usuario) {
+async function cargarAtencion(clinicaId, turnoId, usuario, { ignorarApagado = false } = {}) {
   try {
     const r = await query(
       `SELECT t.id, t.paciente_id, t.odontologo_id, t.tratamiento_id, t.fecha, t.estado, tr.nombre AS tratamiento
          FROM turnos t LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.id=$1 AND t.clinica_id=$2`, [turnoId, clinicaId]);
     const t = r.rows[0];
     if (!t || t.estado !== 'atendido') return { omitido: 'no_atendido' };
-    const motivo = await motivoParaNoCargar(clinicaId, t);
+    const motivo = await motivoParaNoCargar(clinicaId, t, { ignorarApagado });
     if (motivo) return { omitido: motivo };
     const precio = await cuentas.precioParaPaciente(clinicaId, t.paciente_id, t.tratamiento_id);
     const monto = Math.round(Number(precio.aCargoPaciente) || 0);
@@ -102,4 +103,48 @@ async function atencionesPendientes(clinicaId, pacienteId) {
   return { pendiente, lista, ultimaId: at.rows[0].id, ultimaFecha: at.rows[0].fecha, enRevision: !!r.en_revision };
 }
 
-module.exports = { cargarAtencion, motivoParaNoCargar, atencionesPendientes };
+/** Turnos atendidos ANTES de que existiera el cargo automático (o con el cargo apagado)
+ *  que hoy se cargarían. Sirve para ponerse al día una sola vez, eligiendo cuáles.
+ *  El precio es el de hoy (lista del paciente o convenio, menos lo que cubre el seguro). */
+const MAX_ANTERIORES = 500;
+async function anteriores(clinicaId, { desde, hasta }) {
+  const r = await query(
+    `SELECT t.id, t.paciente_id, t.odontologo_id, t.tratamiento_id, t.fecha, t.hora_inicio, t.estado, tr.nombre AS tratamiento,
+            p.nombre || ' ' || p.apellido AS paciente, o.nombre AS odontologo
+       FROM turnos t
+       JOIN pacientes p ON p.id=t.paciente_id AND p.clinica_id=t.clinica_id
+       LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
+       LEFT JOIN odontologos o ON o.id=t.odontologo_id
+      WHERE t.clinica_id=$1 AND t.estado='atendido' AND t.tratamiento_id IS NOT NULL AND t.fecha BETWEEN $2::date AND $3::date
+        AND NOT EXISTS (SELECT 1 FROM ajustes_cuenta a WHERE a.turno_id=t.id AND a.tipo='atencion')
+      ORDER BY t.fecha, t.hora_inicio LIMIT ${MAX_ANTERIORES + 1}`, [clinicaId, desde, hasta]);
+  const lista = []; const omitidos = {};
+  for (const t of r.rows.slice(0, MAX_ANTERIORES)) {
+    // El interruptor apagado no frena acá: ponerse al día es una decisión explícita del administrador.
+    const motivo = await motivoParaNoCargar(clinicaId, t, { ignorarApagado: true });
+    if (motivo) { omitidos[motivo] = (omitidos[motivo] || 0) + 1; continue; }
+    const precio = await cuentas.precioParaPaciente(clinicaId, t.paciente_id, t.tratamiento_id);
+    const monto = Math.round(Number(precio.aCargoPaciente) || 0);
+    if (monto <= 0) { omitidos.sin_precio = (omitidos.sin_precio || 0) + 1; continue; }
+    lista.push({ turnoId: t.id, fecha: fechaDe(t.fecha), paciente: t.paciente, tratamiento: t.tratamiento, odontologo: t.odontologo, monto });
+  }
+  return { lista, total: lista.reduce((a, x) => a + x.monto, 0), omitidos, recortado: r.rowCount > MAX_ANTERIORES };
+}
+
+/** Carga los turnos elegidos de la lista anterior (cada uno se vuelve a validar). */
+async function cargarAnteriores(clinicaId, turnoIds, usuario) {
+  const ids = [...new Set((Array.isArray(turnoIds) ? turnoIds : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, MAX_ANTERIORES);
+  const propios = (await query("SELECT id FROM turnos WHERE clinica_id=$1 AND id = ANY($2::int[]) AND estado='atendido'", [clinicaId, ids])).rows.map((x) => x.id);
+  let cargados = 0; let total = 0; const omitidos = {};
+  for (const id of propios) {
+    // Mismas reglas que al atender, salvo el interruptor: se pidió a mano.
+    const r = await cargarAtencion(clinicaId, id, usuario, { ignorarApagado: true });
+    if (r.ajusteId) { cargados += 1; total += r.monto; } else omitidos[r.omitido] = (omitidos[r.omitido] || 0) + 1;
+  }
+  const ajenos = ids.length - propios.length;
+  if (ajenos) omitidos.no_encontrado = ajenos;
+  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'cargo_atenciones_anteriores', modulo: 'cuenta_corriente', detalle: { pedidos: ids.length, cargados, total, omitidos } });
+  return { cargados, total, omitidos };
+}
+
+module.exports = { cargarAtencion, motivoParaNoCargar, atencionesPendientes, anteriores, cargarAnteriores, MAX_ANTERIORES };

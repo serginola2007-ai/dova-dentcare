@@ -290,6 +290,57 @@ const DovaFinanzas = (() => {
     caja.querySelector('[data-ca]').addEventListener('change', async (e) => {
       try { await DOVA.put('/finanzas/cargo-atencion', { activo: e.target.checked }); X.toast(e.target.checked ? 'Las atenciones se cargan solas' : 'Las atenciones ya no se cargan solas', 'ok'); } catch (ex) { e.target.checked = !e.target.checked; X.toast(ex.message, 'error'); }
     });
+    if (DOVA.tienePermiso('ajustes.manage')) {
+      const p = document.createElement('p');
+      p.innerHTML = '<button type="button" class="dova-btn-secundario" data-ca-anteriores>Cargar atenciones anteriores…</button> <span class="dova-nota">Turnos ya atendidos que quedaron sin cargo (por ejemplo, de antes de esta función).</span>';
+      caja.appendChild(p);
+      p.querySelector('[data-ca-anteriores]').addEventListener('click', () => atencionesAnteriores());
+    }
+  }
+
+  // Ponerse al día con los turnos atendidos que quedaron sin cargo: revisar, elegir y cargar.
+  function atencionesAnteriores() {
+    const hoy = X.hoy();
+    const box = X.modal('Cargar atenciones anteriores', `<div class="dova-ext-modal-form">
+      <p class="dova-nota">Turnos atendidos que no tienen su cargo en la cuenta del paciente. Se aplican las mismas reglas que al atender (no se cargan si están en un plan, un presupuesto aceptado, un caso de ortodoncia o un mes cerrado) y el <strong>precio de hoy</strong>. Si el paciente ya había pagado esa atención «a cuenta», el pago la cubre y no queda deuda.</p>
+      <form class="dova-ext-filtros" data-ant-f><div><label>Desde</label><input type="date" name="desde" max="${hoy}" value="${X.sumarDias(hoy, -90)}"/></div><div><label>Hasta</label><input type="date" name="hasta" max="${hoy}" value="${hoy}"/></div><button class="dova-btn-secundario">Buscar</button></form>
+      <div data-ant>Buscando…</div></div>`, { ancho: 'ancho' });
+    const cont = box.querySelector('[data-ant]');
+    const MOTIVOS = { en_plan: 'en un plan de tratamiento', en_presupuesto: 'en un presupuesto aceptado', en_ortodoncia: 'en un caso de ortodoncia', periodo_cerrado: 'en un mes cerrado', sin_precio: 'sin precio' };
+    const buscar = async () => {
+      const f = box.querySelector('[data-ant-f]');
+      cont.textContent = 'Buscando…';
+      let r;
+      try { r = await DOVA.get(`/finanzas/cargo-atencion/anteriores?desde=${encodeURIComponent(f.desde.value)}&hasta=${encodeURIComponent(f.hasta.value)}`); } catch (e) { cont.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; return; }
+      const om = Object.entries(r.omitidos || {}).map(([k, n]) => `${n} ${MOTIVOS[k] || k}`).join(' · ');
+      if (!r.lista.length) { cont.innerHTML = `<p class="dova-vacio">No hay atenciones para cargar en esas fechas.</p>${om ? `<p class="dova-nota">No se cargan: ${esc(om)}.</p>` : ''}`; return; }
+      cont.innerHTML = `
+        <p><strong>${r.lista.length}</strong> ${r.lista.length === 1 ? 'atención' : 'atenciones'} sin cargo · total <strong>${fmtGs(r.total)}</strong>${r.recortado ? ' · se muestran las primeras 500: achicá las fechas para ver el resto' : ''}</p>
+        ${om ? `<p class="dova-nota">No se cargan: ${esc(om)}.</p>` : ''}
+        <label class="dova-ext-check"><input type="checkbox" data-ant-todos checked/> Elegir todas</label>
+        <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th></th><th>Fecha</th><th>Paciente</th><th>Tratamiento</th><th>Odontólogo</th><th>Monto</th></tr></thead><tbody>
+        ${r.lista.map((x) => `<tr><td><input type="checkbox" data-ant-id="${x.turnoId}" data-monto="${x.monto}" checked aria-label="Elegir"/></td><td>${fmtFecha(x.fecha)}</td><td>${esc(x.paciente)}</td><td>${esc(x.tratamiento)}</td><td>${esc(x.odontologo || '-')}</td><td>${fmtGs(x.monto)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="button" class="dova-btn-primary" data-ant-cargar></button></div>`;
+      const marcas = () => [...cont.querySelectorAll('[data-ant-id]')].filter((x) => x.checked);
+      const boton = cont.querySelector('[data-ant-cargar]');
+      const actualizar = () => { const m = marcas(); boton.disabled = !m.length; boton.textContent = `Cargar ${m.length} (${fmtGs(m.reduce((a, x) => a + Number(x.dataset.monto), 0))})`; };
+      cont.querySelector('[data-ant-todos]').addEventListener('change', (e) => { cont.querySelectorAll('[data-ant-id]').forEach((x) => { x.checked = e.target.checked; }); actualizar(); });
+      cont.querySelectorAll('[data-ant-id]').forEach((x) => x.addEventListener('change', actualizar));
+      cont.querySelector('[data-cerrar-modal]').addEventListener('click', () => X.cerrarModal());
+      actualizar();
+      boton.addEventListener('click', async () => {
+        const ids = marcas().map((x) => Number(x.dataset.antId));
+        boton.disabled = true; boton.textContent = 'Cargando…';
+        try {
+          const res = await DOVA.post('/finanzas/cargo-atencion/anteriores', { turnoIds: ids });
+          X.toast(`${res.cargados} ${res.cargados === 1 ? 'atención cargada' : 'atenciones cargadas'} (${fmtGs(res.total)})`, 'ok');
+          buscar();
+        } catch (e) { X.toast(e.message, 'error'); actualizar(); }
+      });
+    };
+    box.querySelector('[data-ant-f]').addEventListener('submit', (e) => { e.preventDefault(); buscar(); });
+    buscar();
   }
 
   return { finanzas };

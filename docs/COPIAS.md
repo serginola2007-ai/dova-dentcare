@@ -30,3 +30,7 @@ Requisitos para restaurar: `gpg` y las herramientas de PostgreSQL 16 (`pg_restor
 - El repositorio de GitHub hoy es **público**. Las copias van cifradas, pero conviene hacerlo **privado** (Settings → General → Danger Zone → Change visibility); el despliegue en Render sigue funcionando igual.
 - La base del plan **gratis** de Render vence a los 30 días y no tiene copias propias. Para uso real: plan pago de la base (trae copias diarias de Render) **y** estas copias propias, que quedan fuera de Render.
 - Prueba hecha acá: copia de la base de prueba (1196 pacientes, 4025 turnos, 45 consentimientos firmados) → cifrada → restaurada en una base vacía y sobre una con datos: mismos totales. Con la clave equivocada o el archivo alterado, no restaura.
+- Segunda prueba (29/11/2026, con todas las migraciones hasta la 0064): copia de la clínica de demostración con el mismo procedimiento del workflow (pg_dump → verificación → gpg AES-256 → huella) → restaurada en una base vacía y otra vez sobre ella: 36 pacientes, 401 turnos, 223 pagos (Gs. 91.280.000) y 1382 registros de auditoría, iguales al original. `migrate:up` sobre la restaurada no tiene nada pendiente y DOVA arranca y deja entrar con esa base.
+
+## Estado al 29/11/2026
+**Las copias NO se están haciendo**: faltan los dos secretos en GitHub (la corrida diaria terminaba en verde sin copiar nada; desde ahora termina en rojo para que llegue el aviso). Hay que hacer los pasos de «Activarlo» con la base nueva `dova-db`.

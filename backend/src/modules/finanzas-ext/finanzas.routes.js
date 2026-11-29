@@ -231,5 +231,22 @@ r.put('/cargo-atencion', requirePermiso('clinica.config.manage'), h(async (req) 
   return { activo: req.body.activo };
 }));
 
+// Ponerse al día: turnos atendidos que no tienen su cargo (de antes de esta función o con
+// el cargo apagado). Primero se revisa la lista y después se cargan los elegidos.
+const fechaParam = (v, def) => { const f = String(v || def); if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(f))) throw new ApiError(400, 'Fecha inválida (AAAA-MM-DD)'); return f; };
+r.get('/cargo-atencion/anteriores', requirePermiso('ajustes.manage'), h(async (req) => {
+  const hoy = hoyIso();
+  const desde = fechaParam(req.query.desde, new Date(Date.parse(`${hoy}T12:00:00Z`) - 90 * 864e5).toISOString().slice(0, 10));
+  const hasta = fechaParam(req.query.hasta, hoy);
+  if (hasta > hoy) throw new ApiError(400, 'La fecha «hasta» no puede ser futura');
+  if (desde > hasta) throw new ApiError(400, 'La fecha «desde» es posterior a «hasta»');
+  return { desde, hasta, ...(await require('./cargo-atencion').anteriores(req.clinicaId, { desde, hasta })) };
+}));
+r.post('/cargo-atencion/anteriores', requirePermiso('ajustes.manage'), h(async (req) => {
+  const ids = (req.body || {}).turnoIds;
+  if (!Array.isArray(ids) || !ids.length) throw new ApiError(400, 'Elegí al menos una atención para cargar');
+  return require('./cargo-atencion').cargarAnteriores(req.clinicaId, ids, req.usuario);
+}));
+
 router.use('/', r);
 module.exports = router;
