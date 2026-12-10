@@ -586,8 +586,8 @@ button.dova-ext-kpi, .dova-ext-kpi { display: flex; flex-direction: column; just
 }
 
 /* ===== Escritorio con ventanas (app/core/ventanas.js) ===== */
-body.dova-escritorio .dova-topbar { z-index: 901; }
-@media (min-width: 769px) { body.dova-escritorio .dova-topbar { position: relative; } }
+body.dova-escritorio .dova-topbar { z-index: 950; }
+@media (min-width: 769px) { body.dova-escritorio:not(.win) .dova-topbar { position: relative; } }
 body.dova-con-ventanas .dova-main { padding-bottom: 64px; }
 .dova-ventanas { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 400; pointer-events: none; }
 .dova-ventanas.arrastrando { cursor: grabbing; }

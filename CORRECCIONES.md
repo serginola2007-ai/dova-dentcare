@@ -1131,3 +1131,11 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - **Copias**: se descubrió que la copia diaria pasaba en verde **sin copiar nada** (faltan los secretos con la base nueva). Ahora falla en rojo para que llegue el aviso. Restauración probada de nuevo con todas las migraciones (`docs/COPIAS.md`).
 - Guías: `docs/PUESTA-EN-MARCHA.md` (alta de una clínica y pase de datos) y `docs/PASOS-PENDIENTES.md` (lo que necesita cuentas externas).
 - Pruebas nuevas: `demo.test.js` (26), `ui-demo.js` (22), `exportar-todo.test.js` (16), `importar-saldos.test.js` (21), `importar-tratamientos.test.js` (20), `ui-tus-datos.js` (21), `monitoreo.test.js` (12), `cargo-anteriores.test.js` (20), `ui-cargo-anteriores.js` (12), `seed-proveedor.test.js` (5).
+
+## Escritorio estilo Windows (10/12/2026)
+- Barra de tareas abajo con botón Inicio (diente DOVA), buscador, anclados (Agenda, Pacientes, Caja, Presupuestos, Informes), ventanas abiertas con indicador verde, campana, estado de la caja, reloj con panel (usuario, clínica, caja, próximo turno) y Salir. En el celular la barra queda arriba y los accesos de todos los días abajo.
+- Menú Inicio: todas las funciones como mosaicos con ícono, agrupadas, con buscador sin tildes (deja visibles también las pestañas que coinciden), "Abiertas hace poco" y pie con el usuario. Esc o tocar afuera lo cierra.
+- Ventanas: barra de título clara con ícono, minimizar / maximizar / cerrar (cerrar en rojo al pasar el mouse), doble clic maximiza, arrastrar al borde de arriba maximiza y a los costados acopla a media pantalla. Se abren sin tapar los accesos del escritorio y su alto sale del espacio libre real.
+- Tema: letra del sistema, tipo oración (sin mayúsculas sostenidas), controles de 4px, ventanas y paneles de 8px con sombra solo en lo que flota, pestañas con subrayado corto verde. Fondo grafito con el contorno del diente DOVA (claro y oscuro). Ingreso como pantalla de bloqueo sobre el mismo fondo. Se sacó la marca de agua repetida del Inicio.
+- Pruebas adaptadas al menú Inicio y a la barra abajo: ui-mecanico 40/40, ui-ventanas 46/46, ui-visual 20/20, ui-presupuestos-informes 28/28, seguridad/ui-sesiones 21/21. `sw.js` → dova-v91 (precache de los fondos).
+

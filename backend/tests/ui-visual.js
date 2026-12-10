@@ -39,8 +39,8 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     const niveles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-para-atender] .dova-atender-fila')).map((f) => f.dataset.nivel || ''));
     const peso = (n) => (n === 'urgente' ? 0 : n === 'aviso' ? 1 : 2);
     P('Para atender: lo urgente arriba, después los avisos', niveles.length > 0 && niveles.every((n, i) => i === 0 || peso(niveles[i - 1]) <= peso(n)) && niveles[0] === 'urgente', niveles);
-    const est = await p.textContent('#mec-estado');
-    P('Barra de estado: caja y próximo turno', /Caja (abierta|cerrada)/.test(est) && /(Próximo turno|Sin más turnos)/.test(est), est);
+    const est = (await p.textContent('[data-win-caja]')) + ' ' + (await p.textContent('[data-win-proximo]'));
+    P('Barra de tareas: caja y próximo turno', /Caja (abierta|cerrada)/.test(est) && /(Próximo turno|Sin más turnos)/.test(est), est);
     await p.screenshot({ path: `${DIR}/visual-inicio.png` });
     // Ventana: sin título repetido; montos en una línea
     // La pantalla de caja necesita una caja abierta con algún movimiento (la abre si no hay).

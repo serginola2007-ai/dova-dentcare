@@ -7,7 +7,7 @@
    - Pantallas, scripts y estilos: primero la red (siempre la versión
      nueva); si no hay conexión, la copia guardada.
    - Lo que viene de otros sitios (fuentes de Google) no se intercepta. */
-const VERSION = 'dova-v90';
+const VERSION = 'dova-v91';
 const PRECARGA = [
   '/mecanico/',
   '/app/styles/base.css',
@@ -68,7 +68,7 @@ const PRECARGA = [
   '/app/core/router.js',
   '/app/core/escritorio.js',
   '/app/core/arranque.js',
-  '/manifest.webmanifest', '/iconos/icono-192.png', '/iconos/icono-512.png',
+  '/manifest.webmanifest', '/iconos/icono-192.png', '/iconos/icono-512.png', '/iconos/fondo-escritorio.svg', '/iconos/fondo-escritorio-oscuro.svg',
 ];
 
 const SIN_CONEXION = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

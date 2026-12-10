@@ -1,9 +1,9 @@
-/* DOVA — estilo sobrio (se carga DESPUÉS del skin, en los 3 diseños).
-   Criterio: esquinas casi rectas (2px), sin sombras decorativas, sin bordes
-   dentro de bordes. Los datos se separan con líneas finas, no con cajas.
-   Las sombras quedan solo en lo que flota (menús, modales, avisos). */
+/* DOVA — estilo sobrio (se carga DESPUÉS del tema).
+   Criterio: esquinas suaves (4px en controles, 8px en lo que flota), sin sombras
+   decorativas, sin bordes dentro de bordes. Los datos se separan con líneas finas,
+   no con cajas. Las sombras quedan solo en lo que flota (ventanas, menús, modales, avisos). */
 
-:root { --radius-s: 2px; --radius-m: 2px; --shadow-card: none; }
+:root { --radius-s: 4px; --radius-m: 8px; --shadow-card: none; }
 
 /* ---------- Indicadores: una franja con divisiones, no una tarjeta por número ---------- */
 .dova-cards-grid, .dova-ext-kpis {
@@ -36,7 +36,7 @@
 
 /* ---------- Tablas: sin caja alrededor, solo líneas entre filas ---------- */
 .dova-tabla { border: 0; border-radius: 0; box-shadow: none; background: var(--white); }
-.dova-tabla th { background: transparent; border-bottom: 1px solid var(--border-strong); font-size: 11px; letter-spacing: .05em; }
+.dova-tabla th { background: transparent; border-bottom: 1px solid var(--border-strong); font-size: 12px; letter-spacing: 0; }
 .dova-tabla td { border-bottom: 1px solid var(--border); }
 .dova-tabla tbody tr:hover td { background: color-mix(in srgb, var(--cream) 60%, transparent); }
 .dova-ext-tabla-wrap { border: 0; border-radius: 0; }
@@ -48,7 +48,7 @@
   margin-bottom: -1px; padding: 9px 14px; color: var(--ink-soft); font-size: 13px;
 }
 .dova-ext-subtab:hover { color: var(--ink); }
-.dova-ext-subtab.activo { background: none; color: var(--terracotta); border-bottom-color: var(--terracotta); font-weight: 600; }
+.dova-ext-subtab.activo { background: none; color: var(--ink); border-bottom-color: transparent; font-weight: 600; }
 
 /* ---------- Avisos: marca lateral en lugar de recuadro de color ---------- */
 .dova-ext-alertas-medicas, .dova-alerta-clinica, .dova-alerta-eliminado {
@@ -56,9 +56,9 @@
 }
 
 /* ---------- Etiquetas, botones y chips ---------- */
-.dova-badge { border-radius: 2px; padding: 1px 6px; font-size: 11px; letter-spacing: .02em; }
-.dova-btn-primary, .dova-btn-secundario, .dova-btn-peligro { border-radius: 2px; box-shadow: none; }
-.dova-ext-chip, .dova-cli-chips li { border-radius: 2px; }
+.dova-badge { border-radius: 4px; padding: 1px 6px; font-size: 11px; letter-spacing: .02em; }
+.dova-btn-primary, .dova-btn-secundario, .dova-btn-peligro { border-radius: 4px; box-shadow: none; }
+.dova-ext-chip, .dova-cli-chips li { border-radius: 4px; }
 
 /* ---------- Lo que flota conserva una sombra corta ---------- */
 .dova-submenu, .dova-submenu2, .dova-buscador-resultados, .dova-campana-panel { box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
@@ -126,7 +126,7 @@
 .dova-ext-subtab:hover:not(.activo) { border-bottom-color: var(--border-strong); }
 .dova-menu-item { transition: background-color .12s, color .12s; }
 input:not([type=checkbox]):not([type=radio]):hover, select:hover, textarea:hover { border-color: var(--ink-soft); }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--terracotta); box-shadow: 0 0 0 2px color-mix(in srgb, var(--terracotta) 18%, transparent); }
+input:focus, select:focus, textarea:focus { outline: none; border-bottom-color: var(--terracotta); box-shadow: inset 0 -1px 0 var(--terracotta); }
 .dova-ext-chip:hover { border-color: var(--ink-soft); }
 .dova-cli-accion, .dova-consulta-accion { transition: border-color .12s, background-color .12s; }
 .dova-consulta-accion:hover { border-color: var(--terracotta); background: color-mix(in srgb, var(--terracotta) 5%, var(--white)); }
@@ -222,7 +222,7 @@ body.dova-bloqueada #shell-root, body.dova-bloqueada #modal-root, body.dova-bloq
    Antes el menú se apretaba en una columna y quedaba debajo de la campanita
    y del buscador. Ahora va en su propia fila, a todo el ancho. */
 @media (min-width: 769px) and (max-width: 1199px) {
-  .dova-topbar { flex-wrap: wrap; row-gap: 8px; }
+  .dova-topbar { flex-wrap: nowrap; }
   .dova-topbar > .dova-menu { order: 20; flex: 1 1 100%; width: 100%; flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; margin: 0; }
   .dova-topbar > .dova-menu .dova-menu-item { white-space: nowrap; }
 }

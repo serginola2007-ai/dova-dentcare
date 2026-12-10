@@ -91,8 +91,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 **Interfaz:**
 - **Sin emojis.** Íconos solo con `DovaIcono('nombre')` (`app/core/iconos.js`, trazo lineal).
-- Estilo sobrio (`app/styles/sobrio.css`, se carga último):
-  - esquinas de 2px y sin sombras decorativas;
+- Estilo Windows con identidad DOVA (`app/styles/tema-mecanico.css` + `app/styles/sobrio.css`, que se carga último):
+  - letra del sistema (Segoe UI), textos en tipo oración (nada de mayúsculas sostenidas);
+  - esquinas de 4px en controles y 8px en ventanas, menús y paneles que flotan; sombras solo en lo que flota;
   - indicadores en franja con divisiones, no una tarjeta por número;
   - tablas sin caja alrededor;
   - pestañas subrayadas;
@@ -128,10 +129,11 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Mi día del odontólogo: `GET /api/pendientes/mi-dia` (`modules/pendientes/pendientes.midia.js`) + `app/components/mi-dia.js`. Pruebas: `tests/mi-dia.test.js`, `tests/ui-mi-dia.js`.
 
 ## Escritorio con ventanas
-- `app/core/ventanas.js` (`DovaVentanas`): Inicio queda siempre de fondo y cada sección se abre en una ventana (un `<iframe>` con la misma app en `?ventana=1`). Tamaño fijo, se mueven, zoom, minimizar, cerrar, barra de tareas; en celular a pantalla completa. Se restauran al recargar (`sessionStorage dova-ventanas`).
+- `app/core/ventanas.js` (`DovaVentanas`): Inicio queda siempre de fondo y cada sección se abre en una ventana (un `<iframe>` con la misma app en `?ventana=1`). Estilo Windows: barra de título con ícono, minimizar / maximizar / cerrar, doble clic maximiza, arrastrar al borde de arriba maximiza y a los costados acopla a media pantalla (guía `.dova-ventana-guia`); zoom; en celular a pantalla completa. Se abren a la derecha de los accesos del escritorio. Se restauran al recargar (`sessionStorage dova-ventanas`, incluye `max`).
+- Escritorio (`app/core/escritorio.js`, `body.win`, solo diseño mecánico): barra de tareas ABAJO (≥769px; en el celular va arriba) con botón Inicio (diente DOVA, `#dova-menu-toggle`), buscador, anclados (`ANCLADOS`, `.win-anclado[data-win-ir]`), ventanas abiertas (`#dova-tareas`), bandeja (campana, `[data-win-caja]`, reloj `[data-win-reloj]` con panel `#win-reloj-panel` de parámetros y próximo turno) y Salir (`#logout-btn`). El menú de funciones (`#menu-root`) vive dentro del menú Inicio (`#win-inicio`): grupos como títulos, funciones como mosaicos con ícono (`DovaIconoRuta`), buscador `#win-filtro` sin tildes, "Abiertas hace poco" (`#mec-recientes`) y pie con usuario/Configuración/Salir. Las pruebas abren el menú con `#dova-menu-toggle` antes de tocar `#menu-root`. Fondo: `iconos/fondo-escritorio(-oscuro).svg`.
 - En `app/core/router.js`: `ESCRITORIO` (página principal: `navegar()` abre ventanas) y `MODO_VENTANA` (adentro: renderiza la sección y avisa título/historial con `DovaVentanas.alNavegar`).
 - La sesión es una sola: la ventana pide el token a la página principal (`window.DovaCompartido` en `api.js`), comparte el bloqueo y escucha el tiempo real de la principal (`tiempo-real.js`).
-- Diseño mecánico: la tira de íconos (`app/core/escritorio.js`, `ACCESOS`) tiene accesos directos: Nuevo turno y Pacientes (`app/components/accesos-rapidos.js`, `DovaRapido`), Nueva factura (`facturacion/nueva`) y Nuevo presupuesto (`presupuestos/nuevo`). El turno rápido usa `modalTurno({ soloDisponibles: true })` + `GET /api/agenda/disponibles` (`agenda/agenda.disponibles.js`); al crear con `soloDisponible: true` el servidor exige que el odontólogo esté en horario y libre. Pruebas: `tests/ui-accesos-mecanico.js`.
+- Diseño mecánico: los accesos del escritorio (`app/core/escritorio.js`, `ACCESOS`, ícono con nombre sobre el fondo) incluyen: Nuevo turno y Pacientes (`app/components/accesos-rapidos.js`, `DovaRapido`), Nueva factura (`facturacion/nueva`) y Nuevo presupuesto (`presupuestos/nuevo`). El turno rápido usa `modalTurno({ soloDisponibles: true })` + `GET /api/agenda/disponibles` (`agenda/agenda.disponibles.js`); al crear con `soloDisponible: true` el servidor exige que el odontólogo esté en horario y libre. Pruebas: `tests/ui-accesos-mecanico.js`.
 - Pruebas: `tests/ui-ventanas.js`. Para probar el contenido de una sección sin ventanas, una prueba puede abrir `/mecanico/index.html?ventana=1#<ruta>` en la misma pestaña después de entrar.
 
 ## Presupuestos e Informes

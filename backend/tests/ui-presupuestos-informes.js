@@ -20,8 +20,8 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
   return { ctx, p, err };
 };
 const menu = async (p, grupo, ruta, sub) => {
-  if (await p.locator('#dova-menu-toggle').isVisible()) await p.click('#dova-menu-toggle');
-  await p.click(`#menu-root .dova-menu-grupo[data-grupo="${grupo}"] .dova-menu-grupo-btn`);
+  // Las funciones están en el menú Inicio (botón con el diente).
+  if (!(await p.locator('#win-inicio').isVisible())) await p.click('#dova-menu-toggle');
   if (sub) { await p.click(`#menu-root [data-fila="${ruta}"] .dova-submenu-padre`); await p.click(`#menu-root [data-ruta="${ruta}"][data-sub="${sub}"]`); } else await p.click(`#menu-root [data-ruta="${ruta}"]:not([data-sub])`);
 };
 const frame = (p, ruta) => p.frameLocator(`.dova-ventana[data-ventana-ruta="${ruta}"] iframe`);

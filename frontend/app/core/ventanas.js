@@ -2,8 +2,9 @@
    Inicio queda siempre de fondo. Cada función del menú se abre en una
    ventana propia (un <iframe> con la misma app en "modo ventana", así cada
    ventana tiene su pantalla aislada y se pueden tener muchas abiertas).
-   - Las ventanas tienen tamaño fijo: no se agrandan ni se achican.
-   - Se mueven arrastrando la barra de título.
+   - Abren con un tamaño fijo; se maximizan con el botón □, con doble clic en la barra de
+     título o arrastrándolas hasta arriba. Arrastradas contra un costado ocupan esa mitad.
+   - Se mueven arrastrando la barra de título (una maximizada se restaura al arrastrarla).
    - Zoom con los botones de la barra, con Ctrl + rueda o Ctrl + / Ctrl - (Ctrl 0 vuelve a 100 %).
    - Minimizar (queda en la barra de tareas de abajo) y cerrar.
    - En el celular cada ventana ocupa la pantalla y se cambia con la barra de abajo.
@@ -15,6 +16,15 @@ const DovaVentanas = (() => {
   const ZMIN = 0.5; const ZMAX = 2; const ZPASO = 0.1;
   const { esc } = DovaAyudantes;
   const movil = () => window.matchMedia('(max-width: 768px)').matches;
+  // Dibujos de los botones de la barra de título (trazo fino, como en Windows).
+  const svg = (d) => `<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
+  const GLIFO = {
+    minimizar: svg('M0 5.5H10'),
+    maximizar: svg('M.5 .5H9.5V9.5H.5Z'),
+    restaurar: svg('M2.5 2.5H9.5V9.5H2.5ZM2.5 .5H.5M.5 .5V7.5H2.5M.5 .5H7.5V2.5'),
+    cerrar: svg('M.5 .5L9.5 9.5M9.5 .5L.5 9.5'),
+  };
+  const icono = (ruta) => (window.DovaIconoRuta ? window.DovaIconoRuta(ruta, 16) : '');
 
   let capa = null; let barra = null; let opciones = {};
   let zTop = 20; let secuencia = 0; let cascada = 0;
@@ -28,7 +38,7 @@ const DovaVentanas = (() => {
   const leerZooms = () => { try { return JSON.parse(localStorage.getItem(CLAVE_ZOOM) || '{}') || {}; } catch (_e) { return {}; } };
   function guardarZoom(ruta, z) { const m = leerZooms(); m[ruta] = z; try { localStorage.setItem(CLAVE_ZOOM, JSON.stringify(m)); } catch (_e) { /* sin almacenamiento */ } }
   function guardar() {
-    const estado = ventanas.map((v) => ({ ruta: v.ruta, params: v.params || null, x: v.x, y: v.y, min: v.min }));
+    const estado = ventanas.map((v) => ({ ruta: v.ruta, params: v.params || null, x: v.x, y: v.y, min: v.min, max: v.max || null }));
     try { sessionStorage.setItem(CLAVE, JSON.stringify(estado)); } catch (_e) { /* sin almacenamiento */ }
   }
 
@@ -39,14 +49,23 @@ const DovaVentanas = (() => {
   // Tamaño fijo, elegido al abrir según la pantalla (solo se ajusta si la ventana del navegador queda más chica).
   function tamano() {
     // Se calcula con la pantalla, no con el espacio libre del momento: todas las ventanas miden lo mismo.
-    const top = capa.getBoundingClientRect().top;
-    const estado = document.getElementById('mec-estado');
-    const a = { w: window.innerWidth, h: window.innerHeight - top - 44 - (estado && estado.offsetParent !== null ? estado.offsetHeight : 0) };
+    // Con la barra de tareas abajo, el alto libre es el de la capa de ventanas.
+    const a = { w: window.innerWidth, h: area().h || window.innerHeight };
     // No ocupa toda la pantalla: alrededor de tres cuartos del ancho y del alto disponibles.
     return { w: Math.round(Math.max(320, Math.min(1040, a.w * 0.74, a.w - 40))), h: Math.round(Math.max(260, Math.min(700, a.h * 0.84, a.h - 24))) };
   }
   function ubicar(v) {
     const a = area();
+    v.el.classList.toggle('maximizada', v.max === 'todo');
+    v.el.classList.toggle('acoplada', v.max === 'izq' || v.max === 'der');
+    const bMax = v.el.querySelector('[data-maximizar]');
+    if (bMax) { bMax.innerHTML = v.max ? GLIFO.restaurar : GLIFO.maximizar; bMax.title = v.max ? 'Restaurar' : 'Maximizar'; bMax.setAttribute('aria-label', bMax.title); }
+    if (v.max && !movil()) {
+      const mitad = Math.floor(a.w / 2);
+      const r = v.max === 'izq' ? [0, 0, mitad, a.h] : v.max === 'der' ? [a.w - mitad, 0, mitad, a.h] : [0, 0, a.w, a.h];
+      [v.el.style.left, v.el.style.top, v.el.style.width, v.el.style.height] = r.map((n) => `${Math.round(n)}px`);
+      return;
+    }
     v.w = Math.min(v.w0, Math.max(280, a.w - 8)); v.h = Math.min(v.h0, Math.max(220, a.h - 8));
     v.x = Math.max(0, Math.min(v.x, a.w - v.w)); v.y = Math.max(0, Math.min(v.y, a.h - v.h));
     v.el.style.width = `${v.w}px`; v.el.style.height = `${v.h}px`;
@@ -63,8 +82,8 @@ const DovaVentanas = (() => {
     barra.hidden = !ventanas.length;
     document.body.classList.toggle('dova-con-ventanas', ventanas.length > 0);
     const activa = ventanas.find((v) => v.el.classList.contains('activa') && !v.min);
-    barra.innerHTML = `<button type="button" class="dova-tarea dova-tarea-inicio" data-escritorio title="Mostrar Inicio">Inicio</button>${ventanas.map((v) => `<span class="dova-tarea-item${v === activa ? ' activa' : ''}${v.min ? ' minimizada' : ''}">
-        <button type="button" class="dova-tarea" data-tarea="${v.id}" aria-pressed="${v === activa}" title="${esc(v.titulo)}">${esc(v.titulo)}</button>
+    barra.innerHTML = `<button type="button" class="dova-tarea dova-tarea-inicio" data-escritorio title="Mostrar el escritorio (Inicio)" aria-label="Mostrar el escritorio">${icono('dashboard')}<span>Inicio</span></button>${ventanas.map((v) => `<span class="dova-tarea-item${v === activa ? ' activa' : ''}${v.min ? ' minimizada' : ''}">
+        <button type="button" class="dova-tarea" data-tarea="${v.id}" aria-pressed="${v === activa}" title="${esc(v.titulo)}"><span class="dova-tarea-ic">${icono(v.ruta)}</span><span class="dova-tarea-txt">${esc(v.titulo)}</span></button>
         <button type="button" class="dova-tarea-cerrar" data-tarea-cerrar="${v.id}" aria-label="Cerrar ${esc(v.titulo)}" title="Cerrar">×</button></span>`).join('')}`;
   }
 
@@ -84,6 +103,12 @@ const DovaVentanas = (() => {
     v.min = true; v.el.hidden = true; v.el.classList.remove('activa');
     const otra = movil() ? null : arriba();
     if (otra) enfocar(otra); else { pintarBarra(); guardar(); avisarInicio(); }
+  }
+  function maximizar(v, modo) {
+    if (movil()) return;
+    const nuevo = modo === undefined ? (v.max ? null : 'todo') : modo;
+    v.max = nuevo || null;
+    ubicar(v); enfocar(v); guardar();
   }
   function cerrar(v) {
     const i = ventanas.indexOf(v);
@@ -117,17 +142,47 @@ const DovaVentanas = (() => {
       if (movil() || e.button !== 0 || e.target.closest('button')) return;
       e.preventDefault();
       enfocar(v);
-      const x0 = e.clientX; const y0 = e.clientY; const vx = v.x; const vy = v.y;
+      const x0 = e.clientX; const y0 = e.clientY; let vx = v.x; let vy = v.y;
+      let movio = false; let acople = null;
+      const caja = capa.getBoundingClientRect();
       capa.classList.add('arrastrando');
       cab.setPointerCapture(e.pointerId);
-      const mover = (ev) => { v.x = vx + ev.clientX - x0; v.y = vy + ev.clientY - y0; ubicar(v); };
+      const mover = (ev) => {
+        if (!movio && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 4) return;
+        // Una ventana maximizada o acoplada se restaura al arrastrarla, debajo del puntero.
+        if (!movio && v.max) {
+          const prop = (x0 - v.el.getBoundingClientRect().left) / v.el.offsetWidth;
+          v.max = null; ubicar(v);
+          vx = x0 - caja.left - v.w * prop; vy = 0;
+        }
+        movio = true;
+        v.x = vx + ev.clientX - x0; v.y = vy + ev.clientY - y0; ubicar(v);
+        // Contra el borde de arriba: maximizar; contra un costado: media pantalla.
+        const px = ev.clientX - caja.left; const py = ev.clientY - caja.top;
+        acople = py <= 2 ? 'todo' : px <= 2 ? 'izq' : px >= caja.width - 3 ? 'der' : null;
+        mostrarGuia(acople);
+      };
       const soltar = () => {
         capa.classList.remove('arrastrando');
         cab.removeEventListener('pointermove', mover); cab.removeEventListener('pointerup', soltar); cab.removeEventListener('pointercancel', soltar);
+        mostrarGuia(null);
+        if (acople) { v.max = acople; ubicar(v); }
         guardar();
       };
       cab.addEventListener('pointermove', mover); cab.addEventListener('pointerup', soltar); cab.addEventListener('pointercancel', soltar);
     });
+  }
+
+  // Recuadro que muestra dónde va a quedar la ventana al soltarla.
+  let guia = null;
+  function mostrarGuia(modo) {
+    if (!guia) { guia = document.createElement('div'); guia.className = 'dova-ventana-guia'; capa.appendChild(guia); }
+    guia.hidden = !modo;
+    if (!modo) return;
+    const a = area(); const mitad = Math.floor(a.w / 2);
+    const r = modo === 'izq' ? [0, 0, mitad, a.h] : modo === 'der' ? [a.w - mitad, 0, mitad, a.h] : [0, 0, a.w, a.h];
+    [guia.style.left, guia.style.top, guia.style.width, guia.style.height] = r.map((n) => `${n}px`);
+    guia.style.zIndex = String(zTop + 1);
   }
 
   // Lo que pasa adentro de la ventana: foco, zoom con el teclado o la rueda.
@@ -159,13 +214,16 @@ const DovaVentanas = (() => {
     return `${location.pathname}?${q.toString()}#${ruta}${params ? `/${params}` : ''}`;
   }
 
-  function crear({ ruta, params, sub, x, y, min }) {
+  function crear({ ruta, params, sub, x, y, min, max }) {
     secuencia += 1;
     const t = tamano();
-    const v = { id: `v${secuencia}`, ruta, params: params || null, clave: clave(ruta, params), titulo: titulo(ruta, params, sub), zoom: leerZooms()[ruta] || 1, min: false, historial: [], w0: t.w, h0: t.h, w: t.w, h: t.h };
+    const v = { id: `v${secuencia}`, ruta, params: params || null, clave: clave(ruta, params), titulo: titulo(ruta, params, sub), zoom: leerZooms()[ruta] || 1, min: false, max: ['todo', 'izq', 'der'].includes(max) ? max : null, historial: [], w0: t.w, h0: t.h, w: t.w, h: t.h };
     if (typeof x === 'number' && typeof y === 'number') { v.x = x; v.y = y; } else {
       const paso = cascada % 8; cascada += 1;
-      v.x = Math.round(Math.max(0, (area().w - t.w) / 2 - 140) + paso * 28); v.y = 10 + paso * 24;
+      // Se abren a la derecha de los accesos del escritorio, para no taparlos.
+      const iconos = document.getElementById('mec-iconos');
+      const libre = iconos && iconos.offsetParent !== null ? iconos.getBoundingClientRect().right + 12 : 0;
+      v.x = Math.round(Math.min(Math.max(libre, (area().w - t.w) / 2 - 140), Math.max(0, area().w - t.w - 8)) + paso * 28); v.y = 12 + paso * 24;
     }
     v.el = document.createElement('section');
     v.el.className = 'dova-ventana';
@@ -175,13 +233,17 @@ const DovaVentanas = (() => {
     v.el.innerHTML = `
       <header class="dova-ventana-barra">
         <button type="button" class="dova-ventana-btn" data-atras aria-label="Volver" title="Volver" hidden>‹</button>
+        <span class="dova-ventana-ic" aria-hidden="true">${icono(ruta)}</span>
         <span class="dova-ventana-titulo">${esc(v.titulo)}</span>
-        <span class="dova-ventana-ctrl">
+        <span class="dova-ventana-zoomes">
           <button type="button" class="dova-ventana-btn" data-zoom="-" aria-label="Alejar" title="Alejar (Ctrl -)">−</button>
           <button type="button" class="dova-ventana-zoom" data-zoom="0" data-zoom-valor title="Volver a 100 %">100%</button>
           <button type="button" class="dova-ventana-btn" data-zoom="+" aria-label="Acercar" title="Acercar (Ctrl +)">+</button>
-          <button type="button" class="dova-ventana-btn" data-minimizar aria-label="Minimizar" title="Minimizar">–</button>
-          <button type="button" class="dova-ventana-btn dova-ventana-cerrar" data-cerrar aria-label="Cerrar" title="Cerrar">×</button>
+        </span>
+        <span class="dova-ventana-ctrl">
+          <button type="button" class="dova-ventana-btn dova-ventana-sis" data-minimizar aria-label="Minimizar" title="Minimizar">${GLIFO.minimizar}</button>
+          <button type="button" class="dova-ventana-btn dova-ventana-sis" data-maximizar aria-label="Maximizar" title="Maximizar">${GLIFO.maximizar}</button>
+          <button type="button" class="dova-ventana-btn dova-ventana-sis dova-ventana-cerrar" data-cerrar aria-label="Cerrar" title="Cerrar">${GLIFO.cerrar}</button>
         </span>
       </header>
       <iframe class="dova-ventana-contenido" title="${esc(v.titulo)}"></iframe>`;
@@ -190,6 +252,8 @@ const DovaVentanas = (() => {
     v.iframe.src = src(ruta, params, sub);
     v.el.querySelector('[data-minimizar]').addEventListener('click', () => minimizar(v));
     v.el.querySelector('[data-cerrar]').addEventListener('click', () => cerrar(v));
+    v.el.querySelector('[data-maximizar]').addEventListener('click', () => maximizar(v));
+    v.el.querySelector('.dova-ventana-barra').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) maximizar(v); });
     v.el.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
       const d = b.dataset.zoom; cambiarZoom(v, d === '+' ? ZPASO : d === '-' ? -ZPASO : 0);
     }));
@@ -300,15 +364,24 @@ const DovaVentanas = (() => {
     });
     const medir = () => {
       const top = document.querySelector('.dova-topbar');
-      const alto = top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
+      const r = top ? top.getBoundingClientRect() : null;
+      // En la compu la barra va abajo (barra de tareas, con las ventanas adentro); en el celular, arriba.
+      if (r && r.height && r.top > window.innerHeight / 2) {
+        capa.style.top = '0px'; capa.style.bottom = `${Math.max(0, window.innerHeight - r.top)}px`;
+        barra.style.bottom = '';
+        ventanas.forEach(ubicar);
+        return;
+      }
+      const alto = r ? Math.max(0, r.bottom) : 0;
       const estado = document.getElementById('mec-estado');
       const alEstado = estado && estado.offsetParent !== null ? estado.offsetHeight : 0;
       barra.style.bottom = `${alEstado}px`;
-      const abajo = (barra.hidden ? 0 : barra.offsetHeight) + alEstado;
+      const abajo = (barra.hidden || barra.closest('.dova-topbar') ? 0 : barra.offsetHeight) + alEstado;
       capa.style.top = `${alto}px`; capa.style.bottom = `${abajo}px`;
       ventanas.forEach(ubicar);
     };
     window.addEventListener('resize', medir);
+    document.addEventListener('dova:entrar', () => setTimeout(medir, 0));
     // La barra de arriba cambia de alto (menú abierto en el celular, campanita, etc.): se vuelve a medir.
     const top = document.querySelector('.dova-topbar');
     if (top && window.ResizeObserver) new ResizeObserver(() => medir()).observe(top);
@@ -318,7 +391,7 @@ const DovaVentanas = (() => {
     let previas = [];
     try { previas = JSON.parse(sessionStorage.getItem(CLAVE) || '[]'); } catch (_e) { previas = []; }
     (Array.isArray(previas) ? previas : []).slice(0, MAX).forEach((p) => {
-      if (p && typeof p.ruta === 'string' && (!opciones.permitida || opciones.permitida(p.ruta))) crear({ ruta: p.ruta, params: p.params || null, x: p.x, y: p.y, min: !!p.min });
+      if (p && typeof p.ruta === 'string' && (!opciones.permitida || opciones.permitida(p.ruta))) crear({ ruta: p.ruta, params: p.params || null, x: p.x, y: p.y, min: !!p.min, max: p.max });
     });
     medir();
   }

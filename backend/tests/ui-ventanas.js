@@ -24,7 +24,8 @@ const ventana = (p, ruta) => p.locator(`.dova-ventana[data-ventana-ruta="${ruta}
 const marco = (p, ruta) => p.frameLocator(`.dova-ventana[data-ventana-ruta="${ruta}"] iframe`);
 const caja = (l) => l.boundingBox();
 const menu = async (p, grupo, ruta, sub) => {
-  await p.click(`#menu-root .dova-menu-grupo[data-grupo="${grupo}"] .dova-menu-grupo-btn`);
+  // Las funciones están en el menú Inicio (botón con el diente, abajo a la izquierda).
+  if (!(await p.locator('#win-inicio').isVisible())) await p.click('#dova-menu-toggle');
   if (sub) { await p.hover(`#menu-root [data-fila="${ruta}"]`); await p.click(`#menu-root [data-ruta="${ruta}"][data-sub="${sub}"]`); } else await p.click(`#menu-root [data-ruta="${ruta}"]:not([data-sub])`);
 };
 
@@ -149,7 +150,8 @@ const menu = async (p, grupo, ruta, sub) => {
         P('[mecanico] "Inicio" de la barra de tareas minimiza todo', await p.locator('.dova-ventana:visible').count() === 0);
         await p.click('#mec-iconos [data-mec-ir="informes"]'); await p.waitForTimeout(400);
         P('[mecanico] Un ícono abre su ventana', await ventana(p, 'informes').isVisible());
-        P('[mecanico] La barra de tareas no tapa la barra de estado', (await caja(p.locator('#dova-tareas'))).y + 1 < (await caja(p.locator('#mec-estado'))).y + 1);
+        const barra = await caja(p.locator('.dova-topbar')); const vInf = await caja(ventana(p, 'informes'));
+        P('[mecanico] La barra de tareas va abajo y no tapa las ventanas', barra.y + barra.height >= p.viewportSize().height - 1 && vInf.y + vInf.height <= barra.y + 1, { barra, vInf });
       }
       await p.screenshot({ path: `${DIR}/ventanas-${dis}.png` });
       P(`[${dis}] Sin desborde`, await sinDesborde(p));
