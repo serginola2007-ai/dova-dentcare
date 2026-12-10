@@ -1139,3 +1139,6 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - Tema: letra del sistema, tipo oración (sin mayúsculas sostenidas), controles de 4px, ventanas y paneles de 8px con sombra solo en lo que flota, pestañas con subrayado corto verde. Fondo grafito con el contorno del diente DOVA (claro y oscuro). Ingreso como pantalla de bloqueo sobre el mismo fondo. Se sacó la marca de agua repetida del Inicio.
 - Pruebas adaptadas al menú Inicio y a la barra abajo: ui-mecanico 40/40, ui-ventanas 46/46, ui-visual 20/20, ui-presupuestos-informes 28/28, seguridad/ui-sesiones 21/21. `sw.js` → dova-v91 (precache de los fondos).
 
+
+## Botón «Menú» (10/12/2026)
+- El botón del diente en la barra de tareas ahora dice «Menú» (antes «Inicio», que se confundía con la pantalla de Inicio). «Inicio» queda solo para volver a esa pantalla. `sw.js` → dova-v92.

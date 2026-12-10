@@ -240,8 +240,8 @@
     // Botón Inicio: el diente de DOVA (el mismo botón abre el menú en el celular).
     const t = document.getElementById('dova-menu-toggle');
     if (t) {
-      t.innerHTML = `${LOGO}<span class="win-inicio-txt">Inicio</span>`;
-      t.setAttribute('aria-label', 'Inicio'); t.title = 'Inicio'; t.setAttribute('aria-expanded', 'false');
+      t.innerHTML = `${LOGO}<span class="win-inicio-txt">Menú</span>`;
+      t.setAttribute('aria-label', 'Menú de funciones'); t.title = 'Menú de funciones'; t.setAttribute('aria-expanded', 'false');
       t.setAttribute('aria-controls', 'win-inicio');
       // El router ya alterna el menú con este botón: solo se sincroniza el resto.
       t.addEventListener('click', () => {
