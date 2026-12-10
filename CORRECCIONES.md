@@ -1142,3 +1142,8 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 
 ## Botón «Menú» (10/12/2026)
 - El botón del diente en la barra de tareas ahora dice «Menú» (antes «Inicio», que se confundía con la pantalla de Inicio). «Inicio» queda solo para volver a esa pantalla. `sw.js` → dova-v92.
+
+## Fondo oscurecido con ventanas y cuadros (10/12/2026)
+- Con una ventana a la vista, el escritorio de atrás (Inicio y accesos) se oscurece un poco; al minimizar todo vuelve a la normalidad.
+- Con un cuadro abierto (por ejemplo «Nuevo paciente»), se oscurece todo lo demás: las otras ventanas, el escritorio y la barra de tareas; la ventana del cuadro queda adelante. Al cerrarlo vuelve solo. Los cuadros aparecen con un fundido corto (sin animación si el equipo pide menos movimiento).
+- `ventanas.js` (`vigilarModales`: avisa a la página principal con `win-modal`/`win-modal-ventana` y marca la ventana `.con-modal`), estilos en `tema-mecanico.css`. `sw.js` → dova-v93. Pruebas: ui-ventanas 46/46, ui-mecanico 40/40.

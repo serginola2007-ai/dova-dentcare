@@ -81,6 +81,8 @@ const DovaVentanas = (() => {
     if (!barra) return;
     barra.hidden = !ventanas.length;
     document.body.classList.toggle('dova-con-ventanas', ventanas.length > 0);
+    // Con una ventana a la vista, el escritorio de atrás se oscurece un poco.
+    document.body.classList.toggle('win-hay-ventana', ventanas.some((v) => !v.min));
     const activa = ventanas.find((v) => v.el.classList.contains('activa') && !v.min);
     barra.innerHTML = `<button type="button" class="dova-tarea dova-tarea-inicio" data-escritorio title="Mostrar el escritorio (Inicio)" aria-label="Mostrar el escritorio">${icono('dashboard')}<span>Inicio</span></button>${ventanas.map((v) => `<span class="dova-tarea-item${v === activa ? ' activa' : ''}${v.min ? ' minimizada' : ''}">
         <button type="button" class="dova-tarea" data-tarea="${v.id}" aria-pressed="${v === activa}" title="${esc(v.titulo)}"><span class="dova-tarea-ic">${icono(v.ruta)}</span><span class="dova-tarea-txt">${esc(v.titulo)}</span></button>
@@ -396,6 +398,36 @@ const DovaVentanas = (() => {
     medir();
   }
 
+  // Un cuadro (modal) abierto, en la página o adentro de una ventana, oscurece todo el escritorio:
+  // la página principal recibe la clase win-modal y la ventana que lo tiene queda adelante.
+  (function vigilarModales() {
+    const enVentana = new URLSearchParams(location.search).get('ventana') === '1';
+    let principal = null;
+    try { principal = enVentana && window.parent !== window ? window.parent.document : document; } catch (_e) { principal = null; }
+    if (!principal) return;
+    let antes = false;
+    const revisar = () => {
+      const hay = !!document.querySelector('.dova-modal-overlay');
+      if (hay === antes) return; antes = hay;
+      const marca = enVentana ? 'win-modal-ventana' : 'win-modal';
+      const clave = enVentana ? 'winModalVentana' : 'winModal';
+      const cuenta = Math.max(0, Number(principal.body.dataset[clave] || 0) + (hay ? 1 : -1));
+      principal.body.dataset[clave] = String(cuenta);
+      principal.body.classList.toggle(marca, cuenta > 0);
+      if (enVentana) {
+        const marco = Array.from(principal.querySelectorAll('.dova-ventana iframe')).find((f) => f.contentWindow === window);
+        if (marco) marco.closest('.dova-ventana').classList.toggle('con-modal', hay);
+      }
+    };
+    let pendiente = false;
+    const programar = () => { if (pendiente) return; pendiente = true; requestAnimationFrame(() => { pendiente = false; revisar(); }); };
+    const iniciar = () => { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); revisar(); };
+    if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
+    // Si la ventana se cierra con un cuadro abierto, se descuenta.
+    window.addEventListener('pagehide', () => { if (!antes) return; document.querySelectorAll('.dova-modal-overlay').forEach((m) => m.remove()); revisar(); });
+  })();
+
   return { iniciar, abrir, desplazarA, alNavegar, cerrarDesde, mostrarEscritorio, aplicarTema, abiertas: () => ventanas.map((v) => ({ id: v.id, ruta: v.ruta, params: v.params, titulo: v.titulo, min: v.min })) };
+
 })();
 window.DovaVentanas = DovaVentanas;
