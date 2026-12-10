@@ -353,20 +353,31 @@ html[data-letra="grande"] .dova-main > *, html[data-letra="grande"] .dova-modal-
 /* Lo que no coincide con la búsqueda del menú Inicio (va al final para ganarle a las reglas de los mosaicos). */
 #win-inicio #menu-root .win-oculto { display: none !important; }
 
-/* ---- Foco en lo que está adelante ----
-   Con una ventana a la vista, el escritorio de atrás (Inicio y accesos) se oscurece un poco.
-   Con un cuadro abierto (por ejemplo "Nuevo paciente"), se oscurece más todo lo demás,
-   también las otras ventanas y la barra de tareas. */
-.dova-ventanas::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: rgb(10 13 14 / .30); opacity: 0; transition: opacity .18s ease; }
+/* ---- Foco en la ventana en uso ----
+   Con una ventana a la vista se oscurece toda la pantalla (escritorio, otras ventanas y
+   barra de tareas) y solo queda clara la ventana activa. La capa no atrapa clics: tocar
+   otra ventana la trae adelante, y la barra de tareas se aclara al pasar el mouse.
+   Con un cuadro abierto (por ejemplo "Nuevo paciente") se oscurece todavía más. */
+.dova-ventanas::before { content: ''; position: fixed; inset: 0; z-index: 4000; pointer-events: none; background: rgb(8 10 11 / .50); opacity: 0; transition: opacity .18s ease; }
 body.win-hay-ventana .dova-ventanas::before { opacity: 1; }
-body.win-modal-ventana .dova-ventanas::before { opacity: 1; background: rgb(10 13 14 / .55); z-index: 5000; }
-body.win-modal-ventana .dova-ventana.con-modal { z-index: 5001 !important; }
-body.win-modal-ventana .dova-topbar { filter: brightness(.55); pointer-events: none; transition: filter .18s ease; }
-.dova-modal-overlay { background: rgb(10 13 14 / .55); animation: win-fundido .15s ease-out; }
+body.win-hay-ventana .dova-ventana.activa { z-index: 4001 !important; }
+:root[data-theme="dark"] .dova-ventanas::before { background: rgb(0 0 0 / .62); }
+:root[data-theme="dark"] body.win-hay-ventana .dova-ventana.activa { box-shadow: 0 0 0 1px rgb(109 181 146 / .45), 0 18px 46px rgba(0,0,0,.7); }
+/* La barra se oscurece con una capa (no con filter: un filter movería sus paneles fijos). */
+.dova-topbar::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgb(8 10 11 / .45); opacity: 0; transition: opacity .18s ease; }
+body.win-hay-ventana .dova-topbar::after { opacity: 1; }
+body.win-hay-ventana .dova-topbar:hover::after, body.win-hay-ventana .dova-topbar:focus-within::after, body.win-hay-ventana.dova-menu-abierto .dova-topbar::after { opacity: 0; }
+body.win-modal-ventana .dova-ventanas::before { background: rgb(8 10 11 / .62); }
+body.win-modal-ventana .dova-ventana.con-modal { z-index: 4001 !important; }
+body.win-modal-ventana .dova-topbar { pointer-events: none; }
+body.win-modal-ventana .dova-topbar::after, body.win-modal-ventana .dova-topbar:hover::after { opacity: 1; background: rgb(8 10 11 / .55); }
+/* Lo que flota sobre todo (menú, avisos, reloj) no se oscurece. */
+body.win-hay-ventana .win-inicio, body.win-hay-ventana .win-reloj-panel { z-index: 4100; }
+.dova-modal-overlay { background: rgb(8 10 11 / .55); animation: win-fundido .15s ease-out; }
 .dova-modal-overlay .dova-modal-box { animation: win-aparecer .16s ease-out; }
 @keyframes win-fundido { from { opacity: 0; } to { opacity: 1; } }
 @keyframes win-aparecer { from { transform: translateY(8px) scale(.985); opacity: 0; } to { transform: none; opacity: 1; } }
-/* Adentro de una ventana el cuadro ya oscurece la ventana; el resto lo oscurece la página principal. */
-html.dova-modo-ventana .dova-modal-overlay { background: rgb(10 13 14 / .40); }
+/* Adentro de una ventana el cuadro oscurece la ventana; el resto lo oscurece la página principal. */
+html.dova-modo-ventana .dova-modal-overlay { background: rgb(8 10 11 / .40); }
 @media (prefers-reduced-motion: reduce) { .dova-ventanas::before, .dova-modal-overlay, .dova-modal-overlay .dova-modal-box { transition: none; animation: none; } }
-@media (max-width: 768px) { .dova-ventanas::before { display: none; } }
+@media (max-width: 768px) { .dova-ventanas::before, .dova-topbar::after { display: none; } }

@@ -1146,4 +1146,5 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 ## Fondo oscurecido con ventanas y cuadros (10/12/2026)
 - Con una ventana a la vista, el escritorio de atrás (Inicio y accesos) se oscurece un poco; al minimizar todo vuelve a la normalidad.
 - Con un cuadro abierto (por ejemplo «Nuevo paciente»), se oscurece todo lo demás: las otras ventanas, el escritorio y la barra de tareas; la ventana del cuadro queda adelante. Al cerrarlo vuelve solo. Los cuadros aparecen con un fundido corto (sin animación si el equipo pide menos movimiento).
+- Ventana en uso: con una ventana a la vista se oscurece toda la pantalla (escritorio, otras ventanas y barra de tareas, que se aclara al pasar el mouse) y solo queda clara la ventana activa; en oscuro lleva un borde verde suave. La capa no atrapa clics. La barra se oscurece con una capa propia (un `filter` movía sus paneles fijos). `sw.js` → dova-v94.
 - `ventanas.js` (`vigilarModales`: avisa a la página principal con `win-modal`/`win-modal-ventana` y marca la ventana `.con-modal`), estilos en `tema-mecanico.css`. `sw.js` → dova-v93. Pruebas: ui-ventanas 46/46, ui-mecanico 40/40.
