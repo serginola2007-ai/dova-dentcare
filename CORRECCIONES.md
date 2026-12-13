@@ -1148,3 +1148,10 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - Con un cuadro abierto (por ejemplo «Nuevo paciente»), se oscurece todo lo demás: las otras ventanas, el escritorio y la barra de tareas; la ventana del cuadro queda adelante. Al cerrarlo vuelve solo. Los cuadros aparecen con un fundido corto (sin animación si el equipo pide menos movimiento).
 - Ventana en uso: con una ventana a la vista se oscurece toda la pantalla (escritorio, otras ventanas y barra de tareas, que se aclara al pasar el mouse) y solo queda clara la ventana activa; en oscuro lleva un borde verde suave. La capa no atrapa clics. La barra se oscurece con una capa propia (un `filter` movía sus paneles fijos). `sw.js` → dova-v94.
 - `ventanas.js` (`vigilarModales`: avisa a la página principal con `win-modal`/`win-modal-ventana` y marca la ventana `.con-modal`), estilos en `tema-mecanico.css`. `sw.js` → dova-v93. Pruebas: ui-ventanas 46/46, ui-mecanico 40/40.
+
+## Secciones con estilo Windows 11 (13/12/2026)
+- Pestañas de cada sección → panel de navegación a la izquierda (como la Configuración de Windows) cuando la ventana es ancha; en ventanas angostas y en el celular quedan arriba. Igual en la ficha del paciente (16 pestañas) y en el menú de Reportes.
+- Cuadros como los de Windows: título grande y barra de botones abajo, con los botones del mismo ancho.
+- Campos, listas desplegables (flecha propia), botones, enlaces sin subrayado hasta pasar el mouse, listas con fila resaltada, etiquetas redondeadas, selector Día/Semana/Mes/Lista y dentición del odontograma como control segmentado, avisos como notificaciones de Windows (abajo a la derecha, con ícono) y barras de desplazamiento finas.
+- Sin mayúsculas sostenidas en ningún título (tablas, Configuración, reportes, buscador, línea de tiempo). La franja de indicadores entra en una fila sin cortar montos.
+- `ayudantes.toast` arma el aviso con clases (`.dova-toast`). `sw.js` → dova-v95. Pruebas: ui-mecanico 40/40, ui-ventanas 46/46, ui-visual 18/19 (la que falla mira montos que empiezan con «Gs.» y en la base de prueba de hoy el único movimiento de caja es un egreso).

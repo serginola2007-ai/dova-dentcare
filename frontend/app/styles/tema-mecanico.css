@@ -381,3 +381,190 @@ body.win-hay-ventana .win-inicio, body.win-hay-ventana .win-reloj-panel { z-inde
 html.dova-modo-ventana .dova-modal-overlay { background: rgb(8 10 11 / .40); }
 @media (prefers-reduced-motion: reduce) { .dova-ventanas::before, .dova-modal-overlay, .dova-modal-overlay .dova-modal-box { transition: none; animation: none; } }
 @media (max-width: 768px) { .dova-ventanas::before, .dova-topbar::after { display: none; } }
+
+/* =====================================================================
+   Contenido de las secciones con el estilo de Windows 11
+   (pestañas como panel de navegación, cuadros con barra de botones,
+   campos, listas, avisos y barras de desplazamiento). Va al final para
+   ganarle a base/componentes; sobrio.css se carga después, por eso
+   algunas reglas llevan "html" adelante.
+   ===================================================================== */
+:root, :root[data-theme="light"] {
+  --win-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235D6467' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --win-campo: #FFFFFF; --win-campo-hover: #F9F9F8; --win-campo-borde: rgba(0,0,0,.10); --win-campo-abajo: rgba(0,0,0,.45);
+  --win-nav-activo: rgba(0,0,0,.055); --win-pie-dialogo: #F3F4F2;
+}
+:root[data-theme="dark"] {
+  --win-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23A3AAAC' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --win-campo: #2A2F31; --win-campo-hover: #30363A; --win-campo-borde: rgba(255,255,255,.08); --win-campo-abajo: rgba(255,255,255,.45);
+  --win-nav-activo: rgba(255,255,255,.07); --win-pie-dialogo: #181B1D;
+}
+
+/* ---- Campos (TextBox / ComboBox) ---- */
+html input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+html select, html textarea {
+  min-height: 32px; padding: 5px 10px; border-radius: 4px; background-color: var(--win-campo); color: var(--ink);
+  border: 1px solid var(--win-campo-borde); border-bottom-color: var(--win-campo-abajo); box-shadow: none; transition: background-color .1s;
+}
+html input:not([type="checkbox"]):not([type="radio"]):hover, html select:hover, html textarea:hover { background-color: var(--win-campo-hover); }
+html input:not([type="checkbox"]):not([type="radio"]):focus, html select:focus, html textarea:focus {
+  outline: none; background-color: var(--win-campo); border-color: var(--win-campo-borde); border-bottom-color: var(--terracotta); box-shadow: inset 0 -1px 0 var(--terracotta);
+}
+html select { appearance: none; -webkit-appearance: none; padding-right: 32px; background-image: var(--win-chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; cursor: pointer; }
+html select[multiple] { background-image: none; padding-right: 10px; }
+html input:disabled, html select:disabled, html textarea:disabled { opacity: .55; cursor: not-allowed; }
+html input::placeholder, html textarea::placeholder { color: var(--ink-soft); opacity: .85; }
+html input[type="checkbox"], html input[type="radio"] { width: 18px; height: 18px; accent-color: var(--terracotta); cursor: pointer; }
+
+/* ---- Botones ---- */
+html .dova-btn-secundario, html .dova-btn-primary, html .dova-btn-primario, html .dova-btn-peligro { border-radius: 4px; min-height: 32px; font-weight: 500; }
+html .dova-btn-secundario { background: var(--win-campo); border: 1px solid var(--win-campo-borde); border-bottom-color: rgba(0,0,0,.18); color: var(--ink); }
+:root[data-theme="dark"] .dova-btn-secundario { border-bottom-color: rgba(255,255,255,.04); border-top-color: rgba(255,255,255,.12); }
+html .dova-btn-secundario:hover { background: var(--win-campo-hover); }
+html .dova-btn-primary, html .dova-btn-primario { border: 1px solid rgba(255,255,255,.08); border-bottom-color: rgba(0,0,0,.25); }
+/* Enlaces (HyperlinkButton): sin subrayado hasta pasar el mouse */
+html .dova-btn-link, html .dova-tabla a, html .dova-main a:not([class]) { color: var(--mec-enlace); text-decoration: none; }
+html .dova-btn-link:hover, html .dova-tabla a:hover, html .dova-main a:not([class]):hover { text-decoration: underline; text-underline-offset: 2px; }
+html .dova-tabla button.dova-btn-secundario, html .dova-tabla button.dova-btn-peligro { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+html .dova-tabla .dova-btn-link { min-height: 0; padding: 0; margin-right: 10px; font-size: 13px; background: none; border: 0; }
+html .dova-tabla .dova-btn-link:last-child { margin-right: 0; }
+
+/* ---- Pestañas de una sección → panel de navegación a la izquierda (como Configuración de Windows) ----
+   Con ventana angosta (o en el celular) vuelven a ser pestañas arriba. */
+.mec-shell .dova-main { container: contenido / inline-size; }
+html .dova-ext-subtabs { gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+html .dova-ext-subtab { border: 0 !important; border-radius: 4px; padding: 7px 12px; color: var(--ink-soft); background: none; font-size: 13px; }
+html .dova-ext-subtab:hover { background: var(--win-hover); color: var(--ink); }
+html .dova-ext-subtab.activo { background: none; color: var(--ink) !important; font-weight: 600; }
+@container contenido (min-width: 820px) {
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) {
+    display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 0 22px; align-items: start;
+  }
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subtabs {
+    position: sticky; top: 0; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0; padding: 0; border: 0; overflow: visible;
+  }
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subtabs .dova-ext-subtab {
+    position: relative; display: flex; align-items: center; width: 100%; min-height: 36px; padding: 0 12px 0 16px; text-align: left; white-space: normal; line-height: 1.25; color: var(--ink);
+  }
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subtabs .dova-ext-subtab.activo {
+    background: var(--win-nav-activo); font-weight: 400;
+  }
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subtabs .dova-ext-subtab.activo::after {
+    left: 0; top: 50%; bottom: auto; width: 3px; height: 16px; margin: -8px 0 0; border-radius: 2px;
+  }
+  :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subpanel { min-width: 0; }
+}
+
+/* ---- Títulos y tarjetas (como los grupos de Configuración de Windows) ---- */
+html .dova-section-title { border: 0; padding: 0; margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+html .dova-apariencia-sub, html .dova-cli-caja h4, html .dova-rep-menu h4, html .dova-cmd-grupo, html .dova-contexto-grid strong,
+html .dova-timeline-fecha, html .dova-buscador-categoria-titulo, html .odo-editor-titulo, html .dova-firma-clinica, html .dova-tabla th {
+  text-transform: none; letter-spacing: 0;
+}
+html .dova-apariencia-sub { font-size: 13px; font-weight: 600; color: var(--ink); margin-top: 16px; }
+html .dova-card, html .dova-ext-caja, html .dova-cli-caja { background: var(--win-sup-2); border: 1px solid var(--border); border-radius: 6px; box-shadow: none; }
+html .dova-modo-opcion { border: 1px solid var(--border); border-radius: 6px; background: var(--win-sup-2); padding: 12px 14px; transition: background-color .1s; }
+html .dova-modo-opcion:hover { background: var(--win-campo-hover); }
+html .dova-modo-opcion.seleccionado { border-color: var(--terracotta); box-shadow: none; background: var(--win-acento-suave); }
+
+/* Indicadores en franja: una sola tarjeta con divisiones */
+html .dova-ext-grid, html .dova-cards, html .dova-kpis { border-radius: 6px; }
+
+/* ---- Listas (DataGrid) ---- */
+html .dova-tabla { border-collapse: separate; border-spacing: 0; background: transparent; }
+html .dova-tabla th { background: transparent; font-size: 12px; font-weight: 600; color: var(--ink-soft); padding: 8px 10px; border-bottom: 1px solid var(--border-strong); }
+html .dova-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--mec-linea); background: transparent; }
+html .dova-tabla tbody tr { transition: background-color .08s; }
+html .dova-tabla tbody tr:hover > td { background: var(--win-hover); }
+html .dova-tabla tbody tr:hover > td:first-child { border-radius: 4px 0 0 4px; }
+html .dova-tabla tbody tr:hover > td:last-child { border-radius: 0 4px 4px 0; }
+html .dova-badge { border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+
+/* ---- Cuadros (ContentDialog): título grande, cuerpo y barra de botones abajo ---- */
+html .dova-modal-box { padding: 24px 24px 0 !important; border-radius: 8px; border: 1px solid var(--win-barra-borde); background: var(--win-sup); box-shadow: var(--win-sombra); overflow: hidden; }
+html .dova-modal-box > h2:first-child, html .dova-modal-box > h3:first-child, html .dova-modal-box form > h3:first-child, html .dova-modal-box > :first-child > h3:first-child {
+  margin: 0 0 14px; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ink);
+}
+html .dova-modal-box label { color: var(--ink); font-size: 13px; margin-top: 10px; }
+html .dova-modal-box .dova-modal-actions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
+  margin: 24px -24px 0; padding: 20px 24px; background: var(--win-pie-dialogo); border-top: 1px solid var(--border);
+}
+html .dova-modal-box .dova-modal-actions > * { width: 100%; justify-content: center; margin: 0; }
+/* Cuadros sin barra de botones propia: dejan su margen de abajo */
+html .dova-modal-box:not(:has(.dova-modal-actions)) { padding-bottom: 24px !important; }
+
+/* ---- Avisos (notificaciones de Windows) ---- */
+#dova-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+body.win #dova-toasts { bottom: 64px; }
+.dova-toast {
+  display: flex; align-items: flex-start; gap: 12px; width: 340px; max-width: calc(100vw - 32px); padding: 14px 16px; pointer-events: auto;
+  background: var(--win-sup); color: var(--ink); border: 1px solid var(--win-barra-borde); border-radius: 8px; box-shadow: var(--win-sombra-flota);
+  font-size: 13px; line-height: 1.4; animation: win-toast .2s ease-out;
+}
+.dova-toast-ico { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--ink-soft); position: relative; }
+.dova-toast-ico::after { content: ''; position: absolute; left: 8px; top: 4px; width: 2px; height: 10px; border-radius: 1px; background: var(--win-sup); }
+.dova-toast-ok .dova-toast-ico { background: var(--terracotta); }
+.dova-toast-ok .dova-toast-ico::after { left: 6px; top: 3px; width: 4px; height: 8px; background: none; border: solid var(--win-sup); border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg); }
+.dova-toast-error .dova-toast-ico { background: var(--rust); }
+.dova-toast-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@keyframes win-toast { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dova-toast { animation: none; } }
+@media (max-width: 768px) { #dova-toasts, body.win #dova-toasts { left: 12px; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } .dova-toast { width: auto; } }
+
+/* ---- Barras de desplazamiento finas, como en Windows 11 ---- */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 26%, transparent); border-radius: 6px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ink) 45%, transparent); border-width: 2px; }
+/* La franja de indicadores entra en una sola fila mientras se pueda */
+html .dova-ext-kpis { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); border-radius: 6px; background: var(--win-sup-2); }
+html .dova-ext-kpis .dova-ext-kpi { padding: 12px 14px; min-width: 0; }
+html .dova-ext-kpis .dova-ext-kpi-valor { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Selector de vista (Día / Semana / Mes / Lista) como el control segmentado de Windows */
+html .dova-cal-vistas { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--win-campo-borde); border-radius: 6px; background: var(--win-hover); }
+html .dova-cal-vistas button { min-height: 28px; padding: 3px 12px; border: 1px solid transparent !important; border-radius: 4px !important; background: none !important; color: var(--ink-soft) !important; font-weight: 400; box-shadow: none; }
+html .dova-cal-vistas button:hover { color: var(--ink) !important; background: var(--win-hover) !important; }
+html .dova-cal-vistas button.activo { background: var(--win-campo) !important; color: var(--ink) !important; font-weight: 600; border-color: var(--win-campo-borde) !important; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+/* Menú de reportes: el mismo panel de navegación de las demás secciones */
+html .dova-rep-menu { border: 0; background: none; padding: 0; border-radius: 0; }
+html .dova-rep-menu h4 { margin: 14px 12px 4px; font-size: 12px; font-weight: 600; opacity: 1; color: var(--ink-soft); text-transform: none; letter-spacing: 0; }
+html .dova-rep-menu button { position: relative; min-height: 34px; padding: 6px 12px 6px 16px; border-radius: 4px; font-size: 13px; line-height: 1.25; }
+html .dova-rep-menu button:hover { background: var(--win-hover); }
+html .dova-rep-menu button.activo { background: var(--win-nav-activo); font-weight: 400; }
+html .dova-rep-menu button.activo::before { content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--terracotta); }
+
+/* Pestañas viejas (.dova-tab) con el mismo aspecto que las demás */
+html .dova-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+html .dova-tab { position: relative; padding: 7px 12px; margin: 0; border: 0 !important; border-radius: 4px; background: none !important; color: var(--ink-soft) !important; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+html .dova-tab:hover { background: var(--win-hover) !important; color: var(--ink) !important; }
+html .dova-tab.active, html .dova-tab.activo { color: var(--ink) !important; font-weight: 600; }
+html .dova-tab.active::after, html .dova-tab.activo::after { content: ''; position: absolute; left: 50%; bottom: -1px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: var(--terracotta); }
+/* Tablas en pantallas angostas: etiquetas en tipo oración */
+html .dova-tabla td::before { text-transform: none; letter-spacing: 0; font-size: 12px; }
+
+/* Ficha del paciente: sus pestañas también pasan a un panel a la izquierda cuando la ventana es ancha */
+@container contenido (min-width: 960px) {
+  div:has(> #ficha-tabs) { display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: 22px; row-gap: 0; grid-auto-flow: row dense; align-items: start; }
+  div:has(> #ficha-tabs) > * { grid-column: 1 / -1; min-width: 0; }
+  div:has(> #ficha-tabs) > #ficha-tabs { grid-column: 1; grid-row: span 40; position: sticky; top: 0; flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0; padding: 0; border: 0; }
+  div:has(> #ficha-tabs) > #ficha-tabs .dova-tab { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 0 12px 0 16px; text-align: left; color: var(--ink) !important; font-weight: 400; }
+  div:has(> #ficha-tabs) > #ficha-tabs .dova-tab.activo, div:has(> #ficha-tabs) > #ficha-tabs .dova-tab.active { background: var(--win-nav-activo) !important; font-weight: 400; }
+  div:has(> #ficha-tabs) > #ficha-tabs .dova-tab.activo::after, div:has(> #ficha-tabs) > #ficha-tabs .dova-tab.active::after { left: 0; top: 50%; bottom: auto; width: 3px; height: 16px; margin: -8px 0 0; }
+  div:has(> #ficha-tabs) > .dova-tab-panel { grid-column: 2; }
+  div:has(> #ficha-tabs) > [data-volver-pacientes] { justify-self: start; }
+}
+
+/* Dentición del odontograma: mismo control segmentado */
+html .odo-grupo { gap: 2px; padding: 2px; border: 1px solid var(--win-campo-borde); border-radius: 6px; background: var(--win-hover); }
+html .odo-segmento { min-height: 26px; padding: 3px 12px; border: 1px solid transparent; border-radius: 4px; color: var(--ink-soft); }
+html .odo-segmento:last-child { border-right: 1px solid transparent; }
+html .odo-segmento:hover { color: var(--ink); background: var(--win-hover); }
+html .odo-segmento[aria-pressed="true"] { background: var(--win-campo); color: var(--ink); font-weight: 600; border-color: var(--win-campo-borde); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+/* Estados del editor de piezas: botones alternables de Windows */
+html .odo-chip { border-radius: 4px; background: var(--win-campo); border-color: var(--win-campo-borde); min-height: 28px; }
+html .odo-chip:hover:not(:disabled) { background: var(--win-campo-hover); border-color: var(--win-campo-borde); }
+html .odo-chip[aria-pressed="true"] { background: var(--mec-primario); color: #FFFFFF; border-color: var(--mec-prim-osc); font-weight: 600; }

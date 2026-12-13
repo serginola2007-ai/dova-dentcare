@@ -20,17 +20,24 @@ const DovaAyudantes = (() => {
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
   function toast(msg, tipo = 'info') {
+    // Aviso al estilo de las notificaciones de Windows: tarjeta abajo a la derecha (estilos: .dova-toast).
     let cont = document.getElementById('dova-toasts');
     if (!cont) {
       cont = document.createElement('div');
       cont.id = 'dova-toasts';
-      cont.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;';
+      cont.setAttribute('role', 'status');
+      cont.setAttribute('aria-live', 'polite');
       document.body.appendChild(cont);
     }
     const el = document.createElement('div');
-    const colores = { info: '#242627', error: '#B8443A', ok: '#6C9584' };
-    el.style.cssText = `background:${colores[tipo] || colores.info};color:#F1F2F2;padding:11px 16px;border-radius:2px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,0.18);max-width:320px;`;
-    el.textContent = msg;
+    el.className = `dova-toast dova-toast-${['error', 'ok'].includes(tipo) ? tipo : 'info'}`;
+    const ico = document.createElement('span');
+    ico.className = 'dova-toast-ico';
+    ico.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span');
+    txt.className = 'dova-toast-txt';
+    txt.textContent = msg;
+    el.append(ico, txt);
     cont.appendChild(el);
     setTimeout(() => el.remove(), 4000);
   }

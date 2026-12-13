@@ -96,7 +96,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
   - esquinas de 4px en controles y 8px en ventanas, menús y paneles que flotan; sombras solo en lo que flota;
   - indicadores en franja con divisiones, no una tarjeta por número;
   - tablas sin caja alrededor;
-  - pestañas subrayadas;
+  - pestañas: con la sección ancha (≥820px, container query `contenido` sobre `.dova-main`) las de primer nivel (`X.subPestanas`, y las de la ficha `#ficha-tabs` desde 960px) pasan a un panel de navegación a la izquierda como la Configuración de Windows; angostas o anidadas quedan subrayadas arriba. El menú de Reportes usa el mismo aspecto;
+  - cuadros (`abrirModal`) como diálogos de Windows: título de 20px y `.dova-modal-actions` como barra gris abajo con botones del mismo ancho;
+  - campos y listas desplegables de Windows (borde inferior verde al enfocar, flecha propia), controles segmentados (`.dova-cal-vistas`, `.odo-grupo`), avisos `toast()` como notificaciones (clases `.dova-toast`, sin estilos en línea) y barras de desplazamiento finas;
   - no anidar bordes.
 - Un cambio visual común va en `app/`; lo del diseño va en `app/styles/tema-mecanico.css`, siempre con variables para que funcionen el modo claro y el oscuro.
 - Pestañas de una sección: `X.subPestanas(...)` en `app/pages/*.js`. Si una sección del menú tiene pestañas, el menú de `app/core/router.js` las lista en `subs` con los **mismos id y permisos**.
