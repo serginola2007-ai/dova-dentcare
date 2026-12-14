@@ -1155,3 +1155,10 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - Campos, listas desplegables (flecha propia), botones, enlaces sin subrayado hasta pasar el mouse, listas con fila resaltada, etiquetas redondeadas, selector Día/Semana/Mes/Lista y dentición del odontograma como control segmentado, avisos como notificaciones de Windows (abajo a la derecha, con ícono) y barras de desplazamiento finas.
 - Sin mayúsculas sostenidas en ningún título (tablas, Configuración, reportes, buscador, línea de tiempo). La franja de indicadores entra en una fila sin cortar montos.
 - `ayudantes.toast` arma el aviso con clases (`.dova-toast`). `sw.js` → dova-v95. Pruebas: ui-mecanico 40/40, ui-ventanas 46/46, ui-visual 18/19 (la que falla mira montos que empiezan con «Gs.» y en la base de prueba de hoy el único movimiento de caja es un egreso).
+
+## Logo nuevo: «dova» con la o abierta (13/12/2026)
+- Palabra «dova» en minúscula dibujada a mano con las mismas piezas (aro y trazo iguales; la o con muesca en V y en verde). Ícono: la o abierta sobre verde.
+- Aplicado en: ícono de la app y del navegador (PNG regenerados, también los «maskable» y el de iPhone), botón «Menú» de la barra de tareas, pantalla de ingreso (palabra en blanco) y cabecera de la página de DOVA y sus páginas legales. Fondo del escritorio con aros abiertos en lugar del contorno del diente.
+- La web pública de cada clínica sigue con el diente como marca genérica (es de la clínica, no de DOVA).
+- Arreglo: en los buscadores con lupa (barra de tareas y menú) el texto quedaba debajo del ícono.
+- `sw.js` → dova-v96. Pruebas: ui-mecanico 40/40, ui-visual 18/19 (la de Caja depende de los datos de prueba, ver la tanda anterior).

@@ -297,8 +297,7 @@ html.dova-modo-ventana .mec-iconos { display: none !important; }
 #login-root { min-height: 100vh; background: var(--mec-escritorio) var(--win-fondo) right bottom / cover no-repeat; }
 .dova-login-wrap { min-height: 100vh; flex-direction: column; gap: 18px; }
 .dova-login-marca { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #FFFFFF; width: 100%; max-width: 360px; text-align: center; }
-.dova-login-marca img { width: 72px; height: 72px; border-radius: 16px; border: 0; box-shadow: 0 6px 20px rgba(0,0,0,.35); flex: none; }
-.dova-login-producto { font: 600 26px/1 var(--fuente); letter-spacing: 6px; }
+.dova-login-marca .dova-login-palabra { width: 168px; height: auto; border: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 2px 8px rgba(0,0,0,.25)); flex: none; }
 .dova-login-sub { font-size: 13px; opacity: .85; margin-top: 6px; }
 .dova-login-card { width: 100%; max-width: 360px; padding: 22px 26px 24px !important; background: var(--win-sup); border: 0 !important; border-radius: 8px; box-shadow: 0 18px 46px rgba(0,0,0,.35) !important; }
 .dova-login-title { margin: 0 0 14px; padding: 0; background: none; color: var(--ink); text-align: left; font: 600 18px/1.2 var(--fuente); text-transform: none; letter-spacing: 0; }
@@ -568,3 +567,6 @@ html .odo-segmento[aria-pressed="true"] { background: var(--win-campo); color: v
 html .odo-chip { border-radius: 4px; background: var(--win-campo); border-color: var(--win-campo-borde); min-height: 28px; }
 html .odo-chip:hover:not(:disabled) { background: var(--win-campo-hover); border-color: var(--win-campo-borde); }
 html .odo-chip[aria-pressed="true"] { background: var(--mec-primario); color: #FFFFFF; border-color: var(--mec-prim-osc); font-weight: 600; }
+/* Buscadores con lupa: el texto arranca después del ícono (le gana a la regla general de campos) */
+html .dova-buscador-global input { padding-left: 34px !important; border-radius: 17px !important; }
+html .win-inicio-buscar input { padding-left: 36px !important; border-radius: 19px !important; }

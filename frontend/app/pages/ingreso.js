@@ -18,8 +18,8 @@ const DovaIngreso = (() => {
     return `
       <div class="dova-login-wrap">
         <div class="dova-login-marca">
-          <img src="/iconos/icono-192.png" alt="" width="56" height="56" />
-          <div><div class="dova-login-producto">DOVA</div><div class="dova-login-sub">Gestión odontológica<span data-login-clinica></span></div></div>
+          <img class="dova-login-palabra" src="/iconos/logo-palabra-blanco.svg" alt="DOVA" width="168" height="62" />
+          <div class="dova-login-sub">Gestión odontológica<span data-login-clinica></span></div>
         </div>
         <div class="dova-login-card">
           <h1 class="dova-login-title">Iniciar sesión</h1>

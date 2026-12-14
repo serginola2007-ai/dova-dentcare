@@ -195,3 +195,6 @@ img { max-width: 100%; height: auto; display: block; }
 .legal-tabla th, .legal-tabla td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
 .legal-tabla th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
 @media (max-width: 600px) { .legal-indice ol { columns: 1; } .legal { padding-top: 36px; } }
+
+/* Logo: la palabra «dova» con la o abierta (/iconos/logo-palabra.svg) */
+.marca-palabra { display: block; height: 30px; width: auto; }

@@ -1,6 +1,6 @@
 /* Escritorio de DOVA, con la forma de trabajo de Windows y los colores de DOVA.
    Este archivo arma lo que es propio del escritorio:
-   - la barra de tareas de abajo: botón Inicio (el diente de DOVA), buscador, funciones
+   - la barra de tareas de abajo: botón Menú (el logo de DOVA), buscador, funciones
      ancladas, ventanas abiertas y la bandeja (avisos, caja, reloj y Salir);
    - el menú Inicio: todas las funciones agrupadas, un filtro para encontrarlas,
      las ventanas recientes y el usuario;
@@ -151,7 +151,8 @@
       larga: d.toLocaleDateString('es-PY', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }),
     };
   };
-  const LOGO = '<svg class="win-logo" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><rect width="64" height="64" rx="7" fill="currentColor"/><path d="M19 19L27 16L32 20L37 16L45 19L47 29L42 41L39 49H35L32 38L29 49H25L22 41L17 29Z" fill="none" stroke="#F2F3F1" stroke-width="3.2" stroke-linejoin="round"/><path d="M25 25H39" stroke="#CFE3D9" stroke-width="3.2"/></svg>';
+  // Logo DOVA (la o abierta de «dova») sobre verde; el maestro está en /iconos/logo.svg.
+  const LOGO = '<svg class="win-logo" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><defs><mask id="win-logo-o" maskUnits="userSpaceOnUse" x="0" y="0" width="140" height="80"><rect width="140" height="80" fill="#fff"/><path d="M46.4 27H55.6L51 38.5Z" fill="#000"/></mask></defs><rect width="64" height="64" rx="14" fill="currentColor"/><g transform="translate(32 32) scale(1.5) translate(-51 -45)"><circle cx="51" cy="45" r="11.5" fill="none" stroke="#F2F3F1" stroke-width="7" mask="url(#win-logo-o)"/></g></svg>';
   const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase() || '?';
 
   function abrirInicio(abrir) {
@@ -237,7 +238,7 @@
       if (e.key === 'Escape' && document.body.classList.contains('dova-menu-abierto')) { abrirInicio(false); const t = document.getElementById('dova-menu-toggle'); if (t) t.focus(); }
       if (e.key === 'Escape') cerrarReloj();
     });
-    // Botón Inicio: el diente de DOVA (el mismo botón abre el menú en el celular).
+    // Botón Menú: el logo de DOVA (el mismo botón abre el menú en el celular).
     const t = document.getElementById('dova-menu-toggle');
     if (t) {
       t.innerHTML = `${LOGO}<span class="win-inicio-txt">Menú</span>`;
