@@ -1162,3 +1162,9 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - La web pública de cada clínica sigue con el diente como marca genérica (es de la clínica, no de DOVA).
 - Arreglo: en los buscadores con lupa (barra de tareas y menú) el texto quedaba debajo del ícono.
 - `sw.js` → dova-v96. Pruebas: ui-mecanico 40/40, ui-visual 18/19 (la de Caja depende de los datos de prueba, ver la tanda anterior).
+
+## Plataforma: panel para gestionar las clínicas como clientes (13/12/2026)
+- Pestañas: **Resumen** (clínicas activas, en prueba, esperado y cobrado del mes, deuda, quién debe, pruebas que vencen en 7 días, clínicas que no entran hace un mes, clínicas por plan y lo cobrado en los últimos meses), **Clínicas** (búsqueda, filtro Todas/Activas/Con deuda/En prueba/Suspendidas/Demostración y ficha de cada una), **Cobros del mes** (quién pagó y quién falta, con «Anotar pago» de un toque) y **Estado del sistema**.
+- Ficha de la clínica: contacto del cliente (con botón de WhatsApp), datos de la clínica, notas internas, uso en números (pacientes, turnos, último ingreso, sesiones abiertas: nunca datos de pacientes), usuarios con rol y último ingreso, soporte (nueva contraseña para el administrador, cerrar todas las sesiones, datos de ejemplo, suspender/reactivar) e historial del panel.
+- Período de prueba por clínica: mientras dura no cuenta como deuda.
+- Migración 0065. Pruebas: plataforma 37/37, plataforma-clientes 29/29 (nueva), ui-plataforma 15/15.

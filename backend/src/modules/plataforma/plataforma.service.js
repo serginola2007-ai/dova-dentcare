@@ -48,12 +48,16 @@ async function listar() {
            (SELECT count(*)::int FROM usuarios u WHERE u.clinica_id=c.id AND u.activo AND u.eliminado_en IS NULL) AS usuarios,
            (SELECT max(periodo) FROM suscripcion_pagos s WHERE s.clinica_id=c.id) AS ultimo_periodo,
            NOT EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) AS vacia,
-           COALESCE((c.config->>'demo')::boolean, false) AS demo
+           COALESCE((c.config->>'demo')::boolean, false) AS demo,
+           c.contacto_nombre, c.contacto_telefono, c.prueba_hasta,
+           (SELECT max(u.ultimo_login) FROM usuarios u WHERE u.clinica_id=c.id) AS ultimo_ingreso
     FROM clinicas c ORDER BY c.id`);
   const hoy = new Date(); const actual = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
   return r.rows.map((c) => {
     let mesesAtraso = 0;
-    if (c.mensualidad > 0) {
+    const enPrueba = !!c.prueba_hasta && fechaISO(c.prueba_hasta) >= fechaISO(new Date());
+    // Mientras dura la prueba gratis no hay deuda.
+    if (c.mensualidad > 0 && !enPrueba) {
       const base = c.ultimo_periodo ? new Date(c.ultimo_periodo) : new Date(c.creado_en);
       const b = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1));
       mesesAtraso = Math.max(0, (actual.getUTCFullYear() - b.getUTCFullYear()) * 12 + actual.getUTCMonth() - b.getUTCMonth() - (c.ultimo_periodo ? 0 : 1));
@@ -64,11 +68,21 @@ async function listar() {
       vacia: c.vacia, demo: c.demo,
       activa: c.activa, motivoSuspension: c.suspendida_motivo, mensualidad: Number(c.mensualidad), usuarios: c.usuarios,
       ultimoPeriodoPagado: c.ultimo_periodo ? new Date(c.ultimo_periodo).toISOString().slice(0, 7) : null, mesesAtraso,
+      deuda: mesesAtraso * Number(c.mensualidad),
+      contactoNombre: c.contacto_nombre || null, contactoTelefono: c.contacto_telefono || null,
+      pruebaHasta: c.prueba_hasta ? fechaISO(c.prueba_hasta) : null,
+      enPrueba,
+      ultimoIngreso: c.ultimo_ingreso || null,
+      creadaEn: c.creado_en,
     };
   });
 }
 
+// Fecha AAAA-MM-DD en hora de Paraguay (las fechas de la base vienen como Date a medianoche local del servidor).
+const fechaISO = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(d instanceof Date ? d : new Date(d));
+
 async function existe(id) {
+  if (!/^\d{1,9}$/.test(String(id))) throw new ApiError(404, 'Clínica no encontrada');
   const r = await query('SELECT id, nombre, activa FROM clinicas WHERE id=$1', [Number(id)]);
   if (!r.rowCount) throw new ApiError(404, 'Clínica no encontrada');
   return r.rows[0];
@@ -119,10 +133,32 @@ async function editar(id, d, actor) {
   const quitar = modulosValidos(d.modulosQuitar, 'modulosQuitar'); if (quitar !== undefined) poner('modulos_quitar', quitar);
   if (d.mensualidad !== undefined) poner('mensualidad', monto(d.mensualidad));
   if (d.nombre !== undefined) { const n = str(d.nombre).trim().slice(0, 150); if (!n) throw new ApiError(400, 'El nombre no puede quedar vacío'); poner('nombre', n); }
+  // Datos del cliente (solo los ve el proveedor)
+  // eslint-disable-next-line no-control-regex
+  const texto = (v, max) => { const t = str(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); return t || null; };
+  if (d.contactoNombre !== undefined) poner('contacto_nombre', texto(d.contactoNombre, 120));
+  if (d.contactoTelefono !== undefined) {
+    const t = texto(d.contactoTelefono, 40);
+    if (t && !/^[0-9+()\s-]{6,40}$/.test(t)) throw new ApiError(400, 'Teléfono de contacto inválido');
+    poner('contacto_telefono', t);
+  }
+  if (d.contactoCorreo !== undefined) {
+    const t = texto(d.contactoCorreo, 150);
+    if (t && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) throw new ApiError(400, 'Correo de contacto inválido');
+    poner('contacto_correo', t);
+  }
+  if (d.notas !== undefined) { vals.push(str(d.notas).slice(0, 4000).trim() || null); sets.push(`notas_plataforma=$${vals.length}`); }
+  if (d.pruebaHasta !== undefined) {
+    const f = str(d.pruebaHasta).slice(0, 10);
+    if (f && (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(`${f}T12:00:00Z`)))) throw new ApiError(400, 'Fecha de fin de prueba inválida');
+    poner('prueba_hasta', f || null);
+  }
   if (!sets.length) throw new ApiError(400, 'No hay nada para cambiar');
   await query(`UPDATE clinicas SET ${sets.join(', ')} WHERE id=$1`, vals);
   olvidar();
-  await auditar(actor, id, 'clinica_plan_cambiado', { clinica: antes.nombre, cambios: d });
+  // En la auditoría no se guardan las notas internas completas, solo que cambiaron.
+  const cambios = { ...d }; if (cambios.notas !== undefined) cambios.notas = '(cambiadas)';
+  await auditar(actor, id, 'clinica_editada', { clinica: antes.nombre, cambios });
   return (await listar()).find((c) => c.id === Number(id));
 }
 
@@ -176,4 +212,112 @@ async function borrarPago(id, pagoId, actor) {
   return { ok: true };
 }
 
-module.exports = { catalogo, listar, crear, editar, suspender, reactivar, pagos, registrarPago, borrarPago };
+// ---- Resumen del negocio: cuántas clínicas, cuánto entra por mes, quién debe ----
+async function resumen() {
+  const cl = await listar();
+  const mes = fechaISO(new Date()).slice(0, 7);
+  const cobradoMes = await query("SELECT COALESCE(sum(monto),0)::bigint AS t, count(*)::int AS n FROM suscripcion_pagos WHERE to_char(periodo,'YYYY-MM')=$1", [mes]);
+  const ultimos = await query(`SELECT to_char(periodo,'YYYY-MM') AS periodo, sum(monto)::bigint AS total FROM suscripcion_pagos
+    WHERE periodo >= date_trunc('month', now()) - interval '5 months' GROUP BY 1 ORDER BY 1`);
+  const reales = cl.filter((c) => !c.demo);
+  const activas = reales.filter((c) => c.activa);
+  const hace30 = Date.now() - 30 * 864e5;
+  const pagan = activas.filter((c) => c.mensualidad > 0 && !c.enPrueba);
+  return {
+    mes,
+    clinicas: reales.length,
+    activas: activas.length,
+    suspendidas: reales.filter((c) => !c.activa).length,
+    enPrueba: activas.filter((c) => c.enPrueba).length,
+    demo: cl.filter((c) => c.demo).length,
+    mensualEsperado: pagan.reduce((a, c) => a + c.mensualidad, 0),
+    cobradoMes: Number(cobradoMes.rows[0].t),
+    pagosMes: cobradoMes.rows[0].n,
+    deudaTotal: activas.reduce((a, c) => a + c.deuda, 0),
+    conDeuda: activas.filter((c) => c.mesesAtraso > 0).map((c) => ({ id: c.id, nombre: c.nombre, meses: c.mesesAtraso, deuda: c.deuda })).sort((a, b) => b.deuda - a.deuda),
+    pruebaPorVencer: activas.filter((c) => c.enPrueba && (Date.parse(`${c.pruebaHasta}T23:59:59`) - Date.now()) < 7 * 864e5).map((c) => ({ id: c.id, nombre: c.nombre, pruebaHasta: c.pruebaHasta })),
+    sinUso: activas.filter((c) => !c.ultimoIngreso || new Date(c.ultimoIngreso).getTime() < hace30).map((c) => ({ id: c.id, nombre: c.nombre, ultimoIngreso: c.ultimoIngreso })),
+    porPlan: planes.PLANES.map((p) => ({ plan: p, nombre: planes.NOMBRE_PLAN[p], cantidad: activas.filter((c) => c.plan === p).length })),
+    ultimosMeses: ultimos.rows.map((r) => ({ periodo: r.periodo, total: Number(r.total) })),
+  };
+}
+
+// ---- Ficha de una clínica: datos del cliente, uso del sistema (solo números) y usuarios ----
+// Nunca devuelve datos de pacientes: solo cantidades.
+async function detalle(id) {
+  await existe(id);
+  const cid = Number(id);
+  const base = (await listar()).find((c) => c.id === cid);
+  const c = (await query(`SELECT ruc, telefono, email, direccion, contacto_correo, notas_plataforma, plan_actualizado_en FROM clinicas WHERE id=$1`, [cid])).rows[0];
+  const uso = (await query(`SELECT
+      (SELECT count(*)::int FROM pacientes WHERE clinica_id=$1 AND activo) AS pacientes,
+      (SELECT count(*)::int FROM pacientes WHERE clinica_id=$1 AND creado_en >= now() - interval '30 days') AS pacientes_nuevos_30,
+      (SELECT count(*)::int FROM turnos WHERE clinica_id=$1 AND fecha >= (now() - interval '30 days')::date AND fecha <= now()::date) AS turnos_30,
+      (SELECT count(*)::int FROM turnos WHERE clinica_id=$1 AND fecha > now()::date) AS turnos_futuros,
+      (SELECT count(*)::int FROM sesiones s JOIN usuarios u ON u.id=s.usuario_id WHERE u.clinica_id=$1 AND s.cerrada_en IS NULL AND s.ultimo_uso > now() - interval '12 hours') AS sesiones_abiertas`, [cid])).rows[0];
+  const usuarios = (await query(`SELECT u.id, u.nombre, u.username, u.activo, u.ultimo_login, u.es_admin_protegido, u.debe_cambiar_clave, r.nombre AS rol
+    FROM usuarios u LEFT JOIN roles r ON r.id=u.rol_id WHERE u.clinica_id=$1 AND u.eliminado_en IS NULL ORDER BY u.es_admin_protegido DESC, u.activo DESC, u.nombre`, [cid])).rows;
+  const historial = (await query(`SELECT accion, usuario_nombre, detalle, creado_en FROM auditoria
+    WHERE modulo='plataforma' AND entidad_id=$1 ORDER BY creado_en DESC LIMIT 25`, [String(cid)])).rows;
+  return {
+    ...base,
+    ruc: c.ruc || null, telefono: c.telefono || null, email: c.email || null, direccion: c.direccion || null,
+    contactoCorreo: c.contacto_correo || null, notas: c.notas_plataforma || '',
+    planCambiadoEn: c.plan_actualizado_en,
+    uso: {
+      pacientes: uso.pacientes, pacientesNuevos30: uso.pacientes_nuevos_30, turnos30: uso.turnos_30, turnosFuturos: uso.turnos_futuros, sesionesAbiertas: uso.sesiones_abiertas,
+    },
+    usuarios: usuarios.map((u) => ({
+      id: u.id, nombre: u.nombre, usuario: u.username, rol: u.rol, activo: u.activo, ultimoIngreso: u.ultimo_login, principal: u.es_admin_protegido, debeCambiarClave: u.debe_cambiar_clave,
+    })),
+    historial: historial.map((h) => ({ accion: h.accion, por: h.usuario_nombre, detalle: h.detalle, cuando: h.creado_en })),
+  };
+}
+
+// ---- Soporte: nueva contraseña temporal para el administrador principal de la clínica ----
+async function nuevaClaveAdmin(id, actor) {
+  const c = await existe(id);
+  const u = (await query('SELECT id, username FROM usuarios WHERE clinica_id=$1 AND es_admin_protegido AND eliminado_en IS NULL ORDER BY id LIMIT 1', [Number(id)])).rows[0];
+  if (!u) throw new ApiError(404, 'La clínica no tiene administrador principal');
+  if (Number(u.id) === Number(actor.id)) throw new ApiError(400, 'Tu propia contraseña se cambia desde Configuración');
+  const clave = `Dova-${crypto.randomBytes(9).toString('base64url')}`;
+  await query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, activo=true WHERE id=$1', [u.id, await bcrypt.hash(clave, 12)]);
+  await require('../../utils/sesiones').invalidarSesiones(u.id, 'clave_por_soporte');
+  await auditar(actor, id, 'clinica_clave_admin', { clinica: c.nombre, usuario: u.username });
+  return { usuario: u.username, claveTemporal: clave, aviso: 'Anotá la clave ahora: no se vuelve a mostrar. Se pide cambiarla al ingresar y se cerraron sus sesiones abiertas.' };
+}
+
+// ---- Soporte: cerrar todas las sesiones abiertas de la clínica (por ejemplo, ante un robo de equipo) ----
+async function cerrarSesiones(id, actor) {
+  const c = await existe(id);
+  const us = (await query('SELECT id FROM usuarios WHERE clinica_id=$1 AND id<>$2', [Number(id), Number(actor.id)])).rows;
+  const ses = require('../../utils/sesiones');
+  for (const u of us) await ses.invalidarSesiones(u.id, 'cierre_por_soporte');
+  await auditar(actor, id, 'clinica_sesiones_cerradas', { clinica: c.nombre, usuarios: us.length });
+  return { ok: true, usuarios: us.length };
+}
+
+// ---- Cobros de un mes: qué clínica pagó y cuál falta ----
+async function cobros(mes) {
+  const periodo = primeroDelMes(mes || fechaISO(new Date()));
+  const cl = (await listar()).filter((c) => !c.demo);
+  const pg = (await query('SELECT id, clinica_id, monto, fecha_pago, nota FROM suscripcion_pagos WHERE periodo=$1', [periodo])).rows;
+  const porClinica = new Map(pg.map((p) => [p.clinica_id, p]));
+  const filas = cl.filter((c) => c.activa || porClinica.has(c.id)).map((c) => {
+    const p = porClinica.get(c.id);
+    return {
+      id: c.id, nombre: c.nombre, plan: c.nombrePlan, mensualidad: c.mensualidad, activa: c.activa, enPrueba: c.enPrueba,
+      pago: p ? { id: p.id, monto: Number(p.monto), fechaPago: fechaISO(p.fecha_pago), nota: p.nota } : null,
+    };
+  });
+  const cobran = filas.filter((f) => f.activa && f.mensualidad > 0 && !f.enPrueba);
+  return {
+    mes: periodo.slice(0, 7),
+    esperado: cobran.reduce((a, f) => a + f.mensualidad, 0),
+    cobrado: filas.reduce((a, f) => a + (f.pago ? f.pago.monto : 0), 0),
+    faltan: cobran.filter((f) => !f.pago).length,
+    filas,
+  };
+}
+
+module.exports = { cobros, catalogo, listar, crear, editar, suspender, reactivar, pagos, registrarPago, borrarPago, resumen, detalle, nuevaClaveAdmin, cerrarSesiones };

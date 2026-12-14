@@ -1,6 +1,8 @@
 /* Plataforma (solo para el proveedor de DOVA) y "Mi plan" (para cada clínica).
-   - seccion(): las clínicas que alquilan DOVA: plan, módulos, si están al día,
-     suspender / reactivar y registrar el pago de cada mes. No muestra datos de pacientes.
+   - seccion(): las clínicas que alquilan DOVA, como clientes. Pestañas: Resumen (números
+     del negocio, quién debe, pruebas por vencer, quién no usa), Clínicas (búsqueda, filtro y
+     ficha de cada una: contacto, notas internas, uso en números, usuarios, soporte, historial),
+     Cobros del mes y Estado del sistema. Nunca muestra datos de pacientes.
    - tarjetaMiPlan(): en Configuración, qué incluye el plan de la clínica. */
 const DovaPlataforma = (() => {
   const X = DovaExt;
@@ -8,46 +10,255 @@ const DovaPlataforma = (() => {
   const { fmtGs } = DovaAyudantes;
   const mesActual = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date()).slice(0, 7);
 
+
+  const fmtFH = (v) => (v ? (X.fmtFechaHora ? X.fmtFechaHora(v) : String(v)) : 'Nunca');
+  const fmtF = (v) => (v ? Vistas.fmtFecha(v) : '-');
+  const ACCIONES = {
+    clinica_creada: 'Alta de la clínica', clinica_editada: 'Datos o plan cambiados', clinica_plan_cambiado: 'Plan cambiado',
+    clinica_suspendida: 'Suspendida', clinica_reactivada: 'Reactivada', clinica_pago_registrado: 'Pago anotado', clinica_pago_eliminado: 'Pago borrado',
+    clinica_clave_admin: 'Nueva clave para el administrador', clinica_sesiones_cerradas: 'Sesiones cerradas',
+  };
+  // Hace cuánto: "hoy", "hace 3 días", "hace 2 meses".
+  function haceCuanto(v) {
+    if (!v) return 'Nunca entró';
+    const d = Math.floor((Date.now() - new Date(v).getTime()) / 864e5);
+    if (d <= 0) return 'Hoy'; if (d === 1) return 'Ayer'; if (d < 30) return `Hace ${d} días`;
+    const m = Math.floor(d / 30); return m === 1 ? 'Hace 1 mes' : `Hace ${m} meses`;
+  }
   function estadoDe(c) {
-    if (!c.activa) return `${X.badge('Suspendida', 'critica')}${c.motivoSuspension ? `<div class="dova-nota">${esc(c.motivoSuspension)}</div>` : ''}`;
+    if (!c.activa) return X.badge('Suspendida', 'critica');
+    if (c.enPrueba) return X.badge(`En prueba hasta ${fmtF(c.pruebaHasta)}`, 'info');
     if (c.mesesAtraso > 0) return X.badge(`Debe ${c.mesesAtraso} ${c.mesesAtraso === 1 ? 'mes' : 'meses'}`, 'atencion');
     return X.badge('Al día', 'ok');
   }
 
+  // ---------------- Sección: pestañas del panel ----------------
   async function seccion(root) {
-    root.innerHTML = X.cargando || '<div class="dova-cargando">Cargando…</div>';
-    const [clinicas, cat] = await Promise.all([DOVA.get('/plataforma/clinicas'), DOVA.get('/plataforma/catalogo')]);
-    const activas = clinicas.filter((c) => c.activa);
-    const mensual = activas.reduce((a, c) => a + c.mensualidad, 0);
+    const cat = await DOVA.get('/plataforma/catalogo');
     root.innerHTML = `<div class="dova-plat">
-      <div class="dova-view-header"><h2 class="dova-view-title">Plataforma</h2><span class="dova-ext-toolbar-botones"><button type="button" class="dova-btn-secundario" data-plat-sistema>Estado del sistema</button><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></span></div>
-      <p class="dova-nota">Las clínicas que usan DOVA. Acá cambiás su plan, las suspendés o anotás sus pagos. Nunca ves datos de sus pacientes.</p>
-      <div class="dova-plat-resumen"><div><strong>${clinicas.length}</strong><span>clínicas</span></div><div><strong>${activas.length}</strong><span>activas</span></div><div><strong>${fmtGs(mensual)}</strong><span>por mes (activas)</span></div></div>
-      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Clínica</th><th>Código</th><th>Plan</th><th>Mensualidad</th><th>Último mes pagado</th><th>Estado</th><th></th></tr></thead><tbody>
-      ${clinicas.map((c) => `<tr>
-        <td><strong>${esc(c.nombre)}</strong>${c.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}<div class="dova-nota">${c.usuarios} usuarios</div></td>
-        <td><code>${esc(c.slug)}</code></td>
-        <td>${esc(c.nombrePlan)}${c.modulosExtra.length || c.modulosQuitar.length ? ' <span class="dova-nota">(ajustado)</span>' : ''}</td>
-        <td>${c.mensualidad ? fmtGs(c.mensualidad) : '-'}</td>
-        <td>${esc(c.ultimoPeriodoPagado || '-')}</td>
-        <td>${estadoDe(c)}</td>
-        <td class="dova-plat-acc">
-          <button type="button" class="dova-btn-link" data-plat-plan="${c.id}">Plan</button>
-          <button type="button" class="dova-btn-link" data-plat-pagos="${c.id}">Pagos</button>
-          ${c.vacia ? `<button type="button" class="dova-btn-link" data-plat-demo="${c.id}">Cargar datos de ejemplo</button>` : ''}
-          ${c.activa ? `<button type="button" class="dova-btn-link" data-plat-susp="${c.id}">Suspender</button>` : `<button type="button" class="dova-btn-link" data-plat-react="${c.id}">Reactivar</button>`}
-        </td></tr>`).join('')}
-      </tbody></table></div></div>`;
-    const por = (id) => clinicas.find((c) => c.id === Number(id));
-    const recargar = () => seccion(root);
-    root.querySelector('[data-plat-nueva]').addEventListener('click', () => nueva(cat, recargar));
-    root.querySelector('[data-plat-sistema]').addEventListener('click', () => sistema());
-    root.querySelectorAll('[data-plat-plan]').forEach((b) => b.addEventListener('click', () => editarPlan(por(b.dataset.platPlan), cat, recargar)));
-    root.querySelectorAll('[data-plat-pagos]').forEach((b) => b.addEventListener('click', () => pagos(por(b.dataset.platPagos), recargar)));
-    root.querySelectorAll('[data-plat-susp]').forEach((b) => b.addEventListener('click', () => suspender(por(b.dataset.platSusp), recargar)));
-    root.querySelectorAll('[data-plat-demo]').forEach((b) => b.addEventListener('click', () => demo(por(b.dataset.platDemo), recargar)));
-    root.querySelectorAll('[data-plat-react]').forEach((b) => b.addEventListener('click', async () => {
-      try { await DOVA.post(`/plataforma/clinicas/${b.dataset.platReact}/reactivar`, {}); toast('Clínica reactivada', 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); }
+      <div class="dova-view-header"><h2 class="dova-view-title">Plataforma</h2></div>
+      <div data-subs></div></div>`;
+    X.subPestanas(root.querySelector('[data-subs]'), [
+      { id: 'resumen', texto: 'Resumen', render: (c) => resumen(c, cat) },
+      { id: 'clinicas', texto: 'Clínicas', render: (c) => listaClinicas(c, cat) },
+      { id: 'cobros', texto: 'Cobros del mes', render: (c) => cobrosMes(c) },
+      { id: 'sistema', texto: 'Estado del sistema', render: (c) => sistemaEn(c) },
+    ]);
+  }
+
+  // ---------------- Resumen del negocio ----------------
+  async function resumen(c, cat) {
+    const r = await DOVA.get('/plataforma/resumen');
+    const lista = (items, vacio, texto) => (items.length
+      ? `<ul class="dova-plat-lista">${items.map((x) => `<li><button type="button" class="dova-btn-link" data-plat-ver="${x.id}">${esc(x.nombre)}</button><span>${texto(x)}</span></li>`).join('')}</ul>`
+      : `<p class="dova-vacio">${vacio}</p>`);
+    const max = Math.max(1, ...r.ultimosMeses.map((m) => m.total));
+    c.innerHTML = `
+      <p class="dova-nota">Las clínicas que usan DOVA como clientes. Nunca ves datos de sus pacientes, solo cuentas, planes y pagos.</p>
+      <div class="dova-ext-kpis">
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${r.activas}</div><div class="dova-ext-kpi-label">Clínicas activas${r.suspendidas ? ` · ${r.suspendidas} suspendida${r.suspendidas === 1 ? '' : 's'}` : ''}</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${r.enPrueba}</div><div class="dova-ext-kpi-label">En período de prueba</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.mensualEsperado)}</div><div class="dova-ext-kpi-label">Esperado por mes</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.cobradoMes)}</div><div class="dova-ext-kpi-label">Cobrado este mes (${r.pagosMes} pago${r.pagosMes === 1 ? '' : 's'})</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.deudaTotal)}</div><div class="dova-ext-kpi-label">Deuda de clínicas activas</div></div>
+      </div>
+      <div class="dova-plat-columnas">
+        <section><h3 class="dova-section-title">Deben</h3>${lista(r.conDeuda, 'Todas al día.', (x) => `${x.meses} ${x.meses === 1 ? 'mes' : 'meses'} · ${fmtGs(x.deuda)}`)}</section>
+        <section><h3 class="dova-section-title">Prueba por vencer (7 días)</h3>${lista(r.pruebaPorVencer, 'Ninguna prueba vence esta semana.', (x) => `Vence ${fmtF(x.pruebaHasta)}`)}</section>
+        <section><h3 class="dova-section-title">Sin usar DOVA hace un mes</h3>${lista(r.sinUso, 'Todas entraron en los últimos 30 días.', (x) => haceCuanto(x.ultimoIngreso))}</section>
+        <section><h3 class="dova-section-title">Clínicas por plan</h3>
+          <table class="dova-tabla"><tbody>${r.porPlan.map((p) => `<tr><td>${esc(p.nombre)}</td><td class="dova-num">${p.cantidad}</td></tr>`).join('')}</tbody></table></section>
+      </div>
+      <h3 class="dova-section-title">Cobrado en los últimos meses</h3>
+      ${r.ultimosMeses.length ? `<div class="dova-plat-barras">${r.ultimosMeses.map((m) => `<div class="dova-plat-barra"><span class="dova-plat-barra-valor">${fmtGs(m.total)}</span><span class="dova-plat-barra-fill" style="height:${Math.max(4, Math.round((m.total / max) * 100))}%"></span><span class="dova-plat-barra-mes">${esc(m.periodo)}</span></div>`).join('')}</div>` : '<p class="dova-vacio">Todavía no hay pagos anotados.</p>'}
+      ${r.demo ? `<p class="dova-nota">${r.demo} clínica${r.demo === 1 ? '' : 's'} de demostración no se cuentan en estos números.</p>` : ''}`;
+    c.querySelectorAll('[data-plat-ver]').forEach((b) => b.addEventListener('click', () => ficha(c, b.dataset.platVer, cat, () => resumen(c, cat))));
+  }
+
+  // ---------------- Lista de clínicas con búsqueda y filtro ----------------
+  const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['deuda', 'Con deuda'], ['prueba', 'En prueba'], ['suspendidas', 'Suspendidas'], ['demo', 'Demostración']];
+  const pasa = (c, f) => ({ todas: true, activas: c.activa, deuda: c.activa && c.mesesAtraso > 0, prueba: c.enPrueba, suspendidas: !c.activa, demo: c.demo }[f]);
+  const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  async function listaClinicas(c, cat, estado = { q: '', f: 'todas' }) {
+    const clinicas = await DOVA.get('/plataforma/clinicas');
+    c.innerHTML = `
+      <div class="dova-plat-barra-herr">
+        <input type="search" data-plat-q placeholder="Buscar por nombre, código o contacto" aria-label="Buscar clínica" value="${esc(estado.q)}" />
+        <select data-plat-f aria-label="Mostrar">${FILTROS.map(([v, t]) => `<option value="${v}" ${v === estado.f ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <span class="dova-ext-toolbar-botones"><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></span>
+      </div>
+      <div data-plat-tabla></div>`;
+    const tabla = c.querySelector('[data-plat-tabla]');
+    const pintar = () => {
+      const q = sinTildes(estado.q);
+      const vis = clinicas.filter((x) => pasa(x, estado.f) && (!q || sinTildes(`${x.nombre} ${x.slug} ${x.contactoNombre || ''} ${x.contactoTelefono || ''}`).includes(q)));
+      tabla.innerHTML = vis.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-plat-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Mensualidad</th><th>Estado</th><th>Último ingreso</th><th>Usuarios</th></tr></thead><tbody>
+        ${vis.map((x) => `<tr>
+          <td><button type="button" class="dova-btn-link dova-plat-nombre" data-plat-ver="${x.id}">${esc(x.nombre)}</button>${x.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}
+            <div class="dova-nota"><code>${esc(x.slug)}</code>${x.contactoNombre ? ` · ${esc(x.contactoNombre)}` : ''}</div></td>
+          <td>${esc(x.nombrePlan)}${x.modulosExtra.length || x.modulosQuitar.length ? ' <span class="dova-nota">(ajustado)</span>' : ''}</td>
+          <td>${x.mensualidad ? fmtGs(x.mensualidad) : '-'}</td>
+          <td>${estadoDe(x)}</td>
+          <td>${esc(haceCuanto(x.ultimoIngreso))}</td>
+          <td class="dova-num">${x.usuarios}</td></tr>`).join('')}
+        </tbody></table></div><p class="dova-nota">${vis.length} de ${clinicas.length} clínicas.</p>` : '<p class="dova-vacio">Ninguna clínica coincide.</p>';
+      tabla.querySelectorAll('[data-plat-ver]').forEach((b) => b.addEventListener('click', () => ficha(c, b.dataset.platVer, cat, () => listaClinicas(c, cat, estado))));
+    };
+    c.querySelector('[data-plat-q]').addEventListener('input', (e) => { estado.q = e.target.value; pintar(); });
+    c.querySelector('[data-plat-f]').addEventListener('change', (e) => { estado.f = e.target.value; pintar(); });
+    c.querySelector('[data-plat-nueva]').addEventListener('click', () => nueva(cat, () => listaClinicas(c, cat, estado)));
+    pintar();
+  }
+
+  // ---------------- Ficha de una clínica ----------------
+  async function ficha(c, id, cat, volver) {
+    c.innerHTML = '<div class="dova-cargando">Cargando…</div>';
+    const d = await DOVA.get(`/plataforma/clinicas/${id}`);
+    const recargar = () => ficha(c, id, cat, volver);
+    const dato = (t, v) => `<div class="dova-plat-dato"><dt>${t}</dt><dd>${v ? esc(v) : '<span class="dova-nota">Sin cargar</span>'}</dd></div>`;
+    c.innerHTML = `<div class="dova-plat-ficha">
+      <button type="button" class="dova-btn-link" data-plat-volver>&larr; Volver</button>
+      <div class="dova-plat-ficha-cab">
+        <div><h3 class="dova-plat-ficha-titulo">${esc(d.nombre)}</h3>
+          <p class="dova-nota"><code>${esc(d.slug)}</code> · Plan ${esc(d.nombrePlan)} · ${d.mensualidad ? `${fmtGs(d.mensualidad)} por mes` : 'Sin mensualidad'} · Cliente desde ${fmtF(d.creadaEn)}</p>
+          <p>${estadoDe(d)}${d.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}${!d.activa && d.motivoSuspension ? ` <span class="dova-nota">${esc(d.motivoSuspension)}</span>` : ''}</p></div>
+        <div class="dova-plat-ficha-acc">
+          <button type="button" class="dova-btn-secundario" data-acc="datos">Editar datos</button>
+          <button type="button" class="dova-btn-secundario" data-acc="plan">Plan y módulos</button>
+          <button type="button" class="dova-btn-primary" data-acc="pagos">Pagos</button>
+        </div>
+      </div>
+      <div class="dova-ext-kpis">
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.pacientes}</div><div class="dova-ext-kpi-label">Pacientes (${d.uso.pacientesNuevos30} nuevos en 30 días)</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.turnos30}</div><div class="dova-ext-kpi-label">Turnos en los últimos 30 días</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.turnosFuturos}</div><div class="dova-ext-kpi-label">Turnos por venir</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${esc(haceCuanto(d.ultimoIngreso))}</div><div class="dova-ext-kpi-label">Último ingreso · ${d.uso.sesionesAbiertas} sesión${d.uso.sesionesAbiertas === 1 ? '' : 'es'} abierta${d.uso.sesionesAbiertas === 1 ? '' : 's'}</div></div>
+      </div>
+      <div class="dova-plat-columnas">
+        <section><h3 class="dova-section-title">Contacto del cliente</h3><dl class="dova-plat-datos">
+          ${dato('Persona', d.contactoNombre)}${dato('Teléfono', d.contactoTelefono)}${dato('Correo', d.contactoCorreo)}
+          ${dato('Prueba hasta', d.pruebaHasta ? fmtF(d.pruebaHasta) : '')}</dl>
+          ${d.contactoTelefono ? `<p><a class="dova-btn-link" href="https://wa.me/595${esc(String(d.contactoTelefono).replace(/\D/g, '').replace(/^0/, ''))}" target="_blank" rel="noopener">Escribir por WhatsApp</a></p>` : ''}</section>
+        <section><h3 class="dova-section-title">Datos de la clínica</h3><dl class="dova-plat-datos">
+          ${dato('RUC', d.ruc)}${dato('Teléfono', d.telefono)}${dato('Correo', d.email)}${dato('Dirección', d.direccion)}</dl>
+          <p class="dova-nota">Los carga la clínica en su Configuración.</p></section>
+      </div>
+      <h3 class="dova-section-title">Notas internas</h3>
+      <form class="dova-plat-notas" data-plat-notas>
+        <label for="pl-notas" class="dova-nota">Solo las ves vos. Por ejemplo: cómo paga, qué pidió, a quién llamar.</label>
+        <textarea id="pl-notas" rows="4" maxlength="4000">${esc(d.notas)}</textarea>
+        <div><button type="submit" class="dova-btn-secundario">Guardar notas</button></div>
+      </form>
+      <h3 class="dova-section-title">Usuarios</h3>
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Último ingreso</th><th>Estado</th></tr></thead><tbody>
+        ${d.usuarios.map((u) => `<tr><td>${esc(u.nombre)}${u.principal ? ' <span class="dova-etiqueta">Administrador principal</span>' : ''}</td><td><code>${esc(u.usuario)}</code></td><td>${esc(u.rol || '-')}</td><td>${esc(fmtFH(u.ultimoIngreso))}</td>
+          <td>${u.activo ? (u.debeCambiarClave ? X.badge('Tiene que cambiar la clave', 'atencion') : X.badge('Activo', 'ok')) : X.badge('Inactivo', 'info')}</td></tr>`).join('')}
+      </tbody></table></div>
+      <h3 class="dova-section-title">Soporte</h3>
+      <div class="dova-plat-soporte">
+        <div><strong>Nueva contraseña para el administrador</strong><p class="dova-nota">Si se olvidó la clave. Genera una temporal, cierra sus sesiones y le pide cambiarla al entrar.</p><button type="button" class="dova-btn-secundario" data-acc="clave">Generar contraseña</button></div>
+        <div><strong>Cerrar todas las sesiones</strong><p class="dova-nota">Por ejemplo, si le robaron un equipo. Todos tienen que volver a entrar.</p><button type="button" class="dova-btn-secundario" data-acc="sesiones">Cerrar sesiones</button></div>
+        ${d.vacia ? '<div><strong>Datos de ejemplo</strong><p class="dova-nota">Solo en una clínica sin pacientes, para mostrar DOVA.</p><button type="button" class="dova-btn-secundario" data-acc="demo">Cargar datos de ejemplo</button></div>' : ''}
+        <div><strong>${d.activa ? 'Suspender la clínica' : 'Reactivar la clínica'}</strong><p class="dova-nota">${d.activa ? 'Nadie de la clínica puede entrar hasta que la reactives. Sus datos no se tocan.' : 'Vuelven a poder entrar enseguida.'}</p>
+          <button type="button" class="${d.activa ? 'dova-btn-peligro' : 'dova-btn-primary'}" data-acc="${d.activa ? 'suspender' : 'reactivar'}">${d.activa ? 'Suspender' : 'Reactivar'}</button></div>
+      </div>
+      <h3 class="dova-section-title">Historial en el panel</h3>
+      ${d.historial.length ? `<table class="dova-tabla"><tbody>${d.historial.map((h) => `<tr><td>${esc(fmtFH(h.cuando))}</td><td>${esc(ACCIONES[h.accion] || h.accion)}</td><td class="dova-nota">${esc(h.por || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="dova-vacio">Sin movimientos.</p>'}
+    </div>`;
+    c.querySelector('[data-plat-volver]').addEventListener('click', () => volver());
+    const form = c.querySelector('[data-plat-notas]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await DOVA.put(`/plataforma/clinicas/${id}`, { notas: form.querySelector('textarea').value }); toast('Notas guardadas', 'ok'); } catch (ex) { toast(ex.message, 'error'); }
+    });
+    const acciones = {
+      datos: () => editarDatos(d, recargar),
+      plan: () => editarPlan(d, cat, recargar),
+      pagos: () => pagos(d, recargar),
+      demo: () => demo(d, recargar),
+      suspender: () => suspender(d, recargar),
+      reactivar: async () => { try { await DOVA.post(`/plataforma/clinicas/${id}/reactivar`, {}); toast('Clínica reactivada', 'ok'); recargar(); } catch (ex) { toast(ex.message, 'error'); } },
+      clave: () => nuevaClave(d),
+      sesiones: () => cerrarSesiones(d, recargar),
+    };
+    c.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', () => acciones[b.dataset.acc]()));
+  }
+
+  function editarDatos(d, recargar) {
+    const box = X.modal(`Datos de ${d.nombre}`, `<form class="dova-ext-modal-form">
+      <div class="dova-ext-campo"><label for="pd-nombre">Nombre de la clínica</label><input id="pd-nombre" required maxlength="150" value="${esc(d.nombre)}" /></div>
+      <div class="dova-ext-form-grid">
+        <div class="dova-ext-campo"><label for="pd-cn">Persona de contacto</label><input id="pd-cn" maxlength="120" value="${esc(d.contactoNombre || '')}" placeholder="Dueño o administrador" /></div>
+        <div class="dova-ext-campo"><label for="pd-ct">Teléfono</label><input id="pd-ct" maxlength="40" inputmode="tel" value="${esc(d.contactoTelefono || '')}" placeholder="0981 123 456" /></div>
+        <div class="dova-ext-campo"><label for="pd-cc">Correo</label><input id="pd-cc" type="email" maxlength="150" value="${esc(d.contactoCorreo || '')}" /></div>
+        <div class="dova-ext-campo"><label for="pd-pr">Prueba gratis hasta</label><input id="pd-pr" type="date" value="${esc(d.pruebaHasta || '')}" /><span class="dova-nota">Vacío = sin prueba. Mientras dure, no cuenta como deuda.</span></div>
+      </div>
+      <p class="dova-error-text" data-error hidden></p>
+      <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Guardar</button></div>
+    </form>`);
+    const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const v = (s) => form.querySelector(s).value.trim();
+      try {
+        await DOVA.put(`/plataforma/clinicas/${d.id}`, { nombre: v('#pd-nombre'), contactoNombre: v('#pd-cn'), contactoTelefono: v('#pd-ct'), contactoCorreo: v('#pd-cc'), pruebaHasta: v('#pd-pr') });
+        toast('Datos guardados', 'ok'); X.cerrarModal(); recargar();
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    });
+  }
+
+  function nuevaClave(d) {
+    const box = X.modal('Nueva contraseña para el administrador', `<form class="dova-ext-modal-form">
+      <p>Se genera una contraseña temporal para el administrador principal de <strong>${esc(d.nombre)}</strong>. Se cierran sus sesiones abiertas y al entrar se le pide cambiarla.</p>
+      <p class="dova-error-text" data-error hidden></p>
+      <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Generar contraseña</button></div>
+    </form>`);
+    const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      try {
+        const r = await DOVA.post(`/plataforma/clinicas/${d.id}/clave-admin`, {});
+        form.outerHTML = `<div class="dova-plat-clave"><p>Pasale estos datos por un medio seguro:</p>
+          <p>Código de la clínica: <code>${esc(d.slug)}</code><br>Usuario: <code>${esc(r.usuario)}</code><br>Contraseña temporal: <code>${esc(r.claveTemporal)}</code></p>
+          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-primary" data-cerrar-modal>Listo</button></div></div>`;
+        box.querySelector('[data-cerrar-modal]').addEventListener('click', () => X.cerrarModal());
+      } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    });
+  }
+
+  function cerrarSesiones(d, recargar) {
+    const box = X.modal('Cerrar todas las sesiones', `<form class="dova-ext-modal-form">
+      <p>Todo el personal de <strong>${esc(d.nombre)}</strong> va a tener que volver a entrar con su contraseña.</p>
+      <p class="dova-error-text" data-error hidden></p>
+      <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Cerrar sesiones</button></div>
+    </form>`);
+    const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      try { const r = await DOVA.post(`/plataforma/clinicas/${d.id}/cerrar-sesiones`, {}); toast(`Sesiones cerradas (${r.usuarios} usuario${r.usuarios === 1 ? '' : 's'})`, 'ok'); X.cerrarModal(); recargar(); } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    });
+  }
+
+  // ---------------- Cobros del mes ----------------
+  async function cobrosMes(c, mes = mesActual()) {
+    const r = await DOVA.get(`/plataforma/cobros?mes=${encodeURIComponent(mes)}`);
+    c.innerHTML = `
+      <div class="dova-plat-barra-herr"><label for="pc-mes">Mes</label><input id="pc-mes" type="month" value="${esc(r.mes)}" /></div>
+      <div class="dova-ext-kpis">
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.esperado)}</div><div class="dova-ext-kpi-label">Esperado</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.cobrado)}</div><div class="dova-ext-kpi-label">Cobrado</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${r.faltan}</div><div class="dova-ext-kpi-label">Clínicas sin pagar</div></div>
+      </div>
+      ${r.filas.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Mensualidad</th><th>Este mes</th><th></th></tr></thead><tbody>
+        ${r.filas.map((f) => `<tr><td>${esc(f.nombre)}${!f.activa ? ` ${X.badge('Suspendida', 'critica')}` : ''}</td><td>${esc(f.plan)}</td><td>${f.mensualidad ? fmtGs(f.mensualidad) : '-'}</td>
+          <td>${f.pago ? `${X.badge('Pagado', 'ok')} <span class="dova-nota">${fmtGs(f.pago.monto)} el ${fmtF(f.pago.fechaPago)}${f.pago.nota ? ` · ${esc(f.pago.nota)}` : ''}</span>` : (f.enPrueba ? X.badge('En prueba', 'info') : (f.mensualidad ? X.badge('Falta', 'atencion') : '<span class="dova-nota">Sin mensualidad</span>'))}</td>
+          <td>${!f.pago && f.mensualidad && !f.enPrueba ? `<button type="button" class="dova-btn-link" data-pc-anotar="${f.id}">Anotar pago</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="dova-vacio">No hay clínicas para este mes.</p>'}`;
+    c.querySelector('#pc-mes').addEventListener('change', (e) => { if (e.target.value) cobrosMes(c, e.target.value); });
+    c.querySelectorAll('[data-pc-anotar]').forEach((b) => b.addEventListener('click', async () => {
+      const f = r.filas.find((x) => x.id === Number(b.dataset.pcAnotar));
+      b.disabled = true;
+      try { await DOVA.post(`/plataforma/clinicas/${f.id}/pagos`, { periodo: r.mes, monto: f.mensualidad }); toast(`Pago de ${f.nombre} anotado`, 'ok'); cobrosMes(c, r.mes); } catch (ex) { toast(ex.message, 'error'); b.disabled = false; }
     }));
   }
 
@@ -105,18 +316,19 @@ const DovaPlataforma = (() => {
   }
 
   // Estado del sistema: base, versión, memoria, servicios configurados y últimos errores.
-  async function sistema() {
-    const box = X.modal('Estado del sistema', '<div data-sis>Cargando…</div>', { ancho: 'ancho' });
+  async function sistemaEn(c) {
+    c.innerHTML = '<div data-sis>Cargando…</div>';
+    const box = c;
     const pintar = async () => {
       const e = await DOVA.get('/plataforma/sistema');
       const si = (v, ok = 'Configurado', no = 'Sin configurar') => (v ? X.badge(ok, 'ok') : X.badge(no, 'atencion'));
       const horas = e.minutosEncendido >= 60 ? `${Math.floor(e.minutosEncendido / 60)} h ${e.minutosEncendido % 60} min` : `${e.minutosEncendido} min`;
       box.querySelector('[data-sis]').innerHTML = `
-        <div class="dova-plat-resumen">
-          <div><strong>${e.base.ok ? 'Responde' : 'Sin respuesta'}</strong><span>base de datos (${e.base.ms} ms)</span></div>
-          <div><strong>${esc(horas)}</strong><span>encendido</span></div>
-          <div><strong>${e.memoriaMB} MB</strong><span>memoria</span></div>
-          <div><strong>${e.erroresDesdeInicio}</strong><span>errores desde que arrancó</span></div>
+        <div class="dova-ext-kpis">
+          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${e.base.ok ? 'Responde' : 'Sin respuesta'}</div><div class="dova-ext-kpi-label">Base de datos (${e.base.ms} ms)</div></div>
+          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${esc(horas)}</div><div class="dova-ext-kpi-label">Encendido</div></div>
+          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${e.memoriaMB} MB</div><div class="dova-ext-kpi-label">Memoria</div></div>
+          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${e.erroresDesdeInicio}</div><div class="dova-ext-kpi-label">Errores desde que arrancó</div></div>
         </div>
         <p class="dova-nota">Versión <code>${esc(e.version)}</code>. Los errores se borran al reiniciar el servidor; el detalle completo queda en el registro de Render, buscando la referencia.</p>
         <table class="dova-tabla"><tbody>
@@ -125,13 +337,12 @@ const DovaPlataforma = (() => {
           <tr><td>Avisos al celular (push)</td><td>${si(e.avisosPush)}</td></tr>
           <tr><td>Cobro online (Pagopar)</td><td>${si(e.cobroOnline)}</td></tr>
         </tbody></table>
-        <h4>Últimos errores</h4>
+        <h3 class="dova-section-title">Últimos errores</h3>
         ${e.ultimosErrores.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Cuándo</th><th>Pedido</th><th>Tipo</th><th>Referencia</th></tr></thead><tbody>
           ${e.ultimosErrores.map((x) => `<tr><td>${esc(X.fmtFechaHora ? X.fmtFechaHora(x.fecha) : x.fecha)}</td><td><code>${esc(x.metodo)} ${esc(x.ruta)}</code><div class="dova-nota">${esc(x.mensaje)}</div></td><td>${esc(x.tipo)}</td><td><code>${esc(x.ref)}</code></td></tr>`).join('')}
           </tbody></table></div>` : '<p class="dova-vacio">Sin errores desde el último arranque.</p>'}
-        <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-sis-recargar>Actualizar</button><button type="button" class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`;
+        <p><button type="button" class="dova-btn-secundario" data-sis-recargar>Actualizar</button></p>`;
       box.querySelector('[data-sis-recargar]').addEventListener('click', () => pintar().catch(() => {}));
-      box.querySelector('[data-cerrar-modal]').addEventListener('click', () => X.cerrarModal());
     };
     try { await pintar(); } catch (ex) { box.querySelector('[data-sis]').innerHTML = `<p class="dova-error-text">${esc(ex.message)}</p>`; }
   }

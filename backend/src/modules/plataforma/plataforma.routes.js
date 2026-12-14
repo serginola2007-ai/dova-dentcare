@@ -10,7 +10,12 @@ const h = (fn) => async (req, res, next) => { try { res.json(await fn(req)); } c
 router.get('/catalogo', h(() => s.catalogo()));
 // Estado del sistema: base, memoria, versión, servicios configurados y últimos errores (sin datos de pacientes).
 router.get('/sistema', h(() => require('../../utils/monitoreo').estado()));
+router.get('/resumen', h(() => s.resumen()));
+router.get('/cobros', h((r) => s.cobros(r.query.mes ? String(r.query.mes) : undefined)));
 router.get('/clinicas', h(() => s.listar()));
+router.get('/clinicas/:id', h((r) => s.detalle(r.params.id)));
+router.post('/clinicas/:id/clave-admin', h((r) => s.nuevaClaveAdmin(r.params.id, r.usuario)));
+router.post('/clinicas/:id/cerrar-sesiones', h((r) => s.cerrarSesiones(r.params.id, r.usuario)));
 router.post('/clinicas', h((r) => s.crear(r.body || {}, r.usuario)));
 router.put('/clinicas/:id', h((r) => s.editar(r.params.id, r.body || {}, r.usuario)));
 router.post('/clinicas/:id/suspender', h((r) => s.suspender(r.params.id, (r.body || {}).motivo, r.usuario)));

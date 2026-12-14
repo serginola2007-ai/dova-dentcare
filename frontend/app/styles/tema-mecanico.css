@@ -570,3 +570,38 @@ html .odo-chip[aria-pressed="true"] { background: var(--mec-primario); color: #F
 /* Buscadores con lupa: el texto arranca después del ícono (le gana a la regla general de campos) */
 html .dova-buscador-global input { padding-left: 34px !important; border-radius: 17px !important; }
 html .win-inicio-buscar input { padding-left: 36px !important; border-radius: 19px !important; }
+
+/* ---- Plataforma: panel de clínicas (solo el proveedor) ---- */
+.dova-plat-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; margin: 6px 0 4px; }
+.dova-plat-columnas .dova-section-title { margin-top: 18px; }
+.dova-plat-lista { list-style: none; margin: 0; padding: 0; }
+.dova-plat-lista li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--mec-linea); }
+.dova-plat-lista li > span { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.dova-num { text-align: right; font-variant-numeric: tabular-nums; }
+.dova-plat-barras { display: flex; align-items: flex-end; gap: 14px; height: 170px; padding: 6px 0 0; border-bottom: 1px solid var(--border-strong); max-width: 640px; }
+.dova-plat-barra { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.dova-plat-barra-fill { width: 100%; max-width: 56px; background: var(--terracotta); border-radius: 4px 4px 0 0; }
+.dova-plat-barra-valor { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+.dova-plat-barra-mes { font-size: 11px; color: var(--ink-soft); margin-bottom: -20px; }
+.dova-plat-barras + * { margin-top: 28px; }
+.dova-plat-barra-herr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.dova-plat-barra-herr input[type="search"] { flex: 1 1 260px; max-width: 420px; }
+.dova-plat-barra-herr .dova-ext-toolbar-botones { margin-left: auto; }
+.dova-plat-nombre { font-weight: 600; text-align: left; }
+.dova-plat-ficha-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; margin: 8px 0 14px; }
+.dova-plat-ficha-titulo { margin: 0 0 4px; font-size: 22px; font-weight: 600; color: var(--ink); }
+.dova-plat-ficha-cab p { margin: 2px 0; }
+.dova-plat-ficha-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.dova-plat-datos { margin: 0; }
+.dova-plat-dato { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--mec-linea); }
+.dova-plat-dato dt { color: var(--ink-soft); font-size: 12px; }
+.dova-plat-dato dd { margin: 0; overflow-wrap: anywhere; }
+.dova-plat-notas { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.dova-plat-notas textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.dova-plat-soporte { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dova-plat-soporte > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--win-sup-2); }
+.dova-plat-soporte .dova-nota { margin: 0 0 6px; }
+.dova-plat-soporte button { margin-top: auto; }
+.dova-plat-clave code { font-size: 14px; user-select: all; }
+.dova-plat-barra-herr select, .dova-plat-barra-herr input[type="month"] { width: auto; flex: 0 0 auto; min-width: 160px; }
+.dova-plat-barra-herr label { margin: 0; color: var(--ink-soft); }
