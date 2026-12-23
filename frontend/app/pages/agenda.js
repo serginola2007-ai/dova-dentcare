@@ -259,6 +259,43 @@ const DovaAgenda = (() => {
   }
 
   // Detalle de un turno tocado en el calendario, con todas sus acciones.
+  // Insumos que se descontaron al atender el turno (kit del tratamiento + kit base), con «Corregir».
+  async function insumosTurno(el, turnoId) {
+    if (!el) return;
+    let r;
+    try { r = await DOVA.get(`/inventario/consumos/turno/${turnoId}`); } catch (_e) { el.innerHTML = ''; return; }
+    const corrige = puede('inventario.manage', 'historia_clinica.edit', 'agenda.edit');
+    el.innerHTML = `<p><strong>Insumos usados</strong> ${r.items.length ? r.items.map((x) => `${esc(x.insumo)} × ${Number(x.cantidad)}`).join(' · ') : '<span class="dova-nota">No se descontó nada (el tratamiento no tiene kit).</span>'}
+      ${corrige ? ' <button type="button" class="dova-btn-link" data-corregir-insumos>Corregir</button>' : ''}</p>`;
+    const b = el.querySelector('[data-corregir-insumos]');
+    if (b) b.addEventListener('click', () => corregirInsumos(turnoId, r.items));
+  }
+  async function corregirInsumos(turnoId, items) {
+    const lista = (await DOVA.get('/inventario/insumos').catch(() => [])).filter((i) => i.activo !== false);
+    const fila = (it = {}) => `<div class="dova-kit-fila" data-fila>
+        <select data-insumo aria-label="Insumo"><option value="">Elegí un insumo…</option>${lista.map((i) => `<option value="${i.id}" ${Number(it.insumoId) === i.id ? 'selected' : ''}>${esc(i.nombre)} (stock ${Number(i.stock_actual)})</option>`).join('')}</select>
+        <input type="number" data-cant min="0" step="0.01" value="${it.cantidad !== undefined ? Number(it.cantidad) : 1}" aria-label="Cantidad usada" />
+        <button type="button" class="dova-btn-link dova-ext-peligro" data-quitar>Quitar</button></div>`;
+    const box = X.modal('Insumos usados en la atención', `<form data-ins-form>
+        <p class="dova-nota">Poné lo que se usó de verdad. La diferencia se descuenta o vuelve al stock (queda registrado).</p>
+        <div data-filas>${items.length ? items.map(fila).join('') : fila()}</div>
+        <button type="button" class="dova-btn-secundario" data-agregar>+ Agregar insumo</button>
+        <p class="dova-error-text" data-err hidden></p>
+        <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button class="dova-btn-primary">Guardar</button></div>
+      </form>`, { ancho: 'ancho' });
+    const filas = box.querySelector('[data-filas]');
+    const enganchar = () => filas.querySelectorAll('[data-quitar]').forEach((q) => { q.onclick = () => q.closest('[data-fila]').remove(); });
+    enganchar();
+    box.querySelector('[data-agregar]').addEventListener('click', () => { filas.insertAdjacentHTML('beforeend', fila()); enganchar(); });
+    box.querySelector('[data-ins-form]').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = box.querySelector('[data-err]'); err.hidden = true;
+      const nuevos = Array.from(filas.querySelectorAll('[data-fila]')).map((f) => ({ insumoId: Number(f.querySelector('[data-insumo]').value), cantidad: Number(f.querySelector('[data-cant]').value) })).filter((x) => x.insumoId);
+      try { await DOVA.put(`/inventario/consumos/turno/${turnoId}`, { items: nuevos }); toast('Insumos corregidos', 'ok'); X.cerrarModal(); }
+      catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    });
+  }
+
   function detalleTurno(t, navegar, alTerminar) {
     const editable = puede('agenda.edit') && ['reservado', 'confirmado'].includes(t.estado);
     X.modal(`${hora5(t.hora_inicio)} · ${t.paciente_nombre} ${t.paciente_apellido || ''}`, `
@@ -270,6 +307,7 @@ const DovaAgenda = (() => {
         ${t.paciente_telefono ? `<p class="dova-nota">Tel. ${esc(t.paciente_telefono)}</p>` : ''}
         ${t.observaciones ? `<p class="dova-nota">${esc(t.observaciones)}</p>` : ''}
         ${t.estado === 'atendido' && t.tratamiento_id ? '<div data-indicaciones></div>' : ''}
+        ${t.estado === 'atendido' && puede('inventario.view', 'agenda.view') ? '<div data-insumos-turno></div>' : ''}
         <div data-ctx-detalle></div>
       </div>
       <div class="dova-modal-actions dova-cal-acciones">
@@ -289,6 +327,7 @@ const DovaAgenda = (() => {
     const ctx = box.querySelector('[data-ctx-detalle]');
     DOVA.get(`/agenda/${t.id}/contexto-clinico`).then((r) => { ctx.innerHTML = DovaTurnos.contextoClinicoHtml(r); }).catch(() => { ctx.innerHTML = ''; });
     if (window.DovaAvisos) DovaAvisos.botonIndicaciones(box.querySelector('[data-indicaciones]'), t.id);
+    insumosTurno(box.querySelector('[data-insumos-turno]'), t.id);
     box.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
       const a = b.dataset.d;
       X.cerrarModal();

@@ -13,6 +13,19 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## El inventario baja con la atención por turnos (23/12/2026)
+- Al marcar un turno como «atendido», DOVA descuenta el kit de su tratamiento y el nuevo **kit base**: lo que se usa con cada paciente, como guantes, barbijo, babero y eyector. Una sola vez por turno; si se deshace el «atendido», los insumos vuelven al stock.
+- Si ese día ya se registró una sesión de un plan con el mismo tratamiento, el kit no se descuenta dos veces.
+- En el detalle del turno atendido: «Insumos usados» con «Corregir» para poner lo que se usó de verdad. La diferencia se descuenta o vuelve, y queda registrada.
+- Falta de stock: la atención se registra igual, nunca queda en negativo y se avisa a los administradores (un aviso por insumo cada 10 minutos, no uno por turno).
+- Inventario:
+  - en «Kits por tratamiento», el kit base, «Cargar kits sugeridos» (crea los insumos básicos con stock 0 y arma los kits de los tratamientos comunes que no tienen, sin pisar lo armado) y cuántos tratamientos no tienen kit;
+  - nueva pestaña «Consumo»: uso por mes y para cuántos días alcanza cada insumo.
+- Las clínicas ficticias se crean con los kits sugeridos y stock inicial.
+- Simulación del año: 3.729 atenciones descontaron insumos (16.308 movimientos), 0 stock negativo, 0 descuentos dobles y el stock coincide con los lotes en todos los insumos.
+- Migración 0069. Pruebas: kits-turno 19/19, cargo-atencion 23/23, demo 33/33, ui-kits 7/7, ui-mecanico 40/40.
+
 ## «Quién debe» separa lo vencido de las cuotas que todavía no vencen (23/12/2026)
 - Un presupuesto financiado ya no cuenta como deuda entera desde el día en que se aceptó. La entrega vence el día del plan y cada cuota en su fecha. Lo que todavía no vence aparece aparte, como «A vencer».
 - «Quién debe» muestra «Vencido para cobrar», los tramos de atraso y «Cuotas a vencer». Por defecto lista solo a quien tiene algo vencido; hay un botón para ver también a los que están al día. El WhatsApp de cobro usa el monto vencido.

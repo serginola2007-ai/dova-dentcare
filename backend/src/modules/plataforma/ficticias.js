@@ -110,6 +110,11 @@ async function crear(indice, actor) {
     ciudades: p.ciudades, direccion: p.direccion, telefono: p.contacto[1], correo: p.contacto[2], horario: p.horario, turnosPorDia: p.turnosPorDia,
   });
 
+  // Kits sugeridos (kit base y kits por tratamiento) con stock inicial, para que la atención descuente insumos.
+  await require('../inventario/kits.service').cargarSugeridos(cid, actor);
+  const repoInv = require('../inventario/inventario.repository');
+  for (const i of (await query('SELECT id FROM insumos WHERE clinica_id=$1 AND stock_actual=0', [cid])).rows) await repoInv.registrarMovimiento(i.id, 'entrada', 120, 'Stock inicial', actor.id);
+
   // Mensualidades pagadas: desde que es cliente hasta hoy, menos los meses que debe.
   if (p.pagos !== 'prueba') {
     const debe = p.pagos === 'al_dia' ? 0 : Number(p.pagos);

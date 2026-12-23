@@ -1,4 +1,4 @@
-const { conCandado } = require('../../config/db');
+const { conCandado, query } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
 const repo = require('./inventario.repository');
 const auditoria = require('../../utils/auditoria');
@@ -106,7 +106,7 @@ async function crearCompra(clinicaId, datos, usuario) {
    para que el dentista no tenga que entrar a inventario a mano solo para
    anotar un procedimiento. origen debe ser 'etapa' o 'sesion'. */
 async function registrarConsumoProcedimiento(clinicaId, origen, origenId, datos, usuario) {
-  if (!['etapa', 'sesion'].includes(origen)) throw new ApiError(400, 'Origen inválido');
+  if (!['etapa', 'sesion', 'turno'].includes(origen)) throw new ApiError(400, 'Origen inválido');
   if (!datos.insumoId) throw new ApiError(400, 'El insumo es obligatorio');
   const cantidad = Number(datos.cantidad);
   if (!Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 1e9) throw new ApiError(400, 'La cantidad debe ser mayor a cero');
@@ -118,14 +118,17 @@ async function registrarConsumoProcedimiento(clinicaId, origen, origenId, datos,
       throw new ApiError(409, `Stock insuficiente de "${insumo.nombre}". Disponible: ${insumo.stock_actual}, solicitado: ${cantidad}`);
     }
 
-    const motivoLabel = origen === 'etapa' ? `Etapa de tratamiento #${origenId}` : `Sesión de tratamiento #${origenId}`;
+    const motivoLabel = origen === 'etapa' ? `Etapa de tratamiento #${origenId}` : origen === 'turno' ? `Atención del turno #${origenId}` : `Sesión de tratamiento #${origenId}`;
     const { insumo: actualizado, movimientoId } = await repo.registrarMovimiento(
       datos.insumoId, 'salida', cantidad, motivoLabel, usuario.id
     );
 
     const consumo = origen === 'etapa'
       ? await repo.registrarConsumoEtapa(origenId, datos.insumoId, cantidad, movimientoId, usuario.id)
-      : await repo.registrarConsumoSesion(origenId, datos.insumoId, cantidad, movimientoId, usuario.id);
+      : origen === 'turno'
+        ? (await query('INSERT INTO consumos_turno (clinica_id, turno_id, insumo_id, cantidad, origen, movimiento_id, usuario_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+          [clinicaId, origenId, datos.insumoId, cantidad, datos.origenConsumo || 'kit', movimientoId, usuario.id])).rows[0]
+        : await repo.registrarConsumoSesion(origenId, datos.insumoId, cantidad, movimientoId, usuario.id);
     return { actualizado, consumo };
   });
 

@@ -185,6 +185,13 @@ async function actualizar(clinicaId, id, datos, usuario) {
       // Cargo a la cuenta del paciente si ese trabajo no está en un plan ni en un presupuesto (nunca bloquea el cambio).
       const cargo = await require('../finanzas-ext/cargo-atencion').cargarAtencion(clinicaId, Number(id), usuario);
       if (turno && typeof turno === 'object') turno.cargoAtencion = cargo.monto ? { monto: cargo.monto, ajusteId: cargo.ajusteId } : null;
+      // Insumos: kit del tratamiento + kit base de cada paciente (nunca bloquea el cambio).
+      const kit = await require('../inventario/kits.service').aplicarATurno(clinicaId, Number(id), usuario);
+      if (turno && typeof turno === 'object' && kit.aplicado) turno.insumos = { descontados: kit.descontados.length, faltantes: kit.faltantes };
+    }
+    // Si un turno atendido vuelve a otro estado (se marcó por error), los insumos vuelven al stock.
+    if (actual.estado === 'atendido' && datos.estado !== 'atendido') {
+      await require('../inventario/kits.service').revertirTurno(clinicaId, Number(id), usuario);
     }
   }
   if (Object.keys(cambiosRelevantes).length > 0) {

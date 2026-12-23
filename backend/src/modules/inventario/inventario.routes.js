@@ -26,4 +26,12 @@ router.get('/insumos/:id/movimientos', requirePermiso('inventario.view'), contro
 
 router.post('/compras', requirePermiso('proveedores.manage'), controller.crearCompra);
 
+// Consumo al atender: kit base, insumos de un turno, consumo por mes y kits sugeridos.
+router.get('/kit-base', requirePermiso('inventario.view'), hk((req) => kits.obtenerBase(req.clinicaId)));
+router.put('/kit-base', requirePermiso('inventario.manage'), hk((req) => kits.guardarBase(req.clinicaId, (req.body || {}).items, req.usuario)));
+router.get('/consumo', requirePermiso('inventario.view'), hk((req) => kits.consumo(req.clinicaId, req.query.meses)));
+router.post('/kits-sugeridos', requirePermiso('inventario.manage'), hk((req) => kits.cargarSugeridos(req.clinicaId, req.usuario)));
+router.get('/consumos/turno/:id', requirePermiso('inventario.view', 'agenda.view'), hk((req) => kits.consumosTurno(req.clinicaId, req.params.id)));
+router.put('/consumos/turno/:id', requirePermiso('inventario.manage', 'historia_clinica.edit', 'agenda.edit'), hk((req) => kits.corregirTurno(req.clinicaId, req.params.id, (req.body || {}).items, req.usuario)));
+
 module.exports = router;

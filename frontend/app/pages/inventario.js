@@ -1,5 +1,5 @@
 /* DOVA — Inventario (Reportes → Inventario).
-   Pestañas: Insumos, Por vencer, Registrar compra, Proveedores y Kits por tratamiento.
+   Pestañas: Insumos, Por vencer, Registrar compra, Proveedores, Kits por tratamiento y Consumo.
    Uso: DovaInventario.inventario(contenedor). */
 const DovaInventario = (() => {
   const X = DovaExt;
@@ -17,30 +17,64 @@ const DovaInventario = (() => {
       { id: 'compras', texto: 'Registrar compra', visible: puede('proveedores.manage'), render: compra },
       { id: 'prov', texto: 'Proveedores', visible: true, render: proveedores },
       { id: 'kits', texto: 'Kits por tratamiento', visible: true, render: kits },
+      { id: 'consumo', texto: 'Consumo', visible: true, render: consumo },
     ]);
   }
 
-  // Kit de insumos de cada tratamiento: se descuenta solo al registrar una sesión realizada.
+  // Kits: lo que se usa en cada tratamiento y el kit base de cada paciente. Se descuentan solos al
+  // marcar un turno como atendido (o al registrar una sesión de un plan).
   async function kits(c) {
     const maneja = puede('inventario.manage');
-    const lista = await DOVA.get('/inventario/kits');
-    c.innerHTML = `<p class="dova-nota">Cargá qué insumos se usan en cada sesión de un tratamiento. Al registrar una sesión realizada, DOVA los descuenta del stock solo y avisa si algo se está por acabar.</p>
+    const [lista, base] = await Promise.all([DOVA.get('/inventario/kits'), DOVA.get('/inventario/kit-base').catch(() => ({ items: [] }))]);
+    const sinKit = lista.filter((t) => t.activo && !t.insumos).length;
+    c.innerHTML = `<p class="dova-nota">Cuando un turno pasa a «atendido», DOVA descuenta del stock el kit de su tratamiento más el kit base, y avisa si algo se está por acabar. Lo usado en cada atención se puede corregir desde el turno.</p>
+      <h3 class="dova-section-title">Kit base de cada atención</h3>
+      <p class="dova-nota">Lo que se usa con todos los pacientes, sea cual sea el tratamiento (guantes, barbijo, babero…).</p>
+      <p>${base.items.length ? base.items.map((x) => `${esc(x.insumo)} × ${num(x.cantidad)}`).join(' · ') : '<span class="dova-nota">Sin kit base.</span>'}
+        ${maneja ? ` <button class="dova-btn-link" data-base>${base.items.length ? 'Editar' : 'Armar kit base'}</button>` : ''}</p>
+      <div class="dova-ext-toolbar"><h3 class="dova-section-title" style="margin:0">Kits por tratamiento</h3>
+        <span class="dova-ext-toolbar-botones">${maneja ? '<button class="dova-btn-secundario" data-sugeridos>Cargar kits sugeridos</button>' : ''}</span></div>
+      ${sinKit ? `<p class="dova-nota">${sinKit} tratamiento${sinKit === 1 ? '' : 's'} sin kit: sus atenciones solo descuentan el kit base.</p>` : ''}
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Tratamiento</th><th>Insumos del kit</th><th></th></tr></thead><tbody>
       ${lista.map((t) => `<tr><td>${esc(t.nombre)}${t.activo ? '' : ` ${badge('inactivo', 'info')}`}</td><td>${t.insumos ? `${t.insumos}` : '<span class="dova-nota">Sin kit</span>'}</td>
         <td class="dova-ext-acciones"><button class="dova-btn-link" data-kit="${t.id}">${maneja ? (t.insumos ? 'Editar kit' : 'Armar kit') : 'Ver kit'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="dova-vacio">No hay tratamientos en el catálogo.</td></tr>'}
       </tbody></table></div>`;
     c.querySelectorAll('[data-kit]').forEach((b) => b.addEventListener('click', () => editarKit(Number(b.dataset.kit), maneja, () => kits(c))));
+    const bb = c.querySelector('[data-base]'); if (bb) bb.addEventListener('click', () => editarKit(null, maneja, () => kits(c), base));
+    const bs = c.querySelector('[data-sugeridos]');
+    if (bs) {
+      bs.addEventListener('click', async () => {
+        if (!(await DovaTurnos.confirmar('Cargar kits sugeridos', '<p>Se crean los insumos básicos que falten (con stock 0, para que cargues lo que tenés) y se arma el kit base y los kits de los tratamientos comunes que todavía no tienen kit. Los kits que ya armaste no se tocan.</p>', 'Cargar'))) return;
+        try {
+          const r = await DOVA.post('/inventario/kits-sugeridos', {});
+          toast(`Listo: ${r.kits} kit${r.kits === 1 ? '' : 's'}${r.kitBase ? ', kit base' : ''} y ${r.insumosCreados} insumo${r.insumosCreados === 1 ? '' : 's'} nuevo${r.insumosCreados === 1 ? '' : 's'}.`, 'ok');
+          kits(c);
+        } catch (e) { toast(e.message, 'error'); }
+      });
+    }
   }
 
-  async function editarKit(tratamientoId, maneja, alGuardar) {
-    const [kit, insumosLista] = await Promise.all([DOVA.get(`/inventario/kits/${tratamientoId}`), DOVA.get('/inventario/insumos')]);
+  // Consumo por mes y para cuántos días alcanza el stock (según lo usado en los últimos 30 días).
+  async function consumo(c) {
+    const r = await DOVA.get('/inventario/consumo?meses=6');
+    const nombreMes = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-PY', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+    const dias = (x) => (x.diasDeStock === null ? '<span class="dova-nota">Sin uso</span>' : x.diasDeStock < 15 ? `<strong style="color:var(--rust)">${x.diasDeStock} días</strong>` : `${x.diasDeStock} días`);
+    c.innerHTML = `<p class="dova-nota">Lo usado en atenciones, sesiones y salidas a mano, por mes. «Alcanza para» se calcula con lo usado en los últimos 30 días.</p>
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Insumo</th><th>Stock</th><th>Alcanza para</th>${r.meses.map((m) => `<th>${esc(nombreMes(m))}</th>`).join('')}</tr></thead><tbody>
+      ${r.insumos.map((x) => `<tr class="${x.stock <= x.minimo ? 'dova-fila-alerta' : ''}"><td>${esc(x.insumo)}</td><td><strong>${num(x.stock)}</strong></td><td>${dias(x)}</td>${r.meses.map((m) => `<td>${x.meses[m] ? num(x.meses[m]) : '-'}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${3 + r.meses.length}" class="dova-vacio">Sin insumos.</td></tr>`}
+      </tbody></table></div>`;
+  }
+
+  async function editarKit(tratamientoId, maneja, alGuardar, base) {
+    const esBase = tratamientoId === null;
+    const [kit, insumosLista] = await Promise.all([esBase ? Promise.resolve({ tratamiento: 'base de cada atención', items: base.items }) : DOVA.get(`/inventario/kits/${tratamientoId}`), DOVA.get('/inventario/insumos')]);
     const activos = insumosLista.filter((i) => i.activo !== false);
     const fila = (it = {}) => `<div class="dova-kit-fila" data-fila>
         <select data-insumo aria-label="Insumo" ${maneja ? '' : 'disabled'}><option value="">Elegí un insumo…</option>${activos.map((i) => `<option value="${i.id}" ${Number(it.insumoId) === i.id ? 'selected' : ''}>${esc(i.nombre)} (stock ${num(i.stock_actual)})</option>`).join('')}</select>
         <input type="number" data-cant min="0.01" step="0.01" value="${it.cantidad || 1}" aria-label="Cantidad por sesión" ${maneja ? '' : 'disabled'} />
         ${maneja ? '<button type="button" class="dova-btn-link dova-ext-peligro" data-quitar>Quitar</button>' : ''}</div>`;
     const box = X.modal(`Kit — ${kit.tratamiento}`, `<form data-kit-form>
-        <p class="dova-nota">Cantidad que se usa en <strong>cada sesión</strong>.</p>
+        <p class="dova-nota">Cantidad que se usa en <strong>${esBase ? 'cada atención, con cualquier tratamiento' : 'cada atención o sesión'}</strong>.</p>
         <div data-filas>${kit.items.length ? kit.items.map(fila).join('') : (maneja ? fila() : '<p class="dova-nota">Este tratamiento no tiene kit.</p>')}</div>
         ${maneja ? '<button type="button" class="dova-btn-secundario" data-agregar>+ Agregar insumo</button>' : ''}
         <p class="dova-error-text" data-err hidden></p>
@@ -55,7 +89,7 @@ const DovaInventario = (() => {
       e.preventDefault();
       const err = box.querySelector('[data-err]'); err.hidden = true;
       const items = Array.from(filas.querySelectorAll('[data-fila]')).map((f) => ({ insumoId: Number(f.querySelector('[data-insumo]').value), cantidad: Number(f.querySelector('[data-cant]').value) })).filter((x) => x.insumoId);
-      try { await DOVA.put(`/inventario/kits/${tratamientoId}`, { items }); toast(items.length ? 'Kit guardado' : 'Se quitó el kit', 'ok'); X.cerrarModal(); alGuardar(); }
+      try { await DOVA.put(esBase ? '/inventario/kit-base' : `/inventario/kits/${tratamientoId}`, { items }); toast(items.length ? 'Kit guardado' : 'Se quitó el kit', 'ok'); X.cerrarModal(); alGuardar(); }
       catch (ex) { err.textContent = ex.message; err.hidden = false; }
     });
   }

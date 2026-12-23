@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0068 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0069 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -239,6 +239,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - `tratamiento_kits` (insumo + cantidad por sesión) y `sesiones_tratamiento.kit_aplicado`. `modules/inventario/kits.service.js`; rutas `GET /api/inventario/kits`, `GET|PUT /api/inventario/kits/:tratamientoId` (ver: `inventario.view`; guardar: `inventario.manage`; valida insumo y tratamiento contra la clínica).
 - `planes.service.registrarSesion` valida fecha y odontólogo, y llama a `kits.aplicarASesion` (salvo `descontarKit: false`): descuenta con `registrarConsumoProcedimiento` (movimiento + auditoría), nunca dos veces la misma sesión, nunca deja stock negativo; si falta stock registra la sesión igual y devuelve `kit.faltantes`; avisa a los admins (`alertas.alertarAdmins`, tipo `inventario`) cuando algo llega al mínimo o faltó.
 - Pantallas: Inventario → Kits por tratamiento (`app/pages/inventario.js`) y bloque de sesiones del plan (`app/pages/clinica.js planDetalle`). Pruebas: `tests/kits.test.js` (22), `tests/ui-kits.js` (7).
+- Consumo al atender (0069, 23/12/2026): `kits.aplicarATurno` (llamado en `agenda.service.actualizar` al pasar a `atendido`) descuenta el kit del tratamiento + el kit base (`clinicas.kit_base`, `[{insumoId,cantidad}]`) con `registrarConsumoProcedimiento(…, 'turno', …)`; filas en `consumos_turno` (origen kit/base/correccion/devolucion), `turnos.kit_aplicado` evita descontar dos veces. Si ese día hay una sesión de plan del mismo tratamiento con kit aplicado, el kit del tratamiento no se repite (y al revés en `aplicarASesion`). Salir de `atendido` → `revertirTurno` (entradas «Devolución del turno #N»). Corrección: `PUT /api/inventario/consumos/turno/:id` (cantidades reales; la diferencia se descuenta o devuelve). También `GET|PUT /api/inventario/kit-base`, `GET /api/inventario/consumo?meses=` (por mes y días de stock) y `POST /api/inventario/kits-sugeridos` (crea insumos básicos con stock 0 y completa kit base y kits vacíos por nombre; nunca pisa). Pantallas: Inventario → Kits (kit base, sugeridos, «sin kit») y Consumo; detalle del turno atendido → «Insumos usados» + Corregir. Las ficticias se crean con kits sugeridos y stock. Prueba: `tests/kits-turno.test.js` (19).
 
 ## Página de DOVA (producto)
 - `frontend/dova/index.html` + `dova.css` (sin JS) e imágenes en `dova/img/*.webp`. `/` → `/dova/`; el personal entra por "Ingresar" (`/mecanico/`). La app instalada NO pasa por la página: `start_url` es `/mecanico/?app=1` y `/?app=1` (instalaciones viejas) redirige a `/mecanico/`.
