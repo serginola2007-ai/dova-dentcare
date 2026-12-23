@@ -9,7 +9,14 @@ const { str } = require('../../utils/texto');
 
 async function listarPorPaciente(clinicaId, pacienteId) { return repo.listarPorPaciente(clinicaId, pacienteId); }
 async function listar(clinicaId, filtros) { return repo.listar(clinicaId, filtros); }
-async function resumenPaciente(clinicaId, pacienteId) { return repo.resumenPaciente(clinicaId, pacienteId); }
+// Además del saldo total: cuánto está vencido y cuánto son cuotas que todavía no vencen.
+async function resumenPaciente(clinicaId, pacienteId) {
+  const r = await repo.resumenPaciente(clinicaId, pacienteId);
+  try {
+    const a = await require('../finanzas-ext/cuentas.service').antiguedadPaciente(clinicaId, Number(pacienteId));
+    return { ...r, saldoVencido: a.vencido, saldoAVencer: a.aVencer, proximoVencimientoDeuda: a.proximoVencimiento };
+  } catch (_e) { return r; }
+}
 
 // Métodos de pago: los configura la clínica en Facturación → Configuración.
 // Si todavía no hay configuración, se usan estos.

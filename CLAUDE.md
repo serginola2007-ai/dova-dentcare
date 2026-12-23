@@ -267,6 +267,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Lo pendiente de atenciones sale SOLO de `cargo-atencion.atencionesPendientes(clinicaId, pacienteId)` (total − pagos a cuenta sin cuota/presupuesto − ajustes de crédito): lo usan portal, Mi pago (`miPago().atenciones`) y avisos de cobro.
 - Avisos de cobro de atenciones (0064, `cobranza_envios.tipo='atencion'`, `referencia_id` = atención más reciente: una nueva reinicia el ciclo): primer aviso a los 7 días (`ATENCION_PLAZO`), después como cuota vencida. `listar()` devuelve `atenciones`; rutas `/api/cobranza/atencion/:id/enviar|enlace`. La plantilla de WhatsApp es la de pago.
 - Pruebas: `tests/cargo-atencion.test.js`, `tests/cobranza-atenciones.test.js`.
+- Deuda por vencimientos (23/12/2026): en `cuentas.service.antiguedad` un presupuesto con plan de cuotas se parte en entrega (vence el día que se armó el plan, `planes_pago.creado_en`) y cuotas (cada una en su `vencimiento`); lo que el plan no cubre vence con el presupuesto. Lo futuro va en `aVencer` (no en tramos). `cuenta-corriente`, `antiguedad-deuda` (`vencido`, `aVencer`, `proximoVencimiento`, totales `conDeudaVencida`) y `GET /pagos/paciente/:id/resumen` (`saldoVencido`, `saldoAVencer`) lo devuelven. «Quién debe» lista por defecto solo lo vencido y el WhatsApp usa el vencido. Al financiar un presupuesto se puede cobrar la entrega en el momento. Prueba: `tests/deuda-vencimientos.test.js` (11).
 
 
 

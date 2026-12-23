@@ -883,7 +883,8 @@ const DovaFicha = (() => {
     const t = cc.tramos;
     c.innerHTML = `
       <div class="dova-ext-kpis">
-        <div class="dova-ext-kpi ${cc.saldo > 0 ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${fmtGs(Math.max(cc.saldo, 0))}</div><div class="dova-ext-kpi-label">Debe</div></div>
+        <div class="dova-ext-kpi ${cc.vencido > 0 ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${fmtGs(cc.vencido || 0)}</div><div class="dova-ext-kpi-label">Vencido</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(cc.aVencer || 0)}</div><div class="dova-ext-kpi-label">A vencer${cc.proximoVencimiento ? ` (próximo ${fmtFecha(cc.proximoVencimiento)})` : ''}</div></div>
         ${cc.saldoAFavor > 0 ? `<div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(cc.saldoAFavor)}</div><div class="dova-ext-kpi-label">Saldo a favor</div></div>` : ''}
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t['0_30'])}</div><div class="dova-ext-kpi-label">Deuda 0–30 días</div></div>
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t['31_60'])}</div><div class="dova-ext-kpi-label">31–60 días</div></div>

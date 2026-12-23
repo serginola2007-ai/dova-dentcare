@@ -12,7 +12,7 @@ const DovaFinanzas = (() => {
     montar(root, nav);
     root.innerHTML = `<h2 class="dova-view-title">Finanzas</h2><div data-subs></div>`;
     X.subPestanas(root.querySelector('[data-subs]'), [
-      { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: subDeuda },
+      { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: (c) => subDeuda(c) },
       { id: 'cobro', texto: 'Avisos de cobro', visible: puede('cobranza.manage'), render: subCobro },
       { id: 'online', texto: 'Cobro online', visible: puede('cobro_online.manage'), render: (c) => DovaPlataforma.cobroOnline(c) },
       { id: 'comisiones', texto: 'Comisiones', visible: puede('comisiones.view', 'comisiones.manage'), render: subComisiones },
@@ -109,24 +109,30 @@ const DovaFinanzas = (() => {
     });
   }
 
-  async function subDeuda(c) {
+  async function subDeuda(c, verTodos = false) {
     const r = await DOVA.get('/finanzas/antiguedad-deuda');
     const t = r.totales;
+    // Por defecto, solo quien tiene algo vencido. Los que están al día con sus cuotas se ven con «Ver también…».
+    const filas = verTodos ? r.filas : r.filas.filter((f) => f.vencido > 0);
+    const alDia = r.filas.length - r.filas.filter((f) => f.vencido > 0).length;
     const cols = [
       { t: 'Paciente', v: (f) => linkPac(f.paciente.id, f.paciente.nombre, f.paciente.apellido), csv: (f) => `${f.paciente.nombre} ${f.paciente.apellido}` },
-      { t: 'Saldo', v: (f) => `<strong>${fmtGs(f.saldo)}</strong>`, csv: (f) => f.saldo },
+      { t: 'Vencido', v: (f) => (f.vencido ? `<strong>${fmtGs(f.vencido)}</strong>` : '-'), csv: (f) => f.vencido },
       { t: '0–30', v: (f) => (f.tramos['0_30'] ? fmtGs(f.tramos['0_30']) : '-'), csv: (f) => f.tramos['0_30'] },
       { t: '31–60', v: (f) => (f.tramos['31_60'] ? fmtGs(f.tramos['31_60']) : '-'), csv: (f) => f.tramos['31_60'] },
       { t: '61–90', v: (f) => (f.tramos['61_90'] ? fmtGs(f.tramos['61_90']) : '-'), csv: (f) => f.tramos['61_90'] },
       { t: '+90', v: (f) => (f.tramos['90_mas'] ? `<strong style="color:var(--rust)">${fmtGs(f.tramos['90_mas'])}</strong>` : '-'), csv: (f) => f.tramos['90_mas'] },
+      { t: 'A vencer', v: (f) => (f.aVencer ? `<span class="dova-nota">${fmtGs(f.aVencer)}</span>` : '-'), csv: (f) => f.aVencer },
       { t: 'Último pago', v: (f) => fmtFecha(f.ultimoPago), csv: (f) => f.ultimoPago || '' },
       { t: 'Teléfono', v: (f) => esc(f.paciente.whatsapp || f.paciente.telefono || '-'), csv: (f) => f.paciente.whatsapp || f.paciente.telefono || '' },
     ];
-    c.innerHTML = `<div class="dova-ext-kpis">${kpi(fmtGs(t.saldo), 'Total a cobrar')}${kpi(fmtGs(t['0_30']), '0–30 días')}${kpi(fmtGs(t['31_60']), '31–60 días')}${kpi(fmtGs(t['61_90']), '61–90 días', { alerta: t['61_90'] > 0 })}${kpi(fmtGs(t['90_mas']), 'Más de 90 días', { alerta: t['90_mas'] > 0 })}</div>
-      <div class="dova-ext-toolbar"><span class="dova-nota">${r.filas.length} paciente(s) con saldo. Pagos imputados primero a las deudas más antiguas.</span><button class="dova-btn-link" data-csv>Descargar lista (Excel)</button></div>
+    c.innerHTML = `<div class="dova-ext-kpis">${kpi(fmtGs(t.vencido), 'Vencido para cobrar')}${kpi(fmtGs(t['0_30']), '0–30 días')}${kpi(fmtGs(t['31_60']), '31–60 días')}${kpi(fmtGs(t['61_90']), '61–90 días', { alerta: t['61_90'] > 0 })}${kpi(fmtGs(t['90_mas']), 'Más de 90 días', { alerta: t['90_mas'] > 0 })}${kpi(fmtGs(t.aVencer), 'Cuotas a vencer')}</div>
+      <div class="dova-ext-toolbar"><span class="dova-nota">${t.conDeudaVencida} paciente(s) con algo vencido. Las cuotas que todavía no vencen van aparte, en «A vencer». Los pagos se imputan primero a lo más antiguo.</span>
+        <span class="dova-ext-toolbar-botones">${alDia ? `<button class="dova-btn-link" data-todos>${verTodos ? 'Ver solo lo vencido' : `Ver también ${alDia} al día con sus cuotas`}</button>` : ''}<button class="dova-btn-link" data-csv>Descargar lista (Excel)</button></span></div>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody>
-      ${r.filas.map((f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.saldo}">WhatsApp</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9">No hay saldos pendientes.</td></tr>'}</tbody></table></div>`;
-    c.querySelector('[data-csv]').addEventListener('click', () => X.descargarCsv(`deudas-${X.hoy()}.csv`, r.filas, cols));
+      ${filas.map((f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${f.vencido > 0 && puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.vencido}">WhatsApp</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}">No hay deudas vencidas.</td></tr>`}</tbody></table></div>`;
+    c.querySelector('[data-csv]').addEventListener('click', () => X.descargarCsv(`deudas-${X.hoy()}.csv`, filas, cols));
+    const bt = c.querySelector('[data-todos]'); if (bt) bt.addEventListener('click', () => subDeuda(c, !verTodos));
     c.querySelectorAll('[data-cobrar]').forEach((b) => b.addEventListener('click', async () => {
       try {
         const m = await DOVA.post('/seguimiento/mensaje', { pacienteId: Number(b.dataset.cobrar), plantilla: 'cobranza', datos: { monto: Number(b.dataset.monto) } });

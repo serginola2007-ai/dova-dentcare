@@ -12,6 +12,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## «Quién debe» separa lo vencido de las cuotas que todavía no vencen (23/12/2026)
+- Un presupuesto financiado ya no cuenta como deuda entera desde el día en que se aceptó. La entrega vence el día del plan y cada cuota en su fecha. Lo que todavía no vence aparece aparte, como «A vencer».
+- «Quién debe» muestra «Vencido para cobrar», los tramos de atraso y «Cuotas a vencer». Por defecto lista solo a quien tiene algo vencido; hay un botón para ver también a los que están al día. El WhatsApp de cobro usa el monto vencido.
+- Ficha del paciente: el saldo pendiente aclara cuánto está vencido y cuánto son cuotas futuras. En Cuenta corriente: «Vencido», «A vencer» y el próximo vencimiento.
+- Al financiar un presupuesto se puede cobrar la entrega en el momento, con su medio de pago. Si no se cobra, queda vencida en «Quién debe» desde ese día.
+- Corregido: el cuadro de financiar decía «Vence la primera cuota», pero la primera vencía un mes después de esa fecha. Ahora dice «Fecha de inicio (la primera cuota vence un mes después)».
+- En la simulación del año: lo vencido bajó de 462 a 278 millones; 185 millones pasaron a «a vencer».
+- Pruebas: deuda-vencimientos 11/11, cargo-atencion 23/23, importar-saldos 21/21, cobranza-atenciones 18/18.
+
 ## Editar cada clínica desde el panel: datos, logo e integraciones (23/12/2026)
 - En la ficha de cada clínica del panel: «Editar configuración», con tres pestañas:
   - Datos y colores: nombre, RUC, dirección, teléfonos, correo, web, redes, horario, moneda y colores (opcional: copiarlos a su página web).

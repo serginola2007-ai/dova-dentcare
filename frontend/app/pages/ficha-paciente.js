@@ -235,7 +235,8 @@ const DovaFichaPaciente = (() => {
         <div class="dova-cards-grid">
           <div class="dova-card"><div class="dova-card-valor">${fmtGs(resumen.totalPresupuestado)}</div><div class="dova-card-label">Presupuestado</div></div>
           <div class="dova-card"><div class="dova-card-valor">${fmtGs(resumen.totalPagado)}</div><div class="dova-card-label">Pagado</div></div>
-          <div class="dova-card dova-card-${resumen.saldoPendiente > 0 ? 'alerta' : 'ok'}"><div class="dova-card-valor">${fmtGs(resumen.saldoPendiente)}</div><div class="dova-card-label">Saldo pendiente</div></div>
+          <div class="dova-card dova-card-${(resumen.saldoVencido !== undefined ? resumen.saldoVencido : resumen.saldoPendiente) > 0 ? 'alerta' : 'ok'}"><div class="dova-card-valor">${fmtGs(resumen.saldoPendiente)}</div><div class="dova-card-label">Saldo pendiente</div>
+            ${resumen.saldoAVencer > 0 ? `<div class="dova-nota">${fmtGs(resumen.saldoVencido || 0)} vencido · ${fmtGs(resumen.saldoAVencer)} en cuotas que todavía no vencen</div>` : ''}</div>
         </div>` : ''}
         ${puedePlanes ? `
         <h3 class="dova-section-title">Planes de tratamiento</h3>

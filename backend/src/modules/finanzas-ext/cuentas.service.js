@@ -6,7 +6,10 @@
    - HABER: pagos con estado "pagado" + ajustes que reducen deuda
            (descuento, bonificación, cortesía, incobrable, nota de crédito).
    - Saldo > 0: el paciente debe. Saldo < 0: saldo a favor (anticipo).
-   Antigüedad: los pagos se imputan a las deudas más viejas primero (FIFO). */
+   Antigüedad: los pagos se imputan a las deudas más viejas primero (FIFO).
+   Un presupuesto financiado con un plan de cuotas no vence todo junto: la entrega vence el día
+   que se armó el plan y cada cuota en su vencimiento. Lo que todavía no vence va aparte
+   («a vencer») y no cuenta como deuda atrasada. */
 const { query } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
 const { hoyIso } = require('../../utils/recurso');
@@ -38,18 +41,65 @@ async function movimientos(clinicaId, pacienteId) {
   return lista;
 }
 
-function antiguedad(lista, hoy = hoyIso()) {
-  const deudas = lista.filter((m) => m.debe > 0).map((m) => ({ fecha: m.fecha, pendiente: m.debe }));
+const r2 = (n) => Math.round(n * 100) / 100;
+
+/* Calendario de vencimientos de los presupuestos financiados del paciente:
+   { [presupuestoId]: [{ fecha, monto, concepto }] }. Lo que el plan no cubre del presupuesto
+   vence el día del presupuesto (no se agrega acá). */
+async function calendarioPlanes(clinicaId, pacienteId) {
+  return (await calendarios(clinicaId, pacienteId))[Number(pacienteId)] || {};
+}
+// Lo mismo para todos los pacientes de la clínica (o uno): { [pacienteId]: { [presupuestoId]: [...] } }.
+async function calendarios(clinicaId, pacienteId = null) {
+  const r = await query(`SELECT pp.id, pp.paciente_id, pp.presupuesto_id, pp.entrega, pp.creado_en,
+      COALESCE(json_agg(json_build_object('v', c.vencimiento::text, 'm', c.monto, 'n', c.numero) ORDER BY c.numero) FILTER (WHERE c.id IS NOT NULL), '[]') AS cuotas
+    FROM planes_pago pp LEFT JOIN cuotas c ON c.plan_pago_id=pp.id
+    WHERE pp.clinica_id=$1 AND ($2::int IS NULL OR pp.paciente_id=$2) AND pp.presupuesto_id IS NOT NULL AND pp.estado NOT IN ('cancelado','cancelada','anulado')
+    GROUP BY pp.id`, [clinicaId, pacienteId === null ? null : Number(pacienteId)]);
+  const fechaDe = (f) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(f);
+  const todos = {};
+  for (const p of r.rows) {
+    const cal = (todos[p.paciente_id] = todos[p.paciente_id] || {});
+    const l = (cal[p.presupuesto_id] = cal[p.presupuesto_id] || []);
+    if (Number(p.entrega) > 0) l.push({ fecha: fechaDe(p.creado_en), monto: Number(p.entrega), concepto: `Entrega del plan #${p.id}` });
+    for (const c of p.cuotas) l.push({ fecha: c.v, monto: Number(c.m), concepto: `Cuota ${c.n} del plan #${p.id}` });
+  }
+  return todos;
+}
+
+/* Deudas del paciente con su fecha de vencimiento (presupuestos financiados partidos en entrega
+   y cuotas), los pagos imputados primero a lo más viejo, y lo pendiente repartido en tramos
+   de atraso o en «a vencer». */
+function antiguedad(lista, hoy = hoyIso(), calendario = {}) {
+  const deudas = [];
+  for (const m of lista.filter((x) => x.debe > 0)) {
+    const plan = m.tipo === 'presupuesto' ? calendario[m.referenciaId] : null;
+    if (plan && plan.length) {
+      let resto = m.debe;
+      for (const c of plan) { const usa = Math.min(c.monto, resto); if (usa > 0) deudas.push({ fecha: c.fecha, pendiente: usa }); resto = r2(resto - usa); }
+      if (resto > 0) deudas.push({ fecha: m.fecha, pendiente: resto });
+    } else deudas.push({ fecha: m.fecha, pendiente: m.debe });
+  }
+  deudas.sort((a, b) => a.fecha.localeCompare(b.fecha));
   let credito = lista.reduce((s, m) => s + m.haber, 0);
-  for (const d of deudas) { const usa = Math.min(d.pendiente, credito); d.pendiente -= usa; credito -= usa; }
+  for (const d of deudas) { const usa = Math.min(d.pendiente, credito); d.pendiente = r2(d.pendiente - usa); credito = r2(credito - usa); }
   const tramos = { '0_30': 0, '31_60': 0, '61_90': 0, '90_mas': 0 };
+  let aVencer = 0; let proximoVencimiento = null;
   for (const d of deudas) {
     if (d.pendiente <= 0) continue;
+    if (d.fecha > hoy) { aVencer = r2(aVencer + d.pendiente); if (!proximoVencimiento) proximoVencimiento = d.fecha; continue; }
     const dias = diasEntre(d.fecha, hoy);
     const k = dias <= 30 ? '0_30' : dias <= 60 ? '31_60' : dias <= 90 ? '61_90' : '90_mas';
-    tramos[k] = Math.round((tramos[k] + d.pendiente) * 100) / 100;
+    tramos[k] = r2(tramos[k] + d.pendiente);
   }
-  return { tramos, saldoAFavor: Math.round(credito * 100) / 100 };
+  const vencido = r2(Object.values(tramos).reduce((a, b) => a + b, 0));
+  return { tramos, vencido, aVencer, proximoVencimiento, saldoAFavor: r2(credito) };
+}
+
+// Antigüedad de un paciente (lo usa también el resumen de la ficha).
+async function antiguedadPaciente(clinicaId, pacienteId, lista, calendario) {
+  const l = lista || await movimientos(clinicaId, pacienteId);
+  return antiguedad(l, hoyIso(), calendario || await calendarioPlanes(clinicaId, pacienteId));
 }
 
 async function cuentaCorriente(clinicaId, pacienteId) {
@@ -61,7 +111,7 @@ async function cuentaCorriente(clinicaId, pacienteId) {
     `SELECT c.*, pp.id AS plan_pago_id FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
       WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND c.estado='pendiente' ORDER BY c.vencimiento`, [clinicaId, pacienteId]);
   return {
-    paciente: pac.rows[0], movimientos: lista, saldo, ...antiguedad(lista),
+    paciente: pac.rows[0], movimientos: lista, saldo, ...(await antiguedadPaciente(clinicaId, pacienteId, lista)),
     cuotasPendientes: cuotas.rows, cuotasVencidas: cuotas.rows.filter((c) => String(c.vencimiento) < hoyIso()).length,
   };
 }
@@ -73,18 +123,20 @@ async function reporteAntiguedad(clinicaId) {
       WHERE p.clinica_id=$1 AND (EXISTS (SELECT 1 FROM presupuestos pr WHERE pr.paciente_id=p.id AND pr.estado='aceptado')
                               OR EXISTS (SELECT 1 FROM ajustes_cuenta a WHERE a.paciente_id=p.id AND a.tipo IN ('recargo','atencion') AND NOT a.anulado))`, [clinicaId]);
   const filas = [];
-  const totales = { saldo: 0, '0_30': 0, '31_60': 0, '61_90': 0, '90_mas': 0 };
+  const cals = await calendarios(clinicaId);
+  const totales = { saldo: 0, vencido: 0, aVencer: 0, conDeudaVencida: 0, '0_30': 0, '31_60': 0, '61_90': 0, '90_mas': 0 };
   for (const p of pacs.rows) {
     const lista = await movimientos(clinicaId, p.id);
     const saldo = lista.length ? lista[lista.length - 1].saldo : 0;
     if (saldo <= 0) continue;
-    const { tramos } = antiguedad(lista);
+    const { tramos, vencido, aVencer, proximoVencimiento } = await antiguedadPaciente(clinicaId, p.id, lista, cals[p.id] || {});
     const ultimoPago = [...lista].reverse().find((m) => m.tipo === 'pago');
-    filas.push({ paciente: p, saldo, tramos, ultimoPago: ultimoPago ? ultimoPago.fecha : null });
-    totales.saldo += saldo;
+    filas.push({ paciente: p, saldo, vencido, aVencer, proximoVencimiento, tramos, ultimoPago: ultimoPago ? ultimoPago.fecha : null });
+    totales.saldo += saldo; totales.vencido += vencido; totales.aVencer += aVencer;
+    if (vencido > 0) totales.conDeudaVencida += 1;
     for (const k of Object.keys(tramos)) totales[k] += tramos[k];
   }
-  filas.sort((a, b) => b.tramos['90_mas'] - a.tramos['90_mas'] || b.saldo - a.saldo);
+  filas.sort((a, b) => b.tramos['90_mas'] - a.tramos['90_mas'] || b.vencido - a.vencido || b.saldo - a.saldo);
   for (const k of Object.keys(totales)) totales[k] = Math.round(totales[k] * 100) / 100;
   return { filas, totales };
 }
@@ -271,4 +323,4 @@ async function rentabilidad(clinicaId, { desde, hasta, odontologoId }) {
   return { desde, hasta, totales, porTratamiento, porOdontologo: odo.sort((a, b) => b.margen - a.margen), avisos: { insumosSinPrecio } };
 }
 
-module.exports = { rentabilidad, cuentaCorriente, reporteAntiguedad, calcularComisiones, progresoMetas, precioParaPaciente, verificarBloqueoContable, movimientos, AJUSTES_CREDITO, AJUSTES_DEBITO };
+module.exports = { rentabilidad, cuentaCorriente, reporteAntiguedad, antiguedadPaciente, calcularComisiones, progresoMetas, precioParaPaciente, verificarBloqueoContable, movimientos, AJUSTES_CREDITO, AJUSTES_DEBITO };

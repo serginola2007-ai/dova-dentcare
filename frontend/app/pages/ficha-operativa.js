@@ -226,14 +226,34 @@ const DovaFichaOperativa = (() => {
     const form = X.modalForm(`Financiar presupuesto de ${fmtGs(pres.total)}`, [
       { k: 'entrega', label: 'Entrega inicial (Gs.)', tipo: 'numero', min: 0 },
       { k: 'cantidadCuotas', label: 'Cantidad de cuotas', tipo: 'numero', req: true, min: 1, max: 60, paso: 1 },
-      { k: 'fechaInicio', label: 'Vence la primera cuota', tipo: 'fecha', req: true },
-    ], { entrega: 0, cantidadCuotas: 3, fechaInicio: sumarDias(hoy(), 30) }, async (d) => {
-      await DOVA.post('/planes-pago', { pacienteId: pid, presupuestoId: pres.id, total: num(pres.total), entrega: Number(d.entrega || 0), cantidadCuotas: Number(d.cantidadCuotas), fechaInicio: d.fechaInicio });
-      toast('Plan de pago creado', 'ok'); if (alGuardar) alGuardar();
-    }, { textoBoton: 'Crear plan de pago', extraHtml: '<p class="dova-nota" data-cuota></p>' });
+      { k: 'fechaInicio', label: 'Fecha de inicio (la primera cuota vence un mes después)', tipo: 'fecha', req: true },
+    ], { entrega: 0, cantidadCuotas: 3, fechaInicio: hoy() }, async (d, f) => {
+      const entrega = Number(d.entrega || 0);
+      const plan = await DOVA.post('/planes-pago', { pacienteId: pid, presupuestoId: pres.id, total: num(pres.total), entrega, cantidadCuotas: Number(d.cantidadCuotas), fechaInicio: d.fechaInicio });
+      // La entrega se cobra en el momento (si se marcó); si no, queda vencida en «Quién debe» desde hoy.
+      if (entrega > 0 && f.querySelector('[data-entrega-cobrar]').checked) {
+        try {
+          await DOVA.post('/pagos', { pacienteId: pid, monto: entrega, metodo: f.querySelector('[data-entrega-metodo]').value, concepto: `Entrega del plan de pago${plan && plan.id ? ` #${plan.id}` : ''}` });
+          toast('Plan de pago creado y entrega cobrada', 'ok');
+        } catch (e) { toast(`Plan creado, pero no se pudo cobrar la entrega: ${e.message}`, 'error'); }
+      } else toast(entrega > 0 ? 'Plan de pago creado. La entrega queda pendiente de cobro.' : 'Plan de pago creado', 'ok');
+      if (alGuardar) alGuardar();
+    }, {
+      textoBoton: 'Crear plan de pago',
+      extraHtml: `<p class="dova-nota" data-cuota></p>
+        <div data-entrega-bloque hidden>
+          <label class="dova-ext-check"><input type="checkbox" data-entrega-cobrar checked /> Cobrar la entrega ahora</label>
+          <div class="dova-ext-campo"><label for="pp-metodo">Medio de pago de la entrega</label><select id="pp-metodo" data-entrega-metodo><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta_debito">Tarjeta de débito</option><option value="tarjeta_credito">Tarjeta de crédito</option><option value="qr">QR</option></select></div>
+        </div>`,
+    });
+    opcionesMetodos().then((l) => {
+      const sel = form.querySelector('[data-entrega-metodo]');
+      if (sel && l && l.length) sel.innerHTML = l.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    }).catch(() => {});
     const calc = () => {
       const n = Number(form.cantidadCuotas.value || 0); const e = Number(form.entrega.value || 0);
       form.querySelector('[data-cuota]').textContent = n > 0 ? `${n} cuota(s) mensuales de aprox. ${fmtGs(Math.round((num(pres.total) - e) / n))}` : '';
+      form.querySelector('[data-entrega-bloque]').hidden = !(e > 0);
     };
     form.cantidadCuotas.addEventListener('input', calc); form.entrega.addEventListener('input', calc); calc();
   }
