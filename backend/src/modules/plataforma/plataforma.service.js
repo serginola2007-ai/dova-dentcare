@@ -48,7 +48,8 @@ async function listar() {
            (SELECT count(*)::int FROM usuarios u WHERE u.clinica_id=c.id AND u.activo AND u.eliminado_en IS NULL) AS usuarios,
            (SELECT max(periodo) FROM suscripcion_pagos s WHERE s.clinica_id=c.id) AS ultimo_periodo,
            NOT EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) AS vacia,
-           COALESCE((c.config->>'demo')::boolean, false) AS demo,
+           COALESCE((c.config->>'demo')::boolean, false) AND NOT COALESCE((c.config->>'ficticia')::boolean, false) AS demo,
+           COALESCE((c.config->>'ficticia')::boolean, false) AS ficticia,
            c.contacto_nombre, c.contacto_telefono, c.prueba_hasta, (c.soporte_hasta > now()) AS soporte_vigente, c.soporte_hasta,
            (SELECT max(u.ultimo_login) FROM usuarios u WHERE u.clinica_id=c.id) AS ultimo_ingreso
     FROM clinicas c WHERE NOT c.es_plataforma ORDER BY c.id`);
@@ -65,7 +66,7 @@ async function listar() {
     return {
       id: c.id, nombre: c.nombre, slug: c.slug, plan: c.plan, nombrePlan: planes.NOMBRE_PLAN[c.plan],
       modulosExtra: c.modulos_extra || [], modulosQuitar: c.modulos_quitar || [],
-      vacia: c.vacia, demo: c.demo,
+      vacia: c.vacia, demo: c.demo, ficticia: c.ficticia,
       activa: c.activa, motivoSuspension: c.suspendida_motivo, mensualidad: Number(c.mensualidad), usuarios: c.usuarios,
       ultimoPeriodoPagado: c.ultimo_periodo ? new Date(c.ultimo_periodo).toISOString().slice(0, 7) : null, mesesAtraso,
       deuda: mesesAtraso * Number(c.mensualidad),

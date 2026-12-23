@@ -21,6 +21,9 @@ router.put('/clinicas/:id', h((r) => s.editar(r.params.id, r.body || {}, r.usuar
 router.post('/clinicas/:id/suspender', h((r) => s.suspender(r.params.id, (r.body || {}).motivo, r.usuario)));
 router.post('/clinicas/:id/reactivar', h((r) => s.reactivar(r.params.id, r.usuario)));
 router.post('/clinicas/:id/demo', h((r) => require('./demo').cargar(Number(r.params.id), r.usuario)));
+// Clínicas ficticias (completas, con datos inventados) para mostrar DOVA. Una por pedido.
+router.get('/ficticias', h(() => require('./ficticias').estado()));
+router.post('/ficticias/:indice', h((r) => require('./ficticias').crear(r.params.indice, r.usuario)));
 router.get('/clinicas/:id/pagos', h((r) => s.pagos(r.params.id)));
 router.post('/clinicas/:id/pagos', h((r) => s.registrarPago(r.params.id, r.body || {}, r.usuario)));
 router.delete('/clinicas/:id/pagos/:pagoId', h((r) => s.borrarPago(r.params.id, r.params.pagoId, r.usuario)));

@@ -4,7 +4,7 @@
    - modo(): 'panel' (el dueño en su panel), 'clinica' (adentro de una clínica) o null (cualquier otro usuario). */
 const DovaSoporte = (() => {
   const { esc, toast } = DovaAyudantes;
-  const fmtHasta = (d) => new Date(d).toLocaleString('es-PY', { timeZone: 'America/Asuncion', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false });
+  const fmtHasta = (d) => new Date(d).toLocaleString('es-PY', { timeZone: 'America/Asuncion', weekday: 'long', day: 'numeric', month: 'long', ...(new Date(d).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hour12: false });
 
   function modo() {
     if (DOVA.soporteActual()) return 'clinica';

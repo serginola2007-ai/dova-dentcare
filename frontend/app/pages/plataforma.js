@@ -138,8 +138,8 @@ const DovaPlataforma = (() => {
   }
 
   // ---------------- Lista de clínicas con búsqueda y filtro ----------------
-  const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['deuda', 'Con deuda'], ['prueba', 'En prueba'], ['suspendidas', 'Suspendidas'], ['demo', 'Demostración']];
-  const pasa = (c, f) => ({ todas: true, activas: c.activa, deuda: c.activa && c.mesesAtraso > 0, prueba: c.enPrueba, suspendidas: !c.activa, demo: c.demo }[f]);
+  const FILTROS = [['todas', 'Todas'], ['activas', 'Activas'], ['deuda', 'Con deuda'], ['prueba', 'En prueba'], ['suspendidas', 'Suspendidas'], ['ficticias', 'Ficticias'], ['demo', 'Demostración']];
+  const pasa = (c, f) => ({ todas: true, activas: c.activa, deuda: c.activa && c.mesesAtraso > 0, prueba: c.enPrueba, suspendidas: !c.activa, ficticias: c.ficticia, demo: c.demo }[f]);
   const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   async function listaClinicas(c, cat, estado = { q: '', f: 'todas' }) {
     const clinicas = await DOVA.get('/plataforma/clinicas');
@@ -147,7 +147,7 @@ const DovaPlataforma = (() => {
       <div class="dova-plat-barra-herr">
         <input type="search" data-plat-q placeholder="Buscar por nombre, código o contacto" aria-label="Buscar clínica" value="${esc(estado.q)}" />
         <select data-plat-f aria-label="Mostrar">${FILTROS.map(([v, t]) => `<option value="${v}" ${v === estado.f ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <span class="dova-ext-toolbar-botones"><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></span>
+        <span class="dova-ext-toolbar-botones"><button type="button" class="dova-btn-secundario" data-plat-ficticias>Clínicas ficticias</button><button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button></span>
       </div>
       <div data-plat-tabla></div>`;
     const tabla = c.querySelector('[data-plat-tabla]');
@@ -156,7 +156,7 @@ const DovaPlataforma = (() => {
       const vis = clinicas.filter((x) => pasa(x, estado.f) && (!q || sinTildes(`${x.nombre} ${x.slug} ${x.contactoNombre || ''} ${x.contactoTelefono || ''}`).includes(q)));
       tabla.innerHTML = vis.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-plat-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Mensualidad</th><th>Estado</th><th>Último ingreso</th><th>Acceso</th></tr></thead><tbody>
         ${vis.map((x) => `<tr>
-          <td><button type="button" class="dova-btn-link dova-plat-nombre" data-plat-ver="${x.id}">${esc(x.nombre)}</button>${x.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}
+          <td><button type="button" class="dova-btn-link dova-plat-nombre" data-plat-ver="${x.id}">${esc(x.nombre)}</button>${x.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}${x.ficticia ? ' <span class="dova-etiqueta">Ficticia</span>' : ''}
             <div class="dova-nota"><code>${esc(x.slug)}</code>${x.contactoNombre ? ` · ${esc(x.contactoNombre)}` : ''}</div></td>
           <td>${esc(x.nombrePlan)}${x.modulosExtra.length || x.modulosQuitar.length ? ' <span class="dova-nota">(ajustado)</span>' : ''}</td>
           <td>${x.mensualidad ? fmtGs(x.mensualidad) : '-'}</td>
@@ -169,6 +169,7 @@ const DovaPlataforma = (() => {
     c.querySelector('[data-plat-q]').addEventListener('input', (e) => { estado.q = e.target.value; pintar(); });
     c.querySelector('[data-plat-f]').addEventListener('change', (e) => { estado.f = e.target.value; pintar(); });
     c.querySelector('[data-plat-nueva]').addEventListener('click', () => nueva(cat, () => listaClinicas(c, cat, estado)));
+    c.querySelector('[data-plat-ficticias]').addEventListener('click', () => ficticias(() => listaClinicas(c, cat, estado)));
     pintar();
   }
 
@@ -414,6 +415,45 @@ const DovaPlataforma = (() => {
       box.querySelector('[data-sis-recargar]').addEventListener('click', () => pintar().catch(() => {}));
     };
     try { await pintar(); } catch (ex) { box.querySelector('[data-sis]').innerHTML = `<p class="dova-error-text">${esc(ex.message)}</p>`; }
+  }
+
+  // Clínicas ficticias completas para mostrar DOVA (se crean de a una: cada una tarda unos segundos).
+  async function ficticias(recargar) {
+    const lista = await DOVA.get('/plataforma/ficticias');
+    const faltan = lista.filter((f) => !f.creada);
+    const box = X.modal('Clínicas ficticias', `<form class="dova-ext-modal-form">
+      <p>Clínicas inventadas pero completas: odontólogos, pacientes, agenda de las últimas semanas y las próximas, cobros, cuotas, presupuestos, odontogramas, inventario y caja. Aparecen en el panel como clientes, con la etiqueta «Ficticia».</p>
+      <table class="dova-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Odontólogos</th><th>Pacientes</th><th>Estado</th></tr></thead><tbody>
+        ${lista.map((f) => `<tr data-fic="${f.indice}"><td>${esc(f.nombre)}</td><td>${esc(f.plan.charAt(0).toUpperCase() + f.plan.slice(1))}</td><td>${f.odontologos}</td><td>${f.pacientes}</td>
+          <td data-fic-estado>${f.creada ? X.badge('Creada', 'ok') : '<span class="dova-nota">Por crear</span>'}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="dova-nota">Los teléfonos (0900…) y correos son de mentira: nunca se manda ningún mensaje. El acceso de soporte queda habilitado para poder mostrarlas por dentro.</p>
+      <p class="dova-error-text" data-error hidden></p>
+      <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cerrar</button>
+        <button type="submit" class="dova-btn-primary" ${faltan.length ? '' : 'disabled'}>${faltan.length ? `Crear ${faltan.length === lista.length ? 'todas' : `las ${faltan.length} que faltan`}` : 'Ya están todas'}</button></div>
+    </form>`, { ancho: 'ancho' });
+    const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    let creadas = 0;
+    box.querySelector('[data-cerrar-modal]').addEventListener('click', () => { if (creadas) recargar(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const boton = form.querySelector('[type=submit]'); boton.disabled = true;
+      for (const [k, f] of faltan.entries()) {
+        boton.textContent = `Creando ${k + 1} de ${faltan.length}…`;
+        const celda = form.querySelector(`[data-fic="${f.indice}"] [data-fic-estado]`);
+        celda.innerHTML = '<span class="dova-nota">Creando…</span>';
+        try {
+          const r = await DOVA.post(`/plataforma/ficticias/${f.indice}`, {});
+          creadas++;
+          celda.innerHTML = r.creada ? `${X.badge('Creada', 'ok')} <span class="dova-nota">${r.turnos} turnos</span>` : X.badge('Creada', 'ok');
+        } catch (ex) {
+          celda.innerHTML = '<span class="dova-nota">No se pudo</span>';
+          err.textContent = ex.message; err.hidden = false; boton.disabled = false; boton.textContent = 'Reintentar'; return;
+        }
+      }
+      boton.textContent = 'Listo';
+      toast(`Listo: ${creadas} clínica${creadas === 1 ? '' : 's'} ficticia${creadas === 1 ? '' : 's'} en el panel.`, 'ok');
+    });
   }
 
   // Datos de ejemplo para mostrar DOVA (solo en una clínica sin pacientes).

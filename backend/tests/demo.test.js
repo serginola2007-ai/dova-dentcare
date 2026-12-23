@@ -25,6 +25,20 @@ const SLUG = `demo-${Date.now() % 100000000}`;
     const conPac = (await db.query('SELECT c.id FROM clinicas c WHERE NOT c.es_plataforma AND EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) ORDER BY c.id LIMIT 1')).rows[0];
     P('una clínica con pacientes no recibe la demo', conPac && (await req('POST', `/plataforma/clinicas/${conPac.id}/demo`, {}, A)).s === 409, conPac);
     P('la cuenta de DOVA no recibe la demo (no es una clínica)', (await req('POST', '/plataforma/clinicas/1/demo', {}, A)).s === 404);
+
+    // Clínicas ficticias: la más chica (consultorio con 1 odontóloga).
+    const fic = (await req('GET', '/plataforma/ficticias', undefined, A)).j;
+    P('lista las clínicas ficticias', Array.isArray(fic) && fic.length >= 5, fic);
+    const chica = fic.find((f) => f.odontologos === 1);
+    const fc = await req('POST', `/plataforma/ficticias/${chica.indice}`, {}, A);
+    P('crea (o ya tenía) la clínica ficticia', fc.s === 200 && (fc.j.creada || fc.j.yaExistia), fc.j);
+    const filaF = (await req('GET', '/plataforma/clinicas', undefined, A)).j.find((c) => c.nombre === chica.nombre);
+    P('figura en el panel como Ficticia y cuenta como cliente', filaF && filaF.ficticia && !filaF.demo && filaF.soporteHasta && filaF.mesesAtraso === 2, filaF);
+    const datosF = (await db.query(`SELECT (SELECT count(*)::int FROM pacientes WHERE clinica_id=$1) AS pac, (SELECT count(*)::int FROM odontologos WHERE clinica_id=$1) AS od,
+      (SELECT count(*)::int FROM turnos WHERE clinica_id=$1) AS tur, (SELECT count(*) FROM pacientes WHERE clinica_id=$1 AND telefono NOT LIKE '0900%')::int AS tel_reales`, [filaF.id])).rows[0];
+    P('tiene pacientes, odontóloga y agenda, sin teléfonos reales', datosF.pac === chica.pacientes && datosF.od === 1 && datosF.tur > 50 && datosF.tel_reales === 0, datosF);
+    P('no se crea dos veces', (await req('POST', `/plataforma/ficticias/${chica.indice}`, {}, A)).j.yaExistia === true);
+    P('índice inexistente da 404', (await req('POST', '/plataforma/ficticias/99', {}, A)).s === 404);
     let fila = (await req('GET', '/plataforma/clinicas', undefined, A)).j.find((c) => c.id === id);
     P('la lista la marca vacía', fila && fila.vacia === true && fila.demo === false, fila);
 

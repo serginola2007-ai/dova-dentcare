@@ -10,6 +10,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## Clínicas ficticias para mostrar DOVA (23/12/2026)
+- Plataforma → Clínicas → «Clínicas ficticias»: crea 6 clínicas inventadas y completas (Asunción, Ciudad del Este, Encarnación, Luque, Fernando de la Mora y Lambaré), de 1 a 4 odontólogos y de 26 a 60 pacientes cada una, con agenda de las últimas 6 semanas y las próximas 2, cobros, cuotas, presupuestos, odontogramas, historia clínica, inventario y caja.
+- En el panel figuran como clientes con distintos planes y estados (al día, con deuda, en prueba) y la etiqueta «Ficticia». Se puede entrar a cada una para mostrarla por dentro.
+- Teléfonos 0900 y correos .invalid: nunca se manda ningún mensaje.
+- El permiso de soporte ahora muestra el año cuando no es el actual.
+- Pruebas: demo 33/33, ui-demo 21/21, ui-plataforma 15/15, ui-soporte 16/16.
+
 ## DOVA deja de figurar como clínica (23/12/2026)
 - La cuenta del dueño de DOVA ya no aparece como una clínica más en el panel: sale de la lista, del resumen y de los cobros, y no se puede abrir, suspender, cargarle datos de ejemplo ni entrar a ella. Se quitó «Tu clínica» de la columna Acceso.
 - No se borró nada: sus datos quedan guardados en la base (migración 0067, `clinicas.es_plataforma`).

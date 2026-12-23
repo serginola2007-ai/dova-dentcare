@@ -100,9 +100,38 @@ function horaLocal() {
 }
 const aMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+// Nombres para armar pacientes distintos en cada clínica (combinaciones inventadas).
+const NOMBRES_F = ['María José', 'Ana Belén', 'Rocío', 'Gabriela', 'Natalia', 'Patricia', 'Lorena', 'Carolina', 'Andrea', 'Verónica', 'Camila', 'Liz', 'Silvia', 'Fátima', 'Mónica', 'Valeria', 'Elena', 'Belén', 'Romina', 'Daniela', 'Paola', 'Leticia', 'Mirian', 'Gloria', 'Sandra', 'Noelia', 'Jazmín', 'Fiorella', 'Luz Marina', 'Celeste', 'Tamara', 'Sofía', 'Martina', 'Lucía', 'Milagros', 'Rosa', 'Ramona', 'Graciela', 'Nilda', 'Teresa'];
+const NOMBRES_M = ['Juan Carlos', 'Luis Alberto', 'Diego', 'Hugo', 'Fernando', 'Ricardo', 'Sebastián', 'Marcelo', 'José Luis', 'Rodrigo', 'Óscar', 'Matías', 'Alejandro', 'Gustavo', 'Iván', 'Néstor', 'Tomás', 'Pablo', 'Derlis', 'Osvaldo', 'Arnaldo', 'Celso', 'Rubén', 'Víctor', 'Enrique', 'Hernán', 'Fabián', 'Lucas', 'Thiago', 'Mateo', 'Benjamín', 'Joaquín', 'César', 'Ramón', 'Blas', 'Aníbal', 'Cristian', 'Gerardo', 'Mario', 'Julio'];
+const APELLIDOS = ['Benítez', 'González', 'Ramírez', 'Martínez', 'Fernández', 'Villalba', 'Duarte', 'Cáceres', 'Ortiz', 'Rojas', 'Acosta', 'Giménez', 'Báez', 'Núñez', 'Sosa', 'Insfrán', 'Cabrera', 'Franco', 'Aquino', 'Escobar', 'Ayala', 'Medina', 'Paredes', 'Chamorro', 'Vera', 'Riquelme', 'Galeano', 'Ocampos', 'Brítez', 'Samaniego', 'Coronel', 'Alonso', 'Cardozo', 'Morínigo', 'Ledesma', 'Zárate', 'Espínola', 'Florentín', 'Torres', 'Amarilla', 'López', 'Areco', 'Jara', 'Mereles', 'Recalde', 'Valdez', 'Bogado', 'Centurión', 'Figueredo', 'Gauto', 'Irala', 'Maidana', 'Ojeda', 'Portillo', 'Quiñónez', 'Silvero', 'Talavera', 'Velázquez', 'Zaracho', 'Romero'];
+const OCUPACIONES = ['Docente', 'Comerciante', 'Estudiante', 'Contadora', 'Ingeniero', 'Abogada', 'Enfermera', 'Jubilado', 'Administrativo', 'Arquitecta', 'Vendedor', 'Chofer', 'Médica', 'Funcionario público', 'Ama de casa', 'Electricista', 'Peluquera', 'Cajera', 'Programador', 'Agrónomo'];
+const CALLES = ['Mcal. Estigarribia', 'Eusebio Ayala', 'España', 'Brasilia', 'Sacramento', 'Defensores del Chaco', 'Mcal. López', 'Gral. Díaz', 'Cerro Corá', 'Tte. Fariña', 'Carlos Antonio López', 'Avda. Artigas', 'Yegros', 'Independencia Nacional', 'San Blas', 'Rca. Argentina'];
+
+// Lista de pacientes [nombre, apellido, sexo, añoDeNacimiento] sin repetir, con la semilla de la clínica.
+function generarPacientes(cantidad, r, [desde, hasta]) {
+  const vistos = new Set(); const lista = [];
+  while (lista.length < cantidad) {
+    const sexo = r() < 0.55 ? 'F' : 'M';
+    const nombre = (sexo === 'F' ? NOMBRES_F : NOMBRES_M)[Math.floor(r() * (sexo === 'F' ? NOMBRES_F : NOMBRES_M).length)];
+    const a1 = APELLIDOS[Math.floor(r() * APELLIDOS.length)];
+    let a2 = APELLIDOS[Math.floor(r() * APELLIDOS.length)];
+    if (a2 === a1) a2 = 'Romero';
+    const apellido = r() < 0.7 ? `${a1} ${a2}` : a1;
+    const clave = `${nombre}|${apellido}`;
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    lista.push([nombre, apellido, sexo, desde + Math.floor(r() * (hasta - desde + 1))]);
+  }
+  return lista;
+}
+const sinTildes = (t) => t.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
+
 /* Carga la demo en la clínica `clinicaId`. `actor` es quien la pide (para la
    auditoría). Devuelve un resumen y los usuarios de prueba con su clave. */
-async function cargar(clinicaId, actor) {
+/* `op` (opcional, para clínicas ficticias): { semilla, odontologos: [{ nombre, especialidad, matricula, colorAgenda }],
+   pacientes (cantidad), anios: [desde, hasta] de nacimiento, ciudades, direccion, telefono, horario, turnosPorDia: [min, max] }.
+   Sin `op` carga la demo de siempre. */
+async function cargar(clinicaId, actor, op = {}) {
   const cid = Number(clinicaId);
   const cli = await query('SELECT id, nombre FROM clinicas WHERE id=$1 AND NOT es_plataforma', [cid]);
   if (!cli.rowCount) throw new ApiError(404, 'Clínica no encontrada');
@@ -126,33 +155,38 @@ async function cargar(clinicaId, actor) {
   const odontograma = require('../odontograma/odontograma.service');
   const historia = require('../historia-clinica/historia.service');
 
-  const r = azar(20261129 + cid);
+  const r = azar(op.semilla || (20261129 + cid));
+  const ODS = op.odontologos && op.odontologos.length ? op.odontologos : ODONTOLOGOS;
+  const ciudades = op.ciudades && op.ciudades.length ? op.ciudades : CIUDADES;
+  const [tMin, tMax] = op.turnosPorDia || [2, 4];
   const elegir = (l) => l[Math.floor(r() * l.length)];
   const hoy = hoyIso();
   const resumen = { pacientes: 0, turnos: 0, pagos: 0, presupuestos: 0, insumos: 0 };
 
   // 1) Clínica: datos visibles y envíos automáticos apagados.
   await query(`UPDATE clinicas SET
-      direccion = COALESCE(NULLIF(direccion,''), 'Av. Mcal. López 1234 c/ Kubitschek, Asunción'),
-      telefono = COALESCE(NULLIF(telefono,''), '0900 100 000'),
-      whatsapp = COALESCE(NULLIF(whatsapp,''), '0900 100 000'),
-      email = COALESCE(NULLIF(email,''), 'contacto@demo.dova.invalid'),
-      horario_atencion = COALESCE(NULLIF(horario_atencion,''), 'Lunes a viernes de 08:00 a 19:00. Sábados de 08:00 a 12:00.'),
+      direccion = COALESCE(NULLIF(direccion,''), $2),
+      telefono = COALESCE(NULLIF(telefono,''), $3),
+      whatsapp = COALESCE(NULLIF(whatsapp,''), $3),
+      email = COALESCE(NULLIF(email,''), $5),
+      horario_atencion = COALESCE(NULLIF(horario_atencion,''), $4),
       recordatorio_auto=false, cobranza_auto=false, lista_espera_auto=false, controles_auto=false, encuesta_auto=false,
       resumen_activo=false, indicaciones_auto=false, presupuesto_seguimiento=false, cargo_al_atender=true,
       config = COALESCE(config, '{}'::jsonb) || '{"demo": true}'::jsonb, actualizado_en=now()
-    WHERE id=$1`, [cid]);
+    WHERE id=$1`, [cid, op.direccion || 'Av. Mcal. López 1234 c/ Kubitschek, Asunción', op.telefono || '0900 100 000',
+    op.horario || 'Lunes a viernes de 08:00 a 19:00. Sábados de 08:00 a 12:00.', op.correo || 'contacto@demo.dova.invalid']);
 
   // 2) Sillones
   const sillones = [];
-  for (const [nombre, ubicacion] of [['Sillón 1', 'Consultorio A'], ['Sillón 2', 'Consultorio B'], ['Sillón 3', 'Consultorio C']]) {
+  for (let k = 0; k < Math.max(ODS.length, 1); k++) {
+    const nombre = `Sillón ${k + 1}`; const ubicacion = `Consultorio ${'ABCDEF'[k] || k + 1}`;
     const s = await query('INSERT INTO sillones (clinica_id, nombre, ubicacion, activo) VALUES ($1,$2,$3,true) RETURNING id', [cid, nombre, ubicacion]);
     sillones.push(s.rows[0].id);
   }
 
   // 3) Odontólogos con su horario
   const odontologos = [];
-  for (const [i, o] of ODONTOLOGOS.entries()) {
+  for (const [i, o] of ODS.entries()) {
     const creado = await odontologosSrv.crear(cid, { ...o, telefono: `${PREFIJO_DEMO} 100 0${pad(i + 1)}`, email: `odontologo${i + 1}@demo.dova.invalid` }, usuario);
     // 0 = domingo … 6 = sábado
     const horarios = { 0: [], 1: [['08:00', '19:00']], 2: [['08:00', '19:00']], 3: [['08:00', '19:00']], 4: [['08:00', '19:00']], 5: [['08:00', '19:00']], 6: [['08:00', '12:00']] };
@@ -172,18 +206,23 @@ async function cargar(clinicaId, actor) {
 
   // 5) Pacientes
   const pacientes = [];
-  for (const [i, [nombre, apellido, sexo]] of NOMBRES.entries()) {
-    const anio = 1955 + Math.floor(r() * 55);
+  const listaPacientes = op.pacientes
+    ? generarPacientes(op.pacientes, r, op.anios || [1955, 2012])
+    : NOMBRES.map(([n, a, sx]) => [n, a, sx, null]);
+  const ciBase = 1000000 + Math.floor(r() * 5000000);
+  for (const [i, [nombre, apellido, sexo, anioFijo]] of listaPacientes.entries()) {
+    const anio = anioFijo || (1955 + Math.floor(r() * 55));
+    const menor = anio > new Date().getFullYear() - 18;
     const p = await pacientesSrv.crear(cid, {
       nombre, apellido, sexo,
-      ci: String(9100100 + i * 37),
+      ci: op.pacientes ? String(ciBase + i * 7919) : String(9100100 + i * 37),
       fechaNacimiento: `${anio}-${pad(1 + Math.floor(r() * 12))}-${pad(1 + Math.floor(r() * 28))}`,
       telefono: `${PREFIJO_DEMO} 2${pad(i)} ${100 + i}`,
       whatsapp: `${PREFIJO_DEMO} 2${pad(i)} ${100 + i}`,
-      email: i % 3 === 0 ? null : `${nombre.split(' ')[0].normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}.${apellido.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()}@demo.dova.invalid`,
-      ciudad: elegir(CIUDADES),
-      direccion: `Calle ${elegir(['Mcal. Estigarribia', 'Eusebio Ayala', 'España', 'Brasilia', 'Sacramento', 'Defensores del Chaco'])} ${100 + Math.floor(r() * 3000)}`,
-      ocupacion: elegir(['Docente', 'Comerciante', 'Estudiante', 'Contadora', 'Ingeniero', 'Abogada', 'Enfermera', 'Jubilado', 'Administrativo', 'Arquitecta']),
+      email: i % 3 === 0 || menor ? null : `${sinTildes(nombre.split(' ')[0])}.${sinTildes(apellido.split(' ')[0])}${op.pacientes ? i : ''}@demo.dova.invalid`,
+      ciudad: elegir(ciudades),
+      direccion: `${elegir(CALLES)} ${100 + Math.floor(r() * 3000)}`,
+      ocupacion: menor ? 'Estudiante' : elegir(op.pacientes ? OCUPACIONES : ['Docente', 'Comerciante', 'Estudiante', 'Contadora', 'Ingeniero', 'Abogada', 'Enfermera', 'Jubilado', 'Administrativo', 'Arquitecta']),
       alergias: i % 9 === 4 ? 'Penicilina' : null,
       antecedentesMedicos: i % 7 === 3 ? 'Hipertensión controlada' : null,
       odontologoPrincipalId: odontologos[i % odontologos.length],
@@ -202,10 +241,10 @@ async function cargar(clinicaId, actor) {
     if (dow === 0) continue;
     for (const [k, odontologoId] of odontologos.entries()) {
       const horas = HORAS.filter((h) => (dow === 6 ? aMin(h) < 12 * 60 : true));
-      const cantidad = d === 0 ? 4 : (d > 7 ? 1 + Math.floor(r() * 2) : 2 + Math.floor(r() * 3));
+      const cantidad = d === 0 ? Math.min(4, tMax) : (d > 7 ? 1 + Math.floor(r() * 2) : tMin + Math.floor(r() * (tMax - tMin + 1)));
       const elegidas = [...horas].sort(() => r() - 0.5).slice(0, cantidad).sort();
       for (const horaInicio of elegidas) {
-        const t = odontologoId === odontologos[0] && r() < 0.5 ? porNombre('Control de ortodoncia') : tratamientoAlAzar();
+        const t = odontologoId === odontologos[0] && /ortodoncia/i.test(ODS[0].especialidad || '') && r() < 0.5 ? porNombre('Control de ortodoncia') : tratamientoAlAzar();
         const paciente = elegir(pacientes);
         let turno;
         try {
@@ -273,6 +312,7 @@ async function cargar(clinicaId, actor) {
   }
 
   // 9) Presupuestos y planes de pago en cuotas.
+  const od = (k) => odontologos[k % odontologos.length];
   const presu = async (paciente, odontologoId, items, estado) => {
     const pr = await presupuestos.crear(cid, {
       pacienteId: paciente.id, odontologoId,
@@ -284,12 +324,12 @@ async function cargar(clinicaId, actor) {
     resumen.presupuestos++;
     return pr;
   };
-  await presu(pacientes[2], odontologos[1], [[porNombre('Endodoncia multirradicular'), '36'], [porNombre('Corona de porcelana'), '36']], 'enviado');
-  await presu(pacientes[5], odontologos[2], [[porNombre('Restauración con resina (2 caras)'), '16'], [porNombre('Restauración con resina (1 cara)'), '26']], 'enviado');
-  await presu(pacientes[11], odontologos[2], [[porNombre('Blanqueamiento en consultorio')]], 'rechazado');
-  await presu(pacientes[17], odontologos[1], [[porNombre('Extracción de muela de juicio'), '48']], 'borrador');
-  const prOrto = await presu(pacientes[0], odontologos[0], [[porNombre('Instalación de brackets')]], 'aceptado');
-  const prImpl = await presu(pacientes[8], odontologos[1], [[porNombre('Implante dental'), '46']], 'aceptado');
+  await presu(pacientes[2], od(1), [[porNombre('Endodoncia multirradicular'), '36'], [porNombre('Corona de porcelana'), '36']], 'enviado');
+  await presu(pacientes[5], od(2), [[porNombre('Restauración con resina (2 caras)'), '16'], [porNombre('Restauración con resina (1 cara)'), '26']], 'enviado');
+  await presu(pacientes[11], od(2), [[porNombre('Blanqueamiento en consultorio')]], 'rechazado');
+  await presu(pacientes[17], od(1), [[porNombre('Extracción de muela de juicio'), '48']], 'borrador');
+  const prOrto = await presu(pacientes[0], od(0), [[porNombre('Instalación de brackets')]], 'aceptado');
+  const prImpl = await presu(pacientes[8], od(1), [[porNombre('Implante dental'), '46']], 'aceptado');
 
   const cuotas = async (paciente, presupuesto, total, entrega, cantidad, mesesAtras, pagadas) => {
     const plan = await planesPago.crear(cid, {
@@ -333,7 +373,7 @@ async function cargar(clinicaId, actor) {
   const usuarios = [];
   for (const u of [
     { username: 'recepcion', nombre: 'Recepción (demo)', rol: 'recepcion', odontologoId: null },
-    { username: 'odontologa', nombre: 'Dra. Sofía Ayala', rol: 'odontologo', odontologoId: odontologos[2] },
+    { username: 'odontologa', nombre: ODS[Math.min(2, ODS.length - 1)].nombre, rol: 'odontologo', odontologoId: odontologos[Math.min(2, odontologos.length - 1)] },
   ]) {
     if (!roles[u.rol]) continue;
     const clave = `Demo-${crypto.randomBytes(6).toString('base64url')}`;
