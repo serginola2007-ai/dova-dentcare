@@ -109,8 +109,9 @@ async function importar(cliente, clinicaId, a, existentes) {
       actualizados += 1;
       continue;
     }
-    await cliente.query('INSERT INTO tratamientos (clinica_id, nombre, precio, categoria, duracion_minutos, descripcion, activo) VALUES ($1,$2,$3,$4,$5,$6,true)',
-      [clinicaId, d.nombre, d.precio, d.categoria || null, d.duracion || null, d.descripcion || null]);
+    const recall = await require('../recalls/sugerencias').tipoSugerido(clinicaId, d.nombre, d.categoria, cliente);
+    await cliente.query('INSERT INTO tratamientos (clinica_id, nombre, precio, categoria, duracion_minutos, descripcion, activo, recall_tipo_id) VALUES ($1,$2,$3,$4,$5,$6,true,$7)',
+      [clinicaId, d.nombre, d.precio, d.categoria || null, d.duracion || null, d.descripcion || null, recall]);
     creados += 1;
   }
   return { creados, actualizados, omitidos };

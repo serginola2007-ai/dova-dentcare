@@ -256,4 +256,40 @@ async function cumplimiento(clinicaId) {
   };
 }
 
-module.exports = { obtener, listarPorPaciente, asignar, registrarAtencion, asignarPorCodigo, lista, registrarContacto, completar, cambiarEstado, editar, eliminar, cumplimiento, RESULTADOS, CANALES };
+
+/* Controles de atenciones anteriores: para cada paciente y tipo de control, la última atención
+   (turno atendido) con un tratamiento que programa ese control. Solo se proponen los que el paciente
+   todavía no tiene (no pisa ni duplica). */
+const SQL_ANTERIORES = `
+  SELECT DISTINCT ON (t.paciente_id, tr.recall_tipo_id) t.paciente_id, tr.recall_tipo_id, t.fecha::text AS fecha, t.odontologo_id, rt.nombre AS tipo
+    FROM turnos t JOIN tratamientos tr ON tr.id=t.tratamiento_id AND tr.clinica_id=t.clinica_id
+    JOIN recall_tipos rt ON rt.id=tr.recall_tipo_id AND rt.activo
+    JOIN pacientes p ON p.id=t.paciente_id AND p.activo
+   WHERE t.clinica_id=$1 AND t.estado='atendido' AND tr.recall_tipo_id IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM paciente_recalls pr WHERE pr.paciente_id=t.paciente_id AND pr.recall_tipo_id=tr.recall_tipo_id)
+   ORDER BY t.paciente_id, tr.recall_tipo_id, t.fecha DESC`;
+async function anteriores(clinicaId) {
+  const r = await query(SQL_ANTERIORES, [clinicaId]);
+  const porTipo = {};
+  for (const x of r.rows) porTipo[x.tipo] = (porTipo[x.tipo] || 0) + 1;
+  return { controles: r.rowCount, pacientes: new Set(r.rows.map((x) => x.paciente_id)).size, porTipo };
+}
+async function programarAnteriores(clinicaId, usuario) {
+  const r = await query(SQL_ANTERIORES, [clinicaId]);
+  let n = 0;
+  for (const x of r.rows) {
+    await asignar(clinicaId, { pacienteId: x.paciente_id, recallTipoId: x.recall_tipo_id, ultimaFecha: x.fecha, odontologoId: x.odontologo_id }, usuario, 'automatico');
+    n++;
+  }
+  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'programar_controles_anteriores', modulo: 'recalls', entidadId: clinicaId, detalle: { controles: n } });
+  return { programados: n };
+}
+
+// Tratamientos que DOVA sugiere conectar con un control y todavía no tienen (para la puesta en marcha).
+async function tratamientosSinControl(clinicaId) {
+  const { codigoSugerido } = require('./sugerencias');
+  const r = await query('SELECT id, nombre, categoria FROM tratamientos WHERE clinica_id=$1 AND activo AND recall_tipo_id IS NULL AND NOT recall_elegido', [clinicaId]);
+  return r.rows.filter((t) => codigoSugerido(t.nombre, t.categoria));
+}
+
+module.exports = { anteriores, programarAnteriores, tratamientosSinControl, obtener, listarPorPaciente, asignar, registrarAtencion, asignarPorCodigo, lista, registrarContacto, completar, cambiarEstado, editar, eliminar, cumplimiento, RESULTADOS, CANALES };

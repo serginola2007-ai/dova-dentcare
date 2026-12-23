@@ -19,10 +19,26 @@ function validarColor(datos) {
   if (!/^#[0-9a-fA-F]{6}$/.test(String(datos.colorAgenda))) throw new ApiError(400, 'Elegí un color de la lista');
 }
 
+/* % de comisión general del odontólogo (regla sin tratamiento). Solo con permiso de comisiones.
+   Vacío o no enviado = no se toca; 0 o más = se crea o actualiza la regla general. */
+async function guardarComisionGeneral(clinicaId, odontologoId, datos, usuario) {
+  if (datos.comisionPorcentaje === undefined || datos.comisionPorcentaje === null || datos.comisionPorcentaje === '') return;
+  if (!(usuario.permisos || []).includes('comisiones.manage')) throw new ApiError(403, 'No tenés permiso para cargar comisiones');
+  const p = Number(datos.comisionPorcentaje);
+  if (!Number.isFinite(p) || p < 0 || p > 100) throw new ApiError(400, 'El porcentaje de comisión va de 0 a 100');
+  const { query } = require('../../config/db');
+  const ex = await query('SELECT id FROM comision_reglas WHERE clinica_id=$1 AND odontologo_id=$2 AND tratamiento_id IS NULL ORDER BY id LIMIT 1', [clinicaId, odontologoId]);
+  if (ex.rowCount) await query('UPDATE comision_reglas SET porcentaje=$2, activa=true WHERE id=$1', [ex.rows[0].id, p]);
+  else await query('INSERT INTO comision_reglas (clinica_id, odontologo_id, porcentaje, activa) VALUES ($1,$2,$3,true)', [clinicaId, odontologoId, p]);
+  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'comision_general', modulo: 'comisiones', entidadId: odontologoId, detalle: { porcentaje: p } });
+}
+
 async function crear(clinicaId, datos, usuario) {
   if (typeof datos.nombre !== 'string' || !datos.nombre.trim()) throw new ApiError(400, 'El nombre es obligatorio');
   validarColor(datos);
+  if (datos.comisionPorcentaje !== undefined && datos.comisionPorcentaje !== '' && datos.comisionPorcentaje !== null && !(usuario.permisos || []).includes('comisiones.manage')) throw new ApiError(403, 'No tenés permiso para cargar comisiones');
   const odontologo = await repo.crear(clinicaId, datos);
+  await guardarComisionGeneral(clinicaId, odontologo.id, datos, usuario);
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
     accion: 'crear', modulo: 'odontologos', entidadId: odontologo.id, detalle: { nombre: odontologo.nombre },
@@ -35,6 +51,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
   validarColor(datos);
   const odontologo = await repo.actualizar(clinicaId, id, datos);
   if (!odontologo) throw new ApiError(404, 'Odontólogo no encontrado');
+  await guardarComisionGeneral(clinicaId, odontologo.id, datos, usuario);
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
     accion: 'editar', modulo: 'odontologos', entidadId: id, detalle: datos,

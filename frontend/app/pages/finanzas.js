@@ -150,7 +150,13 @@ const DovaFinanzas = (() => {
     c.innerHTML = `<form class="dova-ext-filtros" data-f><div><label>Desde</label><input type="date" name="desde" value="${inicio}"/></div><div><label>Hasta</label><input type="date" name="hasta" value="${X.hoy()}"/></div>
       ${gestiona ? `<div><label>Odontólogo</label><select name="odontologoId"><option value="">Todos</option>${ods.map(([i, n]) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>` : ''}<button class="dova-btn-secundario">Calcular</button></form>
       <p class="dova-nota">Producción = sesiones realizadas × (precio neto del plan ÷ sesiones). Comisión = producción × % de la regla (específica del tratamiento o general), menos el costo de laboratorio × % general si la regla lo indica.</p>
-      <div data-res></div>${gestiona ? '<div data-reglas></div><div data-liq></div>' : ''}`;
+      <div data-sinregla></div><div data-res></div>${gestiona ? '<div data-reglas></div><div data-liq></div>' : ''}`;
+    if (gestiona) {
+      const reglas = await DOVA.get('/finanzas/comision-reglas').catch(() => []);
+      const conGeneral = new Set(reglas.filter((r) => r.activa !== false).map((r) => r.odontologo_id));
+      const sin = ods.filter(([i]) => !conGeneral.has(Number(i)));
+      if (sin.length) c.querySelector('[data-sinregla]').innerHTML = `<div class="dova-archivo" role="status"><span><strong>${sin.length} odontólogo${sin.length === 1 ? '' : 's'} sin regla de comisión:</strong> ${sin.map(([, n]) => esc(n)).join(', ')}. Sus comisiones salen en 0. Cargá el porcentaje en Catálogo → Odontólogos o en las reglas de abajo.</span></div>`;
+    }
     const f = c.querySelector('[data-f]');
     const calcular = async () => {
       const q = new URLSearchParams(Object.fromEntries(Array.from(new FormData(f)).filter(([, v]) => v))).toString();

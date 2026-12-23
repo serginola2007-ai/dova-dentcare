@@ -28,8 +28,12 @@ async function crear(clinicaId, datos, usuario) {
   validarIndicaciones(datos);
   if (!datos.nombre) throw new ApiError(400, 'El nombre es obligatorio');
   if (datos.precio !== undefined && Number(datos.precio) < 0) throw new ApiError(400, 'El precio no puede ser negativo');
+  // Control periódico: si no se eligió, DOVA sugiere uno por el nombre (limpieza → control y limpieza, etc.).
+  const eligio = Object.prototype.hasOwnProperty.call(datos, 'recallTipoId');
+  if (!eligio) datos.recallTipoId = await require('../recalls/sugerencias').tipoSugerido(clinicaId, datos.nombre, datos.categoria);
   const t = await repo.crear(clinicaId, datos);
-  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'crear', modulo: 'tratamientos', entidadId: t.id, detalle: { nombre: t.nombre } });
+  if (eligio) await require('../../config/db').query('UPDATE tratamientos SET recall_elegido=true WHERE id=$1', [t.id]);
+  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'crear', modulo: 'tratamientos', entidadId: t.id, detalle: { nombre: t.nombre, recallTipoId: t.recall_tipo_id || null } });
   return t;
 }
 async function actualizar(clinicaId, id, datos, usuario) {
@@ -38,6 +42,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
   if (datos.precio !== undefined && Number(datos.precio) < 0) throw new ApiError(400, 'El precio no puede ser negativo');
   const t = await repo.actualizar(clinicaId, id, datos);
   if (!t) throw new ApiError(404, 'Tratamiento no encontrado');
+  if (Object.prototype.hasOwnProperty.call(datos, 'recallTipoId')) await require('../../config/db').query('UPDATE tratamientos SET recall_elegido=true WHERE id=$1 AND clinica_id=$2', [t.id, clinicaId]);
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'editar', modulo: 'tratamientos', entidadId: id, detalle: datos });
   return t;
 }

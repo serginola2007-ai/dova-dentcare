@@ -41,7 +41,7 @@ const DovaExt = (() => {
     const req = c.req ? 'required' : '';
     switch (c.tipo) {
       case 'textarea': return `<textarea id="${id}" name="${c.k}" rows="${c.filas || 2}" ${req}>${esc(val)}</textarea>`;
-      case 'select': return `<select id="${id}" name="${c.k}" ${req}>${c.req ? '' : '<option value="">—</option>'}${(c.opciones || []).map(([o, t]) => `<option value="${esc(o)}" ${String(o) === String(val) ? 'selected' : ''}>${esc(t ?? etiqueta(o))}</option>`).join('')}</select>`;
+      case 'select': return `<select id="${id}" name="${c.k}" ${req}>${c.req ? '' : `<option value="">${esc(c.vacio || '—')}</option>`}${(c.opciones || []).map(([o, t]) => `<option value="${esc(o)}" ${String(o) === String(val) ? 'selected' : ''}>${esc(t ?? etiqueta(o))}</option>`).join('')}</select>`;
       case 'bool': return `<label class="dova-ext-check"><input type="checkbox" id="${id}" name="${c.k}" ${val === true ? 'checked' : ''}/> ${esc(c.textoCheck || 'Sí')}</label>`;
       case 'numero': return `<input type="number" id="${id}" name="${c.k}" value="${esc(val)}" step="${c.paso || (esMonto(c) ? '1' : 'any')}" ${esMonto(c) ? 'data-monto' : ''} ${c.min !== undefined ? `min="${c.min}"` : ''} ${c.max !== undefined ? `max="${c.max}"` : ''} ${req}/>`;
       case 'fecha': return `<input type="date" id="${id}" name="${c.k}" value="${esc(String(val).slice(0, 10))}" ${req}/>`;

@@ -17,6 +17,9 @@ async function estado(clinicaId) {
   const sillones = await n('SELECT count(*) n FROM sillones WHERE clinica_id=$1 AND activo');
   const fact = (await query('SELECT ruc, razon_social, timbrado FROM facturacion_config WHERE clinica_id=$1', [clinicaId])).rows[0];
   const pacientes = await n('SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo');
+  const sinControl = (await require('../recalls/recalls.service').tratamientosSinControl(clinicaId)).length;
+  const sinComision = await n(`SELECT count(*) n FROM odontologos o WHERE o.clinica_id=$1 AND o.activo
+      AND NOT EXISTS (SELECT 1 FROM comision_reglas r WHERE r.odontologo_id=o.id AND r.activa)`);
   const items = [
     { id: 'datos', titulo: 'Datos de la clínica', ok: !faltanDatos.length, detalle: faltanDatos.length ? `Falta: ${faltanDatos.join(', ')}.` : 'Dirección, teléfono y horario cargados.', ruta: 'configuracion', ancla: 'cfg-clinica' },
     { id: 'odontologos', titulo: 'Odontólogos', ok: odontologos > 0, detalle: odontologos ? `${odontologos} activo${odontologos === 1 ? '' : 's'}.` : 'Cargá a los profesionales que atienden.', ruta: 'catalogo', sub: 'odo' },
@@ -25,7 +28,9 @@ async function estado(clinicaId) {
     { id: 'personal', titulo: 'Usuarios del personal', ok: personal > 0 && sinUsuario === 0, detalle: !personal ? 'Creá un usuario para cada persona (recepción, doctores, asistentes).' : (sinUsuario ? `${sinUsuario} odontólogo${sinUsuario === 1 ? '' : 's'} sin usuario para entrar a DOVA.` : `${personal} usuario${personal === 1 ? '' : 's'} además del administrador.`), ruta: 'usuarios' },
     { id: 'facturacion', titulo: 'Datos para facturar', ok: !!(fact && fact.ruc && fact.razon_social), detalle: fact && fact.ruc && fact.razon_social ? `RUC ${fact.ruc}${fact.timbrado ? ` · timbrado ${fact.timbrado}` : ''}.` : 'Cargá RUC y razón social para los comprobantes.', ruta: 'facturacion', sub: 'config' },
     { id: 'pacientes', titulo: 'Pacientes', ok: pacientes > 0, detalle: pacientes ? `${pacientes} paciente${pacientes === 1 ? '' : 's'}.` : 'Importá los pacientes que ya tenían (Excel o CSV) o cargalos de a uno.', ruta: 'pacientes' },
-    { id: 'whatsapp', titulo: 'Recordatorios automáticos por WhatsApp', opcional: true, ok: whatsapp.configurado(), detalle: whatsapp.configurado() ? 'WhatsApp Business conectado.' : 'Opcional. Mientras tanto, los recordatorios se mandan con un toque desde tu WhatsApp.', ruta: 'seguimiento', sub: 'recordatorios' },
+    { id: 'controles', titulo: 'Controles periódicos', ok: tratamientos > 0 && sinControl === 0, detalle: !tratamientos ? 'Primero cargá los tratamientos.' : (sinControl ? `${sinControl} tratamiento${sinControl === 1 ? '' : 's'} de rutina sin control (por ejemplo, la limpieza cada 6 meses).` : 'Cada tratamiento de rutina programa su próximo control.'), ruta: 'configuracion', ancla: 'cfg-controles' },
+    { id: 'comisiones', titulo: 'Comisiones de los odontólogos', opcional: true, ok: odontologos > 0 && sinComision === 0, detalle: sinComision ? `Opcional. ${sinComision} odontólogo${sinComision === 1 ? '' : 's'} sin porcentaje: sus comisiones salen en 0.` : 'Cada odontólogo tiene su porcentaje.', ruta: 'catalogo', sub: 'odo' },
+    { id: 'whatsapp', titulo: 'Recordatorios automáticos por WhatsApp', opcional: true, ok: whatsapp.configurado(clinicaId), detalle: whatsapp.configurado(clinicaId) ? 'WhatsApp Business conectado.' : 'Opcional. Mientras tanto, los recordatorios se mandan con un toque desde tu WhatsApp.', ruta: 'seguimiento', sub: 'recordatorios' },
   ];
   const obligatorios = items.filter((i) => !i.opcional);
   return {

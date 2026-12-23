@@ -192,6 +192,8 @@ async function cargar(clinicaId, actor, op = {}) {
     const horarios = { 0: [], 1: [['08:00', '19:00']], 2: [['08:00', '19:00']], 3: [['08:00', '19:00']], 4: [['08:00', '19:00']], 5: [['08:00', '19:00']], 6: [['08:00', '12:00']] };
     await odontologosSrv.guardarHorarios(cid, Number(creado.id), { horarios }, usuario);
     odontologos.push(creado.id);
+    // Comisión general de ejemplo (en clínicas reales la carga la clínica; DOVA no pone porcentajes por defecto).
+    await query('INSERT INTO comision_reglas (clinica_id, odontologo_id, porcentaje, activa) VALUES ($1,$2,$3,true)', [cid, creado.id, [40, 35, 45, 40, 38, 42][i % 6]]);
   }
 
   // 4) Tratamientos
@@ -382,6 +384,9 @@ async function cargar(clinicaId, actor, op = {}) {
     [cid, roles[u.rol], u.nombre, u.username, await bcrypt.hash(clave, 12), u.odontologoId]);
     if (ins.rowCount) usuarios.push({ usuario: u.username, clave, rol: u.rol });
   }
+
+  // Controles periódicos de los pacientes ya atendidos (limpiezas, endodoncias, etc.).
+  resumen.controles = (await require('../recalls/recalls.service').programarAnteriores(cid, usuario)).programados;
 
   await require('../../utils/auditoria').registrar({
     clinicaId: actor && actor.clinicaId ? actor.clinicaId : cid, usuarioId: actor && actor.id, usuarioNombre: actor && actor.nombre,

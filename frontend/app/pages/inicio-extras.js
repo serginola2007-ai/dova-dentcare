@@ -169,7 +169,7 @@ const DovaInicioExtras = (() => {
     if (window.DovaSoporte) await DovaSoporte.tarjetaConfiguracion(elMain);
     if (!puede('recalls.manage', 'clinica.config.manage', 'tratamientos.manage')) return;
     const cont = document.createElement('div');
-    cont.innerHTML = '<h2 class="dova-view-title" style="margin-top:32px">Controles periódicos</h2><div data-tipos></div><div data-trat></div>';
+    cont.innerHTML = '<h2 class="dova-view-title" id="cfg-controles" style="margin-top:32px">Controles periódicos</h2><div data-tipos></div><div data-trat></div>';
     elMain.appendChild(cont);
     if (puede('recalls.manage', 'clinica.config.manage')) {
       await X.tablaCrud({

@@ -14,6 +14,17 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Controles periódicos y comisiones listos desde el primer día (23/12/2026)
+- Al crear o importar un tratamiento, DOVA le sugiere el control por el nombre: limpieza → control y limpieza; flúor; sellantes; endodoncia; implante; corona, prótesis o carilla; retiro de brackets → contención; raspaje → mantenimiento periodontal. Si la clínica elige otro control o «ninguno», se respeta y no se vuelve a sugerir.
+- La migración 0070 hace lo mismo con los tratamientos que nunca tuvieron control.
+- Seguimiento → Controles periódicos: «Programar controles de atenciones anteriores». Muestra cuántos se van a programar y desde la última atención de cada paciente. No duplica.
+- Odontólogo (Catálogo): campo opcional «% de comisión general», que crea o actualiza su regla general. DOVA no pone porcentajes por defecto.
+- Finanzas → Comisiones avisa qué odontólogos no tienen regla (sus comisiones salen en 0). La puesta en marcha suma «Controles periódicos» y «Comisiones» (opcional).
+- Las clínicas ficticias y de demostración traen comisiones de ejemplo y sus controles ya programados.
+- Con el año simulado: 491 controles para 273 pacientes, en menos de 2 segundos.
+- Dependencias: aparecieron avisos nuevos de seguridad en `unzipper` (lo usa exceljs), `glob` (node-pg-migrate) y otras. Se corrigieron con sobrescrituras en `package.json` y el lockfile regenerado: `npm audit` vuelve a dar 0.
+- Pruebas: `tests/controles-comisiones.test.js` (22/22), `tests/ui-controles-comisiones.js` (escritorio claro y celular oscuro). `kits-turno` y la nueva ya se pueden repetir el mismo día.
+
 ## El inventario baja con la atención por turnos (23/12/2026)
 - Al marcar un turno como «atendido», DOVA descuenta el kit de su tratamiento y el nuevo **kit base**: lo que se usa con cada paciente, como guantes, barbijo, babero y eyector. Una sola vez por turno; si se deshace el «atendido», los insumos vuelven al stock.
 - Si ese día ya se registró una sesión de un plan con el mismo tratamiento, el kit no se descuenta dos veces.

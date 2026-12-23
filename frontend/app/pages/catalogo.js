@@ -35,7 +35,7 @@ const DovaCatalogo = (() => {
       campos: [
         { k: 'nombre', label: 'Nombre', req: true, max: 150 }, { k: 'categoria', label: 'Categoría', max: 80 },
         { k: 'precio', label: 'Precio (Gs.)', tipo: 'numero', req: true, min: 0 }, { k: 'duracionMinutos', label: 'Duración (min)', tipo: 'numero', min: 5, max: 480 },
-        { k: 'recallTipoId', label: 'Control periódico al terminar', tipo: 'select', opciones: tipos.map((x) => [x.id, `${x.nombre} (cada ${x.intervalo_meses} meses)`]) },
+        { k: 'recallTipoId', label: 'Control periódico al terminar', tipo: 'select', vacio: '— (al crear, DOVA sugiere uno por el nombre)', opciones: tipos.map((x) => [x.id, `${x.nombre} (cada ${x.intervalo_meses} meses)`]) },
         { k: 'descripcion', label: 'Descripción', tipo: 'textarea' },
         { k: 'indicaciones', label: 'Indicaciones para después (las recibe el paciente por WhatsApp)', tipo: 'textarea' },
         { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true },
@@ -90,6 +90,9 @@ const DovaCatalogo = (() => {
   }
 
   async function odontologos(c) {
+    const conComision = puede('comisiones.manage');
+    const reglas = conComision ? await DOVA.get('/finanzas/comision-reglas').catch(() => []) : [];
+    const pct = (id) => { const r = reglas.find((x) => x.odontologo_id === id && !x.tratamiento_id && x.activa !== false); return r ? Number(r.porcentaje) : null; };
     await X.tablaCrud({
       root: c, endpoint: '/odontologos', query: 'incluirInactivos=true', puedeCrear: true, puedeEditar: true, nuevoTexto: '+ Nuevo odontólogo', tituloModal: 'Odontólogo',
       descripcion: 'Para que un odontólogo entre a DOVA con su usuario, crealo acá y después vinculalo en Usuarios.',
@@ -98,15 +101,17 @@ const DovaCatalogo = (() => {
         { t: 'Nombre', v: (r) => `<span class="dova-ext-punto-color" style="background:${colorOdo(r)}"></span>${esc(r.nombre)}` }, { t: 'Especialidad', v: (r) => esc(r.especialidad || '-') }, { t: 'Matrícula', v: (r) => esc(r.matricula || '-') },
         { t: 'Contacto', v: (r) => esc([r.telefono, r.email].filter(Boolean).join(' · ') || '-') },
         { t: 'Atiende', v: (r) => (r.horarios ? esc(resumenHorario(r.horarios)) : '<span class="dova-nota">Horario de la clínica</span>') },
+        ...(conComision ? [{ t: 'Comisión', v: (r) => (pct(r.id) === null ? '<span class="dova-nota">Sin cargar</span>' : `${pct(r.id)}%`) }] : []),
         { t: 'Estado', v: (r) => (r.activo === false ? badge('Inactivo', 'critica') : badge('Activo', 'ok')) },
       ],
       acciones: [{ texto: 'Horario', visible: (r) => r.activo !== false, fn: (r) => modalHorario(r, () => { X.olvidarCatalogo('odontologos'); odontologos(c); }) }],
       campos: [
         { k: 'nombre', label: 'Nombre completo', req: true, max: 150 }, { k: 'especialidad', label: 'Especialidad', max: 100 }, { k: 'matricula', label: 'Matrícula', max: 50 },
         { k: 'telefono', label: 'Teléfono', max: 40 }, { k: 'email', label: 'Email', max: 150 }, { k: 'colorAgenda', label: 'Color en la agenda', tipo: 'color', ancho: 'completo', ayuda: 'Tocá un color. Así se distinguen sus turnos en el calendario.' },
+        ...(conComision ? [{ k: 'comisionPorcentaje', label: '% de comisión general (opcional)', tipo: 'numero', min: 0, max: 100, ayuda: 'Se aplica a todos sus trabajos. Para un tratamiento puntual, usá Finanzas → Comisiones. Vacío = no cambia.' }] : []),
         { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true },
       ],
-      valoresEditar: (r) => ({ nombre: r.nombre, especialidad: r.especialidad, matricula: r.matricula, telefono: r.telefono, email: r.email, colorAgenda: r.color_agenda, activo: r.activo !== false }),
+      valoresEditar: (r) => ({ nombre: r.nombre, especialidad: r.especialidad, matricula: r.matricula, telefono: r.telefono, email: r.email, colorAgenda: r.color_agenda, activo: r.activo !== false, comisionPorcentaje: pct(r.id) ?? '' }),
       alGuardar: () => { X.olvidarCatalogo('odontologos'); odontologos(c); },
     });
   }

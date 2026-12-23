@@ -19,6 +19,8 @@ const stock = async (id) => Number((await db.query('SELECT stock_actual FROM ins
     await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin' AND clinica_id=1");
     const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
     baseOriginal = (await db.query('SELECT kit_base FROM clinicas WHERE id=1')).rows[0].kit_base;
+    // Si ya se corrió hoy, los turnos de la corrida anterior ocupan el horario: se cancelan.
+    await db.query("UPDATE turnos SET estado='cancelado' WHERE clinica_id=1 AND fecha=current_date AND paciente_id IN (SELECT id FROM pacientes WHERE clinica_id=1 AND nombre='Kit' AND apellido LIKE 'Prueba %')");
     const sufijo = Date.now() % 1000000;
     const mk = async (nombre, stockActual) => (await req('POST', '/inventario/insumos', { nombre: `${nombre} ${sufijo}`, categoria: 'Prueba', stockActual, stockMinimo: 1 }, A)).j.id;
     const guantes = await mk('Guantes prueba', 10); const resina = await mk('Resina prueba', 5); const anestesia = await mk('Anestesia prueba', 1);

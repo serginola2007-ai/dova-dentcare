@@ -29,6 +29,9 @@ r.use(authMiddleware, resolverClinicaMiddleware);
 const h = (fn) => async (req, res, next) => { try { const out = await fn(req); if (out === undefined) res.status(204).end(); else res.json(out); } catch (e) { next(e); } };
 
 r.get('/lista', requirePermiso(...VER), h((req) => s.lista(req.clinicaId, req.query)));
+// Programar los controles de pacientes que ya se atendieron (vista previa y aplicar).
+r.get('/anteriores', requirePermiso(...EDITAR), h((req) => s.anteriores(req.clinicaId)));
+r.post('/anteriores', requirePermiso(...EDITAR), h((req) => s.programarAnteriores(req.clinicaId, req.usuario)));
 r.get('/cumplimiento', requirePermiso(...VER, 'kpis.view'), h((req) => s.cumplimiento(req.clinicaId)));
 r.get('/paciente/:pacienteId', requirePermiso(...VER, 'pacientes.clinical.view'), h((req) => s.listarPorPaciente(req.clinicaId, Number(req.params.pacienteId))));
 r.post('/', requirePermiso(...EDITAR), async (req, res, next) => {

@@ -147,8 +147,21 @@ const DovaSeguimiento = (() => {
       <div><label>Próximos días</label><input type="number" name="dias" value="30" min="1" max="365"/></div>
       <div><label>Tipo</label><select name="tipoId"><option value="">Todos</option>${tipos.map((t) => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select></div>
       <div><label>Odontólogo</label><select name="odontologoId"><option value="">Todos</option>${ods.map(([i, n]) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>
-      <button class="dova-btn-secundario">Filtrar</button><button type="button" class="dova-btn-link" data-csv>Descargar lista (Excel)</button></form><div data-l></div>`;
+      <button class="dova-btn-secundario">Filtrar</button><button type="button" class="dova-btn-link" data-csv>Descargar lista (Excel)</button>${puede('recalls.manage') ? '<button type="button" class="dova-btn-link" data-anteriores>Programar controles de atenciones anteriores</button>' : ''}</form><div data-l></div>`;
     const f = c.querySelector('[data-f]'); const l = c.querySelector('[data-l]');
+    const bAnt = c.querySelector('[data-anteriores]');
+    if (bAnt) bAnt.addEventListener('click', async () => {
+      try {
+        const v = await DOVA.get('/recalls/anteriores');
+        if (!v.controles) { X.toast('No hay controles para programar: todos los pacientes atendidos ya tienen el suyo.', 'ok'); return; }
+        const detalle = Object.entries(v.porTipo).map(([t, n]) => `<li>${esc(t)}: ${n}</li>`).join('');
+        const si = await DovaTurnos.confirmar('Programar controles de atenciones anteriores', `<p>Se van a programar ${v.controles} control(es) para ${v.pacientes} paciente(s), contando desde su última atención con ese tratamiento. No se duplica ningún control que ya tengan.</p><ul class="dova-nota">${detalle}</ul>`, 'Programar');
+        if (!si) return;
+        const r = await DOVA.post('/recalls/anteriores');
+        X.toast(`${r.programados} control(es) programado(s)`, 'ok');
+        cargar();
+      } catch (e) { X.toast(e.message, 'error'); }
+    });
     let filas = [];
     const cols = [
       { t: 'Paciente', v: (r) => linkPac(r.paciente_id, r.paciente_nombre, r.paciente_apellido), csv: (r) => `${r.paciente_nombre} ${r.paciente_apellido}` },
