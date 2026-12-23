@@ -453,6 +453,18 @@ html .dova-ext-subtab.activo { background: none; color: var(--ink) !important; f
   }
   :not(.dova-ext-subpanel) > div:has(> .dova-ext-subtabs + .dova-ext-subpanel):not(.dova-ext-subpanel div) > .dova-ext-subpanel { min-width: 0; }
 }
+/* Panel de DOVA (Plataforma): la barra lateral va en verde para distinguirla del contenido. */
+@container contenido (min-width: 820px) {
+  .dova-plat > [data-subs] > .dova-ext-subtabs {
+    background: var(--mec-prim-osc); border-radius: 8px; padding: 10px 8px !important; gap: 2px;
+    min-height: calc(100vh - 120px);
+  }
+  .dova-plat > [data-subs] > .dova-ext-subtabs .dova-ext-subtab { color: rgba(255,255,255,.84) !important; }
+  .dova-plat > [data-subs] > .dova-ext-subtabs .dova-ext-subtab:hover { background: rgba(255,255,255,.10); color: #FFFFFF !important; }
+  .dova-plat > [data-subs] > .dova-ext-subtabs .dova-ext-subtab.activo { background: rgba(255,255,255,.16); color: #FFFFFF !important; font-weight: 600; }
+  .dova-plat > [data-subs] > .dova-ext-subtabs .dova-ext-subtab.activo::after { background: #FFFFFF; }
+  .dova-plat > [data-subs] > .dova-ext-subtabs .dova-ext-subtab:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -2px; }
+}
 
 /* ---- Títulos y tarjetas (como los grupos de Configuración de Windows) ---- */
 html .dova-section-title { border: 0; padding: 0; margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }

@@ -8,6 +8,10 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## Panel de DOVA: barra lateral en verde (23/12/2026)
+- En Plataforma, la barra lateral (Resumen, Clínicas, Cobros del mes, Estado del sistema) va en verde DOVA con texto blanco y ocupa todo el alto, para separarla del contenido. Solo en pantallas anchas; en celular siguen las pestañas de siempre.
+
 ## El dueño entra siempre al panel, solo (23/12/2026)
 - Si antes había entrado a su clínica, al salir y volver a entrar seguía apareciendo la clínica junto al panel (se recordaba el modo y las ventanas abiertas de la sesión anterior).
 - Ahora cada ingreso arranca limpio: el panel ocupa toda la pantalla, sin el inicio de la clínica de fondo ni ventanas viejas. Lo mismo al recargar.
