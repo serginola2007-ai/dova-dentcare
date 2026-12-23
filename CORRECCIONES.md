@@ -1173,3 +1173,10 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 ## Panel de administración: inicio rediseñado (23/12/2026)
 - Plataforma → Resumen sigue el diseño que armó Sergio: saludo con la fecha y el estado del sistema, botón «+ Nueva clínica», franja de números (activas, en prueba, esperado, cobrado y deuda), tabla de clínicas ordenada por lo que pide atención (deuda, prueba, sin uso) con «Ver todas», lista «Para hoy» con una fila por clínica y «Ver ficha», planes con barra y cantidad, y cobrado de los últimos meses con el mes en curso resaltado.
 - En Plataforma la deuda se marca en ámbar (antes salía verde) y «Sin uso» en gris. Modo claro y oscuro, escritorio y celular verificados. `ui-plataforma` 15/15, `plataforma-clientes` 29/29.
+
+
+## Celular estilo iOS y tablet estilo iPad (23/12/2026)
+- Celular: se aplicó el diseño aprobado en Canva. Barra de pestañas abajo con la activa en verde, títulos grandes, listas agrupadas, campos rellenos, segmentados y cuadros que suben desde abajo; modo claro y oscuro.
+- Inicio «Hoy» con franja (turnos, atendidos, caja), tarjeta del próximo turno con «Llegó» y «Llamar»; Pacientes con iniciales y C.I.; ficha con Llamar, WhatsApp, Turno y Cuenta a un toque; Agenda del día como lista con la semana arriba, la hora actual y los huecos libres para dar turno; «Más» con el menú en listas.
+- Tablet: menú fijo a la izquierda y cada sección a pantalla completa a la derecha.
+- Pruebas: `ui-ventanas` 47/47 (ahora cambia de ventana con la barra de pestañas), `ui-mecanico` 40/40, `ui-plataforma` 15/15, `ui-visual` 18/19 (el que falla depende de los datos de caja del día, ya conocido).

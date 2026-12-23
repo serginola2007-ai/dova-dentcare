@@ -170,8 +170,10 @@ const menu = async (p, grupo, ruta, sub) => {
       if (vp.width < 769) {
         P(`${tag} Celular: la ventana ocupa todo el ancho`, Math.abs(v.width - vp.width) < 2, v);
         P(`${tag} Celular: se ve solo la activa`, await p.locator('.dova-ventana:visible').count() === 1);
-        await p.locator('#dova-tareas .dova-tarea', { hasText: 'Agenda' }).click();
-        P(`${tag} Celular: la barra de abajo cambia de ventana`, await ventana(p, 'agenda').isVisible() && await ventana(p, 'pacientes').isHidden());
+        await p.click('#mec-movil [data-mov-ir="agenda"]');
+        await p.waitForTimeout(400);
+        P(`${tag} Celular: la pestaña Agenda queda marcada`, await p.locator('#mec-movil [data-mov-ir="agenda"].activa').count() === 1);
+        P(`${tag} Celular: la barra de pestañas cambia de ventana`, await ventana(p, 'agenda').isVisible() && await ventana(p, 'pacientes').isHidden());
       } else {
         P(`${tag} Tablet: ventana más chica que la pantalla`, v.width < vp.width && v.width > 300, v);
       }

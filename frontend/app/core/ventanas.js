@@ -15,7 +15,8 @@ const DovaVentanas = (() => {
   const CLAVE_ZOOM = 'dova-ventana-zoom';
   const ZMIN = 0.5; const ZMAX = 2; const ZPASO = 0.1;
   const { esc } = DovaAyudantes;
-  const movil = () => window.matchMedia('(max-width: 768px)').matches;
+  // Celular y tablet (body.ipad): cada sección ocupa toda el área, sin arrastrar ni acoplar.
+  const movil = () => window.matchMedia('(max-width: 768px)').matches || document.body.classList.contains('ipad');
   // Dibujos de los botones de la barra de título (trazo fino, como en Windows).
   const svg = (d) => `<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
   const GLIFO = {

@@ -111,6 +111,7 @@ const DovaAgenda = (() => {
     const cal = c.querySelector('[data-cal]');
     if (e.vista === 'lista') await listaTurnos(cal, navegar, e, turnos, () => recargar());
     else if (e.vista === 'mes') cal.innerHTML = htmlMes(e, desde, turnos, odoPorId);
+    else if (e.vista === 'dia' && enCelular()) cal.innerHTML = htmlDiaCelular(e, turnos, odoPorId, puedeCrear);
     else cal.innerHTML = htmlGrilla(e, desde, turnos, odos, odoPorId);
 
     c.querySelectorAll('[data-mover]').forEach((b) => b.addEventListener('click', () => recargar({ fecha: moverFecha(e, Number(b.dataset.mover)) })));
@@ -142,6 +143,43 @@ const DovaAgenda = (() => {
       modalTurno({ fijo: { fecha, hora, odontologoId: odontologoId || e.odontologoId }, alGuardar: () => recargar() });
     }));
     cal.querySelectorAll('[data-ir-dia]').forEach((b) => b.addEventListener('click', (ev) => { if (ev.target.closest('[data-turno]')) return; recargar({ vista: 'dia', fecha: b.dataset.irDia }); }));
+  }
+
+  // Celular: el día como lista (estilo iPhone) con la semana arriba, la hora actual
+  // y los huecos libres para dar un turno con un toque.
+  const enCelular = () => window.matchMedia('(max-width: 768px)').matches;
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  function htmlDiaCelular(e, turnos, odoPorId, puedeCrear) {
+    const h = hoy();
+    const lunes = lunesDe(e.fecha);
+    const semana = `<div class="dova-dia-semana" role="group" aria-label="Días de la semana">${Array.from({ length: 7 }, (_, i) => {
+      const d = sumarDias(lunes, i);
+      return `<button type="button" class="${d === e.fecha ? 'activo' : ''}${d === h ? ' hoy' : ''}" data-ir-dia="${d}" aria-pressed="${d === e.fecha}"><span>${DIAS_CORTOS[i].charAt(0)}</span><b>${Number(d.slice(8))}</b></button>`;
+    }).join('')}</div>`;
+    const lista = turnos.slice().sort((a, b) => minutos(a.hora_inicio) - minutos(b.hora_inicio));
+    const minAhora = minutos(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Asuncion', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()));
+    const hueco = (ini, fin) => (puedeCrear && e.fecha >= h && fin - ini >= 30 && !(e.fecha === h && fin <= minAhora)
+      ? `<div class="dova-dia-fila"><span class="dova-dia-hora"></span><button type="button" class="dova-dia-libre" data-slot="${e.fecha}|${hhmm(Math.max(ini, e.fecha === h ? Math.ceil(minAhora / 30) * 30 : ini))}|">Libre de ${hhmm(Math.max(ini, e.fecha === h ? Math.ceil(minAhora / 30) * 30 : ini))} a ${hhmm(fin)} · tocá para dar un turno</button></div>` : '');
+    let html = ''; let cursor = 8 * 60; let ahoraPuesta = e.fecha !== h;
+    const ahora = () => `<div class="dova-dia-ahora" aria-label="Hora actual"><span>${hhmm(minAhora)}</span><i></i></div>`;
+    lista.forEach((t) => {
+      const ini = minutos(t.hora_inicio); const fin = ini + (t.duracion_minutos || 30);
+      if (!ahoraPuesta && minAhora < ini) { html += ahora(); html += hueco(cursor, ini); ahoraPuesta = true; cursor = Math.max(cursor, minAhora); }
+      else if (ini > cursor) html += hueco(cursor, ini);
+      const fl = flujoTurno(t);
+      const est = fl ? fl[1].replace(/ desde.*$/, '') : (t.estado !== 'reservado' ? etiqueta(t.estado) : '');
+      html += `<div class="dova-dia-fila"><span class="dova-dia-hora">${hora5(t.hora_inicio)}</span>
+        <button type="button" class="dova-dia-turno dova-cal-${t.estado}" data-turno="${turnos.indexOf(t)}" style="--c:${colorOdo(odoPorId[t.odontologo_id])}">
+          <strong>${esc(`${t.paciente_nombre || ''} ${t.paciente_apellido || ''}`.trim())}</strong>
+          <span>${esc(t.tratamiento_nombre || t.motivo || 'Sin tratamiento')}${t.odontologo_nombre ? ` · ${esc(t.odontologo_nombre)}` : ''}</span>
+          ${est ? `<em>${esc(est)}</em>` : ''}
+        </button></div>`;
+      cursor = Math.max(cursor, fin);
+    });
+    if (!ahoraPuesta) { html += ahora(); cursor = Math.max(cursor, minAhora); }
+    if (cursor < 19 * 60) html += hueco(cursor, 19 * 60);
+    if (!lista.length && !html) html = '<p class="dova-vacio">No hay turnos este día.</p>';
+    return `${semana}<div class="dova-dia-lista">${html}</div>`;
   }
 
   // Grilla por horas. Semana: una columna por día. Día: una columna por odontólogo.

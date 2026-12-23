@@ -100,6 +100,10 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
   - cuadros (`abrirModal`) como diálogos de Windows: título de 20px y `.dova-modal-actions` como barra gris abajo con botones del mismo ancho;
   - campos y listas desplegables de Windows (borde inferior verde al enfocar, flecha propia), controles segmentados (`.dova-cal-vistas`, `.odo-grupo`), avisos `toast()` como notificaciones (clases `.dova-toast`, sin estilos en línea) y barras de desplazamiento finas;
   - no anidar bordes.
+- **Celular y tablet (23/12/2026, diseño aprobado en Canva):**
+  - Celular (≤768px): estilo iOS con la identidad DOVA. Variables `--ios-*` (claro/oscuro) en `tema-mecanico.css`: fondo agrupado, tarjetas de 12px, título grande dentro de la sección (la barra de la ventana no lo repite), campos rellenos, segmentados, cuadros como hojas desde abajo, avisos arriba. Barra de pestañas `#mec-movil` (Inicio, Agenda, Pacientes, Caja, Más) con la activa marcada (`marcarIcono`); sin tira de ventanas. «Más» abre el menú como lista agrupada (`body.ios-menu`).
+  - Pantallas: Inicio «Hoy» (franja, tarjeta del próximo turno con «Llegó»/«Llamar»), Pacientes con iniciales (`.dova-pac-tabla`), ficha con accesos rápidos (`.dova-ficha-rapidas`: Llamar, WhatsApp, Turno, Cuenta) y Agenda Día como lista con la semana arriba, la hora actual y huecos libres (`htmlDiaCelular` en `agenda.js`). Clases `.dova-solo-movil` / `.dova-no-movil`.
+  - Tablet táctil (769–1366px, `body.ipad`): estilo iPad, menú fijo a la izquierda como lista, barra fina arriba y cada sección a pantalla completa a la derecha (`ventanas.js` la trata como celular).
 - Un cambio visual común va en `app/`; lo del diseño va en `app/styles/tema-mecanico.css`, siempre con variables para que funcionen el modo claro y el oscuro.
 - Pestañas de una sección: `X.subPestanas(...)` en `app/pages/*.js`. Si una sección del menú tiene pestañas, el menú de `app/core/router.js` las lista en `subs` con los **mismos id y permisos**.
 - Al cambiar archivos del frontend, subir `VERSION` en `frontend/sw.js` (`dova-vNN`) y agregar al precache los archivos nuevos.

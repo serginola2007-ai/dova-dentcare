@@ -192,11 +192,25 @@ const DovaFichaPaciente = (() => {
       <button class="dova-btn-link" data-volver-pacientes>&larr; Volver a pacientes</button>
       <div class="dova-ficha-header">
         <div>
+          <span class="dova-ficha-av dova-solo-movil" aria-hidden="true">${esc(`${String(paciente.nombre || '').trim().charAt(0)}${String(paciente.apellido || '').trim().charAt(0)}`.toUpperCase())}</span>
           <h2 class="dova-view-title">${esc(paciente.nombre)} ${esc(paciente.apellido)}</h2>
           <p class="dova-subtitulo">
             ${edad !== null ? edad + ' años · ' : ''}${esc(paciente.sexo || '')}
             ${paciente.sexo ? ' · ' : ''}C.I. ${esc(paciente.ci || '-')} · Tel. ${esc(paciente.telefono || '-')}
           </p>
+        </div>
+        <div class="dova-ficha-rapidas dova-solo-movil">
+          ${(() => {
+            const tel = String(paciente.telefono || '').replace(/[^\d+]/g, '');
+            const n = String(paciente.whatsapp || paciente.telefono || '').replace(/\D/g, '');
+            const wa = n.length >= 8 ? (n.startsWith('595') ? n : n.startsWith('0') ? `595${n.slice(1)}` : `595${n}`) : '';
+            return [
+              tel ? `<a href="tel:${esc(tel)}">${DovaIcono('telefono', 20)}<span>Llamar</span></a>` : '',
+              wa ? `<a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">${DovaIcono('mensaje', 20)}<span>WhatsApp</span></a>` : '',
+              DOVA.tienePermiso('agenda.create') && paciente.activo !== false ? `<button type="button" data-ficha-turno>${DovaIcono('calendario', 20)}<span>Turno</span></button>` : '',
+              puedeFinanzas ? `<button type="button" data-ficha-cobrar>${DovaIcono('efectivo', 20)}<span>Cuenta</span></button>` : '',
+            ].join('');
+          })()}
         </div>
         <div class="dova-ficha-acciones">
           ${DOVA.tienePermiso('historia_clinica.edit') && paciente.activo !== false ? `<button class="dova-btn-primary" data-iniciar-consulta="${id}">Iniciar consulta</button>` : ''}
@@ -296,6 +310,17 @@ const DovaFichaPaciente = (() => {
   function initFichaPaciente(pacienteId, volver, navegarAConsulta) {
     const btnVolver = document.querySelector('[data-volver-pacientes]');
     if (btnVolver) btnVolver.addEventListener('click', volver);
+    // Accesos rápidos del celular: dar turno con el paciente ya elegido e ir a su cuenta.
+    const bTurno = document.querySelector('[data-ficha-turno]');
+    if (bTurno) bTurno.addEventListener('click', () => {
+      const nom = (document.querySelector('.dova-ficha-header .dova-view-title') || {}).textContent || '';
+      DovaTurnos.modalTurno({ fijo: { pacienteId, pacienteNombre: nom.trim() } });
+    });
+    const bCobrar = document.querySelector('[data-ficha-cobrar]');
+    if (bCobrar) bCobrar.addEventListener('click', () => {
+      const t = document.querySelector('#ficha-tabs [data-tab="administrativo"]');
+      if (t) { t.click(); t.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    });
 
     document.querySelectorAll('[data-descargar-presupuesto]').forEach((btn) => {
       btn.addEventListener('click', () => DOVA.descargarPdf(`/comprobantes/presupuesto/${btn.dataset.descargarPresupuesto}`, `presupuesto-${btn.dataset.descargarPresupuesto}.pdf`));

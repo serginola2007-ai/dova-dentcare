@@ -11,6 +11,7 @@
     pacientes: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-5.8 6.5-5.8s6.5 2.2 6.5 5.8"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6c2.2.6 3.5 2.6 3.5 5.4"/>',
     efectivo: '<rect x="2.5" y="6" width="19" height="12"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/>',
     tarjeta: '<rect x="2.5" y="5.5" width="19" height="13"/><path d="M2.5 10h19M6 15h4"/>',
+    mensaje: '<path d="M4 4.5h16v11.5H10l-6 4.5z"/><path d="M8 9.5h8M8 12.5h5"/>',
     telefono: '<path d="M5 3.5h3.5l2 5-2.6 1.6a11 11 0 0 0 5 5l1.6-2.6 5 2v3.5a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5.1 1.5 1.5 0 0 1 5 3.5z"/>',
     caja: '<path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/>',
     grafico: '<path d="M3.5 20.5h17M7 17v-5M12 17V7M17 17V10"/>',

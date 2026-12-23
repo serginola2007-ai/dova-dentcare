@@ -34,7 +34,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     const anchos = await p.evaluate(() => [document.querySelector('.dova-login-ingresar').getBoundingClientRect().width, document.querySelector('#login-username').getBoundingClientRect().width]);
     P('Ingreso: el botón Ingresar va a lo ancho', Math.abs(anchos[0] - anchos[1]) < 4, anchos);
     await login(p);
-    await p.waitForSelector('[data-inicio-hoy] .dova-hoy-fila, [data-inicio-hoy] .dova-nota:not(:empty)', { timeout: 10000 });
+    await p.waitForSelector('[data-inicio-hoy] .dova-hoy-fila, [data-inicio-hoy] [data-hoy-lista] > .dova-nota:not(:empty)', { timeout: 10000 });
     P('Inicio: muestra los turnos de hoy', await p.locator('[data-inicio-hoy] h3', { hasText: 'Turnos de hoy' }).count() === 1);
     const niveles = await p.evaluate(() => Array.from(document.querySelectorAll('[data-para-atender] .dova-atender-fila')).map((f) => f.dataset.nivel || ''));
     const peso = (n) => (n === 'urgente' ? 0 : n === 'aviso' ? 1 : 2);

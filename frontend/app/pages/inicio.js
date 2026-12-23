@@ -50,7 +50,23 @@ const DovaInicio = (() => {
     if (!turnos.length) { box.innerHTML = '<p class="dova-nota">No hay turnos para hoy.</p>'; return; }
     const proximo = turnos.find((t) => String(t.hora_inicio).slice(0, 5) >= hhmm && !['atendido', 'finalizado', 'no_asistio'].includes(t.estado));
     const MAX = 10;
-    box.innerHTML = `<ul class="dova-hoy-lista">${turnos.slice(0, MAX).map((t) => {
+    const atendidos = turnos.filter((t) => ['atendido', 'finalizado'].includes(t.estado)).length;
+    const fa = root.querySelector('[data-franja-atendidos]'); if (fa) fa.textContent = String(atendidos);
+    // Celular: el próximo turno en una tarjeta con lo que se hace al llegar el paciente.
+    const tel = proximo ? String(proximo.paciente_telefono || '').replace(/[^\d+]/g, '') : '';
+    const puedeLlego = proximo && DOVA.tienePermiso('agenda.edit') && ['reservado', 'confirmado'].includes(proximo.estado) && !proximo.llegada_en;
+    const tarjeta = proximo ? `<div class="dova-hoy-proximo dova-solo-movil">
+        <p class="dova-ios-grupo">Próximo turno</p>
+        <div class="dova-ios-tarjeta">
+          <div class="dova-hoy-proximo-cab"><strong class="dova-hoy-proximo-hora">${esc(String(proximo.hora_inicio).slice(0, 5))}</strong>
+            <span><strong>${esc(proximo.paciente_nombre)} ${esc(proximo.paciente_apellido)}</strong><span class="dova-nota">${esc(proximo.tratamiento_nombre || proximo.motivo || '')}${(proximo.tratamiento_nombre || proximo.motivo) && proximo.odontologo_nombre ? ' · ' : ''}${esc(proximo.odontologo_nombre || '')}</span></span></div>
+          <div class="dova-hoy-proximo-acc">
+            ${puedeLlego ? '<button type="button" class="dova-btn-primary" data-hoy-llego>Llegó</button>' : `<button type="button" class="dova-btn-primary" data-hoy-ficha>Ver ficha</button>`}
+            ${tel ? `<a class="dova-btn-secundario" href="tel:${esc(tel)}">Llamar</a>` : ''}
+          </div>
+        </div></div>` : '';
+    const rotulo = '<p class="dova-ios-grupo dova-solo-movil">Turnos de hoy</p>';
+    box.innerHTML = `${tarjeta}${rotulo}<ul class="dova-hoy-lista">${turnos.slice(0, MAX).map((t) => {
       const pasado = String(t.hora_inicio).slice(0, 5) < hhmm || ['atendido', 'finalizado', 'no_asistio'].includes(t.estado);
       return `<li><button type="button" class="dova-hoy-fila${t === proximo ? ' proximo' : ''}${pasado ? ' pasado' : ''}" data-hoy-paciente="${esc(t.paciente_id)}">
         <span class="dova-hoy-hora">${esc(String(t.hora_inicio).slice(0, 5))}</span>
@@ -60,6 +76,12 @@ const DovaInicio = (() => {
     <button type="button" class="dova-btn-link" data-hoy-agenda>${turnos.length > MAX ? `Ver los ${turnos.length} en la agenda` : 'Abrir la agenda'}</button>`;
     box.querySelectorAll('[data-hoy-paciente]').forEach((b) => b.addEventListener('click', () => irA('paciente', b.dataset.hoyPaciente)));
     box.querySelector('[data-hoy-agenda]').addEventListener('click', () => irA('agenda'));
+    const bf = box.querySelector('[data-hoy-ficha]'); if (bf) bf.addEventListener('click', () => irA('paciente', proximo.paciente_id));
+    const bl = box.querySelector('[data-hoy-llego]');
+    if (bl) bl.addEventListener('click', async () => {
+      bl.disabled = true;
+      try { await DOVA.post(`/operaciones/flujo/${proximo.id}/llegada`, {}); DovaAyudantes.toast('Paciente en sala de espera', 'ok'); cargarHoy(root, irA); } catch (e) { DovaAyudantes.toast(e.message, 'error'); bl.disabled = false; }
+    });
   }
   function seccionAtender(filas) {
     return `<section class="dova-atender" data-para-atender>
@@ -115,8 +137,13 @@ const DovaInicio = (() => {
       a.cajaAbierta ? 'Caja abierta' : '<span class="dova-inicio-alerta">Sin caja abierta</span>'];
     return `
       <div class="dova-inicio">
-      <h2 class="dova-view-title dova-inicio-titulo">${saludo(usuario)}</h2>
-      <p class="dova-inicio-sub">${linea.join(' · ')}</p>
+      <h2 class="dova-view-title dova-inicio-titulo"><span class="dova-no-movil">${saludo(usuario)}</span><span class="dova-solo-movil">Hoy</span></h2>
+      <p class="dova-inicio-sub"><span class="dova-no-movil">${linea.join(' · ')}</span><span class="dova-solo-movil">${fechaLarga()}</span></p>
+      <div class="dova-ios-franja dova-solo-movil" data-inicio-franja>
+        <div><span>Turnos hoy</span><strong>${Number(a.turnosHoy || 0)}</strong></div>
+        <div><span>Atendidos</span><strong data-franja-atendidos>-</strong></div>
+        <div><span>Caja</span><strong class="${a.cajaAbierta ? 'ok' : 'aviso'}">${a.cajaAbierta ? 'Abierta' : 'Cerrada'}</strong></div>
+      </div>
       <div class="dova-inicio-cols">
       ${seccionHoy()}
       ${seccionAtender([

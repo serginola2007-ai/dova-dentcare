@@ -70,6 +70,12 @@
 
   function marcarIcono(ruta) {
     const id = ICONO_DE_RUTA[ruta] || ruta;
+    // Barra de pestañas del celular: queda resaltada la sección que está adelante.
+    document.querySelectorAll('#mec-movil [data-mov-ir]').forEach((b) => {
+      const on = b.dataset.movIr === (ruta || 'dashboard');
+      b.classList.toggle('activa', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('#mec-iconos [data-mec-ir]').forEach((b) => b.classList.toggle('activo', b.dataset.mecIr === id));
   }
 
@@ -133,13 +139,32 @@
     const nav = document.createElement('nav');
     nav.id = 'mec-movil'; nav.className = 'mec-movil'; nav.setAttribute('aria-label', 'Accesos rápidos');
     nav.innerHTML = items.map(([r, t, i]) => `<button type="button" data-mov-ir="${r}">${window.DovaIcono ? DovaIcono(i, 20) : ''}<span>${esc(t)}</span></button>`).join('')
-      + `<button type="button" data-mov-menu>${window.DovaIcono ? DovaIcono('menu', 20) : ''}<span>Menú</span></button>`;
+      + `<button type="button" data-mov-menu>${window.DovaIcono ? DovaIcono('menu', 20) : ''}<span>Más</span></button>`;
     shell.appendChild(nav);
     nav.querySelectorAll('[data-mov-ir]').forEach((b) => b.addEventListener('click', () => {
       document.body.classList.remove('dova-menu-abierto');
       if (navegar) navegar(b.dataset.movIr);
     }));
     nav.querySelector('[data-mov-menu]').addEventListener('click', () => { const t = document.getElementById('dova-menu-toggle'); if (t) t.click(); });
+  }
+
+  // Tablet (táctil, 769 a 1366 px): estilo iPad. El menú queda fijo a la izquierda como
+  // lista y cada sección ocupa toda el área de la derecha (ver body.ipad en el CSS).
+  let mqTablet = null;
+  function vigilarTablet() {
+    if (mqTablet) return;
+    mqTablet = window.matchMedia('(min-width: 769px) and (max-width: 1366px) and (pointer: coarse)');
+    const mqCel = window.matchMedia('(max-width: 768px)');
+    const aplicar = () => {
+      document.body.classList.toggle('ipad', mqTablet.matches);
+      // Celular y tablet: el menú de funciones como lista agrupada de iPhone/iPad.
+      document.body.classList.toggle('ios-menu', mqTablet.matches || mqCel.matches);
+      const f = document.getElementById('win-filtro');
+      if (f) f.placeholder = (mqTablet.matches || mqCel.matches) ? 'Buscar una función' : 'Buscar una función (Agenda, Caja, Cuotas…)';
+      window.dispatchEvent(new Event('resize')); // las ventanas abiertas se reubican
+    };
+    if (mqTablet.addEventListener) { mqTablet.addEventListener('change', aplicar); mqCel.addEventListener('change', aplicar); }
+    aplicar();
   }
 
   // ---------------- Barra de tareas, menú Inicio y bandeja ----------------
@@ -355,6 +380,7 @@
     dibujarEstado();
     dibujarBarraMovil();
     dibujarRecientes();
+    vigilarTablet();
     const actual = escritorio() ? 'dashboard' : ((location.hash.replace('#', '').split('/')[0]) || 'dashboard');
     marcarIcono(actual);
     if (escritorio()) { const m = document.getElementById('main-root'); if (m) m.dataset.ventana = 'Inicio'; }

@@ -637,3 +637,255 @@ html .win-inicio-buscar input { padding-left: 36px !important; border-radius: 19
 html[data-theme="dark"] .dova-plat { --plat-ambar-bg: rgba(226,170,72,.16); --plat-ambar: #E7B865; --plat-gris-bg: rgba(255,255,255,.08); --plat-gris: #C3CAC6; }
 .dova-plat .dova-ext-badge-atencion { background: var(--plat-ambar-bg); color: var(--plat-ambar); }
 .dova-plat .dova-badge-gris { background: var(--plat-gris-bg); color: var(--plat-gris); }
+
+/* ---- Celular: barra de pestañas como iOS (translúcida, la pestaña activa en verde) ---- */
+@media (max-width: 768px) {
+  .mec-movil { background: color-mix(in srgb, var(--win-barra) 82%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--win-barra-borde); }
+  .mec-movil button { min-height: 50px; gap: 2px; padding-top: 6px; font-size: 10px; font-weight: 500; color: var(--ink-soft); -webkit-tap-highlight-color: transparent; }
+  .mec-movil button .dova-ico { color: var(--ink-soft); width: 24px; height: 24px; }
+  .mec-movil button.activa, .mec-movil button.activa .dova-ico { color: var(--mec-primario); }
+  .mec-movil button:active, .mec-movil button:focus-visible { background: none; opacity: .6; }
+}
+
+/* ---- Tablet (body.ipad, táctil de 769 a 1366 px): estilo iPad ----
+   Menú fijo a la izquierda como lista agrupada, barra fina arriba (buscador, avisos, reloj)
+   y cada sección a pantalla completa en el área de la derecha, con barra de navegación. */
+body.ipad { --ipad-lat: 300px; --ipad-arriba: 52px; background: var(--win-sup-2); }
+@media (max-width: 1000px) { body.ipad { --ipad-lat: 264px; } }
+body.ipad .win-inicio { display: flex !important; left: 0; top: 0; bottom: 0; width: var(--ipad-lat); max-height: none; border-radius: 0; box-shadow: none; animation: none; z-index: 900; background: var(--win-sup-2); border-right: .5px solid var(--border-strong); }
+body.ipad .dova-menu-overlay { display: none !important; }
+body.ipad .win-inicio-buscar { margin: 14px 14px 6px; }
+body.ipad .win-inicio-buscar input { height: 36px; border-radius: 10px !important; border: 0 !important; background: var(--win-hover) !important; }
+body.ipad .win-inicio-cuerpo { padding: 2px 14px 14px; }
+body.ios-menu #win-inicio .win-inicio-titulo, body.ios-menu #win-inicio [data-win-recientes] { display: none; }
+body.ios-menu #win-inicio .dova-menu-grupo { margin: 0 0 14px; }
+body.ios-menu #win-inicio .dova-menu-grupo-btn { padding: 10px 12px 6px; font-size: 13px; }
+body.ios-menu #win-inicio .dova-submenu { grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--win-sup); border-radius: 10px; overflow: hidden; }
+body.ios-menu #win-inicio .dova-submenu > .dova-menu-item, body.ios-menu #win-inicio .dova-submenu-padre {
+  display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px !important; margin: 0;
+  border: 0; border-radius: 0; text-align: left; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 -.5px 0 var(--mec-linea);
+}
+body.ios-menu #win-inicio .dova-submenu > :last-child, body.ios-menu #win-inicio .dova-submenu > :last-child > .dova-submenu-padre { box-shadow: none; }
+body.ios-menu #win-inicio .win-ic { width: 29px; height: 29px; border-radius: 7px; color: #FFFFFF; background: var(--mec-primario); }
+body.ios-menu #win-inicio .win-ic .dova-ico { width: 18px; height: 18px; }
+body.ios-menu #win-inicio .dova-menu-item.activo { background: var(--mec-primario) !important; color: #FFFFFF !important; }
+body.ios-menu #win-inicio .dova-menu-item.activo .win-ic { background: rgba(255,255,255,.2); }
+body.ios-menu #win-inicio .dova-submenu-flecha { position: static; margin-left: auto; transform: rotate(90deg); }
+body.ios-menu #win-inicio .dova-submenu2 { position: static; min-width: 0; padding: 0 0 4px 53px; border-radius: 0; box-shadow: none !important; background: none; }
+body.ios-menu #win-inicio .dova-submenu-fila.abierta { grid-column: 1 / -1; }
+body.ipad .win-inicio-pie { background: var(--win-sup-2); border-top: .5px solid var(--border-strong); }
+/* Barra fina arriba del área de contenido */
+body.ipad .dova-topbar { position: fixed !important; top: 0 !important; bottom: auto !important; left: var(--ipad-lat) !important; right: 0 !important; height: var(--ipad-arriba) !important; padding: 0 12px; border-top: 0 !important; border-bottom: .5px solid var(--border-strong); background: color-mix(in srgb, var(--win-sup) 85%, transparent) !important; -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+body.ipad #dova-menu-toggle, body.ipad .win-anclados, body.ipad .dova-topbar .dova-tareas, body.ipad #logout-btn { display: none !important; }
+body.ipad .dova-campana-panel, body.ipad .dova-buscador-resultados, body.ipad .win-reloj-panel { top: calc(var(--ipad-arriba) + 6px) !important; bottom: auto !important; }
+/* Inicio de fondo y secciones a la derecha */
+body.ipad .mec-shell { margin-left: var(--ipad-lat); padding-top: var(--ipad-arriba); }
+body.ipad .mec-shell .dova-main { margin: 16px; max-width: none; }
+body.ipad .mec-iconos { flex-basis: 96px; }
+body.ipad .dova-ventanas { left: var(--ipad-lat); top: var(--ipad-arriba); right: 0; bottom: 0; }
+body.ipad .dova-ventanas::before { display: none; }
+body.ipad .dova-ventana { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; box-shadow: none !important; }
+body.ipad .dova-ventana:not(.activa) { display: none; }
+body.ipad .dova-ventana-barra { position: relative; height: 48px; padding: 0 8px; background: var(--win-sup); border-bottom: .5px solid var(--border-strong); }
+body.ipad .dova-ventana-titulo { position: absolute; left: 50%; transform: translateX(-50%); max-width: 60%; font-size: 17px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.ipad .dova-ventana-ic, body.ipad .dova-ventana-zoomes, body.ipad .dova-ventana-btn[data-minimizar], body.ipad .dova-ventana-btn[data-maximizar] { display: none !important; }
+body.ipad .dova-ventana-btn[data-atras] { font-size: 28px; color: var(--mec-primario); }
+body.ipad .dova-ventana-btn[data-cerrar] { margin-left: auto; min-width: 36px; height: 36px; font-size: 16px; color: var(--mec-primario); }
+body.ipad .dova-ventana-ctrl { margin-left: auto; }
+body.ipad .dova-topbar::after { display: none; }
+body.ipad .mec-iconos { display: none; }
+body.ipad .mec-shell .dova-main { margin: 20px; }
+body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-menu-grupo-btn.activo { background: none !important; color: var(--ink-soft) !important; font-weight: 400; }
+@media (max-width: 1000px) { body.ipad .win-pie-btn span { display: none; } body.ipad .win-pie-btn { min-width: 40px; justify-content: center; } }
+/* Celular: barra de la sección como iOS (título al centro, Volver y Cerrar), sin la tira de ventanas: las pestañas ya llevan a cada una */
+@media (max-width: 768px) {
+  .dova-topbar .dova-tareas { display: none !important; }
+  .dova-ventanas { bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; }
+  body .dova-ventana-barra { position: relative; height: 46px; padding: 0 6px; background: var(--win-sup); border-bottom: .5px solid var(--border-strong); }
+  body .dova-ventana-titulo { position: absolute; left: 50%; transform: translateX(-50%); max-width: 62%; font-size: 17px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dova-ventana-ic, .dova-ventana-zoomes, .dova-ventana-btn[data-minimizar], .dova-ventana-btn[data-maximizar] { display: none !important; }
+  .dova-ventana-ctrl { margin-left: auto; }
+  body .dova-ventana-btn[data-atras] { font-size: 28px; color: var(--mec-primario); }
+  body .dova-ventana-btn[data-cerrar] { min-width: 40px; height: 40px; color: var(--mec-primario); }
+}
+
+/* =====================================================================
+   Celular estilo iOS con la identidad DOVA (diseño aprobado en Canva, 23/12/2026)
+   Fondo agrupado, tarjetas blancas de 12px, título grande, listas con separadores
+   finos, campos rellenos, controles segmentados, hojas que suben desde abajo.
+   ===================================================================== */
+:root { --ios-fondo: #F2F3F1; --ios-card: #FFFFFF; --ios-relleno: #E6E9E5; --ios-linea: #E4E7E3; --ios-suave: #6B7470; --ios-verde-suave: #E3F0E9; --ios-chev: #B9C0BC; --ios-ambar: #8A5A0B; --ios-ambar-suave: #FBF1DD; }
+:root[data-theme="dark"] { --ios-fondo: #0F1213; --ios-card: #1C2022; --ios-relleno: #2A2F32; --ios-linea: #2E3436; --ios-suave: #9AA39F; --ios-verde-suave: rgba(109,181,146,.16); --ios-chev: #59615E; --ios-ambar: #E7B865; --ios-ambar-suave: rgba(226,170,72,.16); }
+.dova-solo-movil { display: none !important; }
+@media (max-width: 768px) {
+  .dova-solo-movil { display: revert !important; }
+  .dova-no-movil { display: none !important; }
+  html body, html.dova-modo-ventana body, html.dova-modo-ventana .mec-cuerpo, html.dova-modo-ventana .mec-shell .dova-main, .mec-shell .dova-main { background: var(--ios-fondo) !important; }
+  html.dova-modo-ventana .mec-shell .dova-main, .mec-shell .dova-main { padding: 8px 16px 28px !important; }
+  /* Título grande (dentro de la sección) y barra de navegación sin título repetido */
+  html.dova-modo-ventana .mec-shell .dova-main > .dova-view-title:first-child,
+  html.dova-modo-ventana .mec-shell .dova-main > :first-child > .dova-view-title:first-child,
+  html.dova-modo-ventana .mec-shell .dova-main > div:first-child > h2.dova-view-title:first-child { display: block; }
+  .dova-main .dova-view-title { font-size: 32px !important; font-weight: 700 !important; letter-spacing: -.4px; margin: 4px 0 10px !important; color: var(--ink); }
+  body .dova-ventana-titulo { opacity: 0; }
+  body .dova-ventana-barra { height: 44px; background: var(--ios-fondo); border-bottom: 0; }
+  /* Encabezados de grupo */
+  .dova-main .dova-section-title, .dova-ios-grupo { font-size: 13px !important; font-weight: 400 !important; color: var(--ios-suave) !important; margin: 22px 4px 6px !important; padding: 0 !important; border: 0 !important; text-transform: none; }
+  .dova-ios-tarjeta { background: var(--ios-card); border-radius: 12px; padding: 14px 16px; }
+  /* Campos rellenos y botones redondeados */
+  .dova-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), .dova-main select, .dova-main textarea,
+  .dova-modal-box input:not([type="checkbox"]):not([type="radio"]), .dova-modal-box select, .dova-modal-box textarea {
+    min-height: 44px; border: 0 !important; border-radius: 10px !important; background-color: var(--ios-relleno) !important; box-shadow: none !important; font-size: 16px !important; padding-left: 12px; }
+  .dova-main input:focus, .dova-main select:focus, .dova-main textarea:focus, .dova-modal-box input:focus, .dova-modal-box select:focus, .dova-modal-box textarea:focus { outline: 2px solid var(--mec-primario) !important; outline-offset: 0; }
+  .dova-main .dova-btn-primary, .dova-main .dova-btn-secundario, .dova-modal-box .dova-btn-primary, .dova-modal-box .dova-btn-secundario { min-height: 44px; border-radius: 12px !important; font-size: 15px; font-weight: 600; box-shadow: none !important; }
+  .dova-main .dova-btn-secundario, .dova-modal-box .dova-btn-secundario { background: var(--ios-verde-suave) !important; color: var(--mec-primario) !important; border: 0 !important; }
+  .dova-main .dova-btn-secundario.dova-btn-peligro { background: var(--ios-card) !important; color: var(--rust) !important; }
+  /* Tablas como listas agrupadas: una tarjeta, filas con separador fino */
+  .dova-main .dova-tabla tbody { gap: 0 !important; background: var(--ios-card); border-radius: 12px; overflow: hidden; }
+  .dova-main .dova-tabla tr { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 12px 16px !important; box-shadow: inset 0 -.5px 0 var(--ios-linea); }
+  .dova-main .dova-tabla tr:last-child { box-shadow: none; }
+  .dova-main .dova-tabla td { background: transparent !important; font-size: 15px; }
+  .dova-main .dova-tabla td::before { color: var(--ios-suave) !important; font-weight: 400 !important; font-size: 13px !important; }
+  /* Pestañas de sección: segmentado que se desliza */
+  .dova-ext-subtabs { border: 0 !important; gap: 0 !important; padding: 2px !important; margin: 4px 0 12px !important; background: var(--ios-relleno); border-radius: 9px; width: fit-content; max-width: 100%; }
+  .dova-ext-subtabs .dova-ext-subtab { border: 0 !important; border-radius: 7px !important; background: none !important; color: var(--ink) !important; padding: 6px 14px !important; font-size: 13px !important; box-shadow: none !important; }
+  .dova-ext-subtabs .dova-ext-subtab.activo { background: var(--ios-card) !important; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
+  .dova-ext-subtabs .dova-ext-subtab.activo::after, .dova-ext-subtabs .dova-ext-subtab.activo::before { display: none !important; }
+  .dova-cal-vistas, .odo-grupo { background: var(--ios-relleno) !important; border: 0 !important; border-radius: 9px !important; padding: 2px !important; }
+  .dova-cal-vistas button, .odo-grupo button { border-radius: 7px !important; }
+  .dova-cal-vistas button.activo, .odo-grupo button.activo { background: var(--ios-card) !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
+  /* Cuadros como hojas que suben desde abajo */
+  .dova-modal-overlay { align-items: flex-end !important; }
+  .dova-modal-box { width: 100% !important; max-width: none !important; max-height: 92vh !important; border-radius: 14px 14px 0 0 !important; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important; background: var(--ios-fondo) !important; animation: ios-hoja .25s cubic-bezier(.2,.8,.2,1); }
+  .dova-modal-box::before { content: ''; display: block; width: 36px; height: 5px; margin: 0 auto 10px; border-radius: 3px; background: var(--ios-chev); }
+  .dova-modal-box h3 { font-size: 20px; font-weight: 700; margin: 4px 0 12px; }
+  .dova-modal-box .dova-modal-actions { margin: 16px 0 0 !important; padding: 0 !important; background: none !important; border: 0 !important; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .dova-modal-box .dova-modal-actions > * { width: 100%; }
+  .dova-modal-box .dova-modal-actions .dova-btn-primary { order: -1; }
+  /* Avisos arriba, como notificaciones */
+  #dova-toasts { top: calc(8px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; left: 12px !important; right: 12px !important; align-items: stretch !important; }
+  #dova-toasts .dova-toast { border-radius: 14px !important; }
+}
+@keyframes ios-hoja { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dova-modal-box { animation: none !important; } }
+
+/* ---- Inicio «Hoy» ---- */
+@media (max-width: 768px) {
+  .dova-inicio-sub { color: var(--ios-suave); font-size: 15px; margin: -6px 0 14px; }
+  .dova-ios-franja { display: grid !important; grid-template-columns: repeat(3, 1fr); background: var(--ios-card); border-radius: 12px; padding: 12px 0; }
+  .dova-ios-franja > div { display: flex; flex-direction: column; gap: 2px; padding: 0 14px; border-left: .5px solid var(--ios-linea); min-width: 0; }
+  .dova-ios-franja > div:first-child { border-left: 0; }
+  .dova-ios-franja span { font-size: 12px; color: var(--ios-suave); }
+  .dova-ios-franja strong { font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dova-ios-franja strong.ok { color: var(--mec-primario); }
+  .dova-ios-franja strong.aviso { color: var(--ios-ambar); }
+  .dova-inicio-cols { display: block !important; }
+  .dova-hoy-proximo { display: block !important; margin-bottom: 4px; }
+  .dova-hoy-proximo .dova-ios-grupo { margin-top: 0 !important; }
+  .dova-hoy-proximo-cab { display: flex; gap: 14px; align-items: flex-start; }
+  .dova-hoy-proximo-cab > span { display: flex; flex-direction: column; min-width: 0; }
+  .dova-hoy-proximo-cab strong { font-size: 17px; }
+  .dova-hoy-proximo-hora { font-size: 22px !important; color: var(--mec-primario); }
+  .dova-hoy-proximo-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .dova-hoy-proximo-acc > :only-child { grid-column: 1 / -1; }
+  .dova-hoy-proximo-acc a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .dova-hoy-lista, .dova-atender-lista { background: var(--ios-card); border-radius: 12px; overflow: hidden; margin: 0; padding: 0; }
+  .dova-hoy-fila, .dova-atender-fila { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: inset 0 -.5px 0 var(--ios-linea) !important; padding: 11px 16px !important; min-height: 52px; }
+  .dova-hoy-lista li:last-child .dova-hoy-fila, .dova-atender-lista li:last-child .dova-atender-fila { box-shadow: none !important; }
+  .dova-hoy-fila.proximo { border-left: 0 !important; }
+  .dova-hoy-estado { padding: 3px 9px; border-radius: 11px; background: var(--ios-relleno); color: var(--ink-soft) !important; font-size: 11.5px !important; font-weight: 600; white-space: nowrap; }
+  .dova-hoy-fila.proximo .dova-hoy-estado { background: var(--ios-verde-suave); color: var(--mec-primario) !important; }
+  .dova-atender-fila[data-nivel] { border-left: 0 !important; }
+  .dova-atender-fila[data-nivel="urgente"] .dova-atender-n, .dova-atender-fila[data-nivel="aviso"] .dova-atender-n { color: var(--ios-ambar) !important; }
+  .dova-inicio-marca, .dova-puesta { display: none !important; }
+  .dova-inicio .dova-btn-link[data-hoy-agenda] { display: block; margin: 8px 4px 0; }
+}
+
+/* ---- Pacientes: lista con iniciales ---- */
+.dova-pac-av { display: none; }
+@media (max-width: 768px) {
+  .dova-main .dova-toolbar:has(#pacientes-buscar) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dova-main .dova-toolbar #pacientes-buscar { flex: 1 1 100%; order: -2; }
+  #btn-nuevo-paciente { order: -3; position: absolute; top: 14px; right: 16px; min-height: 34px !important; padding: 0 14px; border-radius: 17px !important; font-size: 14px !important; }
+  #btn-importar-pacientes { display: none; }
+  #btn-ver-eliminados { min-height: 32px !important; padding: 0 12px; border-radius: 16px !important; font-size: 13px !important; background: var(--ios-card) !important; color: var(--ink) !important; }
+  .dova-main:has(#pacientes-buscar) { position: relative; }
+  .dova-pac-tabla tr { position: relative; display: grid !important; grid-template-columns: 40px minmax(0, 1fr) 14px; grid-template-areas: "av nom ch" "av sub ch"; column-gap: 12px; row-gap: 0; align-items: center; padding: 10px 16px !important; }
+  .dova-pac-tabla tr::after { content: '›'; grid-area: ch; align-self: center; font-size: 22px; color: var(--ios-chev); }
+  .dova-pac-tabla td { padding: 0 !important; display: block !important; }
+  .dova-pac-tabla td::before { content: none !important; }
+  .dova-pac-tabla td.dova-pac-nombre { grid-area: nom; display: contents !important; }
+  .dova-pac-av { display: grid; grid-area: av; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ios-verde-suave); color: var(--mec-primario); font-size: 14px; font-weight: 700; }
+  .dova-pac-tabla td.dova-pac-nombre > span:last-child { grid-area: nom; font-size: 16px; font-weight: 600; }
+  .dova-pac-tabla td:nth-child(2) { grid-area: sub; font-size: 13px; color: var(--ios-suave); }
+  .dova-pac-tabla td:nth-child(2)::after { content: ''; }
+  .dova-pac-tabla td:nth-child(3) { display: none !important; }
+  .dova-pac-tabla td.dova-acciones-fila { position: static; }
+  .dova-pac-tabla td.dova-acciones-fila [data-ver-paciente], .dova-pac-tabla td.dova-acciones-fila [data-restaurar-paciente] { position: absolute; inset: 0; z-index: 1; opacity: 0; }
+  .dova-pac-tabla td.dova-acciones-fila [data-eliminar-paciente] { display: none; }
+  .dova-pac-tabla tr:has(td[colspan]) { display: block !important; }
+  .dova-pac-tabla tr:has(td[colspan])::after { content: none; }
+}
+
+/* ---- Ficha del paciente: cabecera centrada y accesos rápidos ---- */
+@media (max-width: 768px) {
+  [data-volver-pacientes] { display: none !important; }
+  .dova-ficha-header { display: flex !important; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+  .dova-ficha-header > div:first-child { display: flex; flex-direction: column; align-items: center; }
+  .dova-ficha-av { display: grid !important; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--ios-verde-suave); color: var(--mec-primario); font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .dova-ficha-header .dova-view-title { font-size: 24px !important; margin: 0 0 2px !important; }
+  .dova-ficha-header .dova-subtitulo { color: var(--ios-suave); font-size: 13px; margin: 0; }
+  .dova-ficha-rapidas { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .dova-ficha-rapidas > * { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; border-radius: 12px; background: var(--ios-card); color: var(--mec-primario); font: 600 12px var(--fuente); text-decoration: none; cursor: pointer; }
+  .dova-ficha-rapidas .dova-ico { color: var(--mec-primario); }
+  .dova-ficha-acciones { width: 100%; display: grid !important; gap: 8px; }
+  #ficha-tabs { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 0 !important; padding: 2px !important; margin: 14px 0 12px !important; background: var(--ios-relleno); border: 0 !important; border-radius: 9px; scrollbar-width: none; }
+  #ficha-tabs .dova-tab { flex: 0 0 auto; border: 0 !important; border-radius: 7px !important; background: none !important; padding: 6px 12px !important; font-size: 13px !important; color: var(--ink) !important; white-space: nowrap; }
+  #ficha-tabs .dova-tab.activo { background: var(--ios-card) !important; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  #ficha-tabs .dova-tab.activo::after { display: none !important; }
+}
+
+/* ---- Agenda en el celular: semana arriba y el día como lista ---- */
+@media (max-width: 768px) {
+  .dova-op-toolbar [data-vista="mes"], .dova-op-toolbar [data-imprimir-agenda], .dova-op-toolbar [data-mover], .dova-op-toolbar [data-hoy] { display: none !important; }
+  .dova-op-toolbar .dova-cal-vistas { width: 100%; display: grid !important; grid-template-columns: repeat(3, 1fr); }
+  .dova-op-toolbar [data-nuevo-turno] { position: absolute; top: 14px; right: 16px; min-height: 34px !important; padding: 0 14px; border-radius: 17px !important; font-size: 14px !important; }
+  .dova-main:has([data-nuevo-turno]) { position: relative; }
+  .dova-op-toolbar .dova-op-nav { flex-wrap: wrap; gap: 8px; }
+  .dova-op-toolbar .dova-op-nav > select, .dova-op-toolbar [data-fecha] { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .dova-dia-semana { display: grid; grid-template-columns: repeat(7, 1fr); margin: 4px 0 10px; }
+  .dova-dia-semana button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+  .dova-dia-semana span { font-size: 12px; color: var(--ios-suave); }
+  .dova-dia-semana b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 17px; font-weight: 400; }
+  .dova-dia-semana button.hoy b { color: var(--mec-primario); font-weight: 700; }
+  .dova-dia-semana button.activo b { background: var(--mec-primario); color: #FFFFFF; font-weight: 700; }
+  .dova-dia-lista { display: flex; flex-direction: column; gap: 8px; }
+  .dova-dia-fila { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 6px; align-items: start; }
+  .dova-dia-hora { font-size: 12px; color: var(--ios-suave); padding-top: 9px; }
+  .dova-dia-turno { position: relative; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px 10px 16px; border: 0; border-radius: 10px; background: var(--ios-card); color: var(--ink); cursor: pointer; overflow: hidden; }
+  .dova-dia-turno::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--mec-primario)); }
+  .dova-dia-turno strong { font-size: 15px; padding-right: 76px; }
+  .dova-dia-turno span { font-size: 12px; color: var(--ios-suave); }
+  .dova-dia-turno em { position: absolute; top: 9px; right: 10px; font-style: normal; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 11px; background: var(--ios-verde-suave); color: var(--mec-primario); }
+  .dova-dia-turno.dova-cal-cancelado, .dova-dia-turno.dova-cal-no_asistio { opacity: .55; }
+  .dova-dia-libre { grid-column: 2; width: 100%; padding: 11px 12px; border: 1.5px dashed var(--ios-chev); border-radius: 10px; background: none; color: var(--ios-suave); font: 12px var(--fuente); text-align: left; cursor: pointer; }
+  .dova-dia-ahora { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 6px; }
+  .dova-dia-ahora span { font-size: 12px; font-weight: 700; color: var(--mec-primario); }
+  .dova-dia-ahora i { position: relative; height: 1.5px; background: var(--mec-primario); }
+  .dova-dia-ahora i::before { content: ''; position: absolute; left: -4px; top: -3.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--mec-primario); }
+  .dova-cal-cabecera .dova-section-title { margin-top: 6px !important; }
+}
+
+/* ---- «Más» en el celular: el menú como hoja con listas agrupadas ---- */
+@media (max-width: 768px) {
+  .win-inicio { background: var(--ios-fondo) !important; }
+  body.ios-menu .win-inicio-buscar input { border: 0 !important; border-radius: 10px !important; background: var(--ios-relleno) !important; height: 38px; }
+  body.ios-menu .win-inicio-pie { background: var(--ios-card); margin: 0 14px 12px; border-radius: 12px; border: 0 !important; }
+}
+@media (max-width: 768px) {
+  .dova-inicio-hoy > .dova-section-title { display: none; }
+  .dova-ios-grupo.dova-solo-movil { display: block !important; }
+  .dova-pac-tabla td:nth-child(2)::before { content: 'C.I. ' !important; display: inline !important; font: inherit !important; color: inherit !important; }
+  .dova-ficha-acciones .dova-btn-peligro { min-height: 36px !important; background: none !important; font-weight: 400 !important; font-size: 14px !important; }
+}
+@media (max-width: 768px) { .dova-hoy-proximo { margin-top: 18px; } }

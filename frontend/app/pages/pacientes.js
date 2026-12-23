@@ -16,7 +16,7 @@ const DovaPacientes = (() => {
         ${DOVA.tienePermiso('pacientes.create') ? '<button id="btn-nuevo-paciente" class="dova-btn-primary">+ Nuevo paciente</button>' : ''}
       </div>
       <p class="dova-nota" id="pacientes-aviso" hidden></p>
-      <table class="dova-tabla">
+      <table class="dova-tabla dova-pac-tabla">
         <thead><tr><th>Nombre</th><th>C.I.</th><th>Teléfono</th><th>Acciones</th></tr></thead>
         <tbody id="pacientes-tbody">${filasPacientes(items, false)}</tbody>
       </table>
@@ -28,7 +28,7 @@ const DovaPacientes = (() => {
     const puedeBorrar = DOVA.tienePermiso('pacientes.delete');
     return (items || []).map((p) => `
             <tr>
-              <td>${esc(p.nombre)} ${esc(p.apellido)}</td>
+              <td class="dova-pac-nombre"><span class="dova-pac-av" aria-hidden="true">${esc(`${String(p.nombre || '').trim().charAt(0)}${String(p.apellido || '').trim().charAt(0)}`.toUpperCase())}</span><span>${esc(p.nombre)} ${esc(p.apellido)}</span></td>
               <td>${esc(p.ci || '-')}</td>
               <td>${esc(p.telefono || '-')}</td>
               <td class="dova-acciones-fila">${eliminados
