@@ -32,7 +32,7 @@ async function configuracion(clinicaId) {
   const c = r.rows[0];
   if (!c) throw new ApiError(404, 'Clínica no encontrada');
   return {
-    whatsappConectado: whatsapp.configurado(),
+    whatsappConectado: whatsapp.configurado(clinicaId),
     plantilla: whatsapp.cfg().plantilla,
     automatico: c.recordatorio_auto, hora: c.recordatorio_hora, dias: c.recordatorio_dias,
     ejemplo: textoRecordatorio({ nombre: 'Ana', clinica: c.nombre, fecha: sumarDias(hoyIso(), c.recordatorio_dias), hora: '09:30', odontologo: 'Dra. Pérez', enlace: `${urlPublica()}/web/mi-turno.html#t=…` }),
@@ -99,12 +99,12 @@ async function listar(clinicaId, fecha, actor = null, { soloMios = false } = {})
                            FROM recordatorios_envios e WHERE e.turno_id=t.id AND e.tipo='turno') e ON true
      WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado IN ('reservado','confirmado') AND ($3::int IS NULL OR t.odontologo_id=$3::int)
      ORDER BY t.hora_inicio`, [clinicaId, f, filtroOdo]);
-  return { fecha: f, whatsappConectado: whatsapp.configurado(), turnos: r.rows.map((t) => ({
+  return { fecha: f, whatsappConectado: whatsapp.configurado(clinicaId), turnos: r.rows.map((t) => ({
     id: t.id, fecha: t.fecha, hora: t.hora, estado: t.estado, confirmacion: t.confirmacion, paciente_id: t.paciente_id, nombre: t.nombre, apellido: t.apellido,
     odontologo_nombre: t.odontologo_nombre, envio: t.envio_estado ? { estado: t.envio_estado, error: t.envio_error, canal: t.envio_canal, respuesta: t.envio_respuesta, en: t.envio_en } : null,
     noEnviable: motivoNoEnviable(t),
     odontologo_id: t.odontologo_id,
-    remitente: t.envio_remitente || (whatsapp.configurado() ? remitenteApi(t).nombre : (t.odo_wa_numero ? `Celular de ${t.odontologo_nombre} (${t.odo_wa_numero})` : 'WhatsApp de la recepción')),
+    remitente: t.envio_remitente || (whatsapp.configurado(clinicaId) ? remitenteApi(t).nombre : (t.odo_wa_numero ? `Celular de ${t.odontologo_nombre} (${t.odo_wa_numero})` : 'WhatsApp de la recepción')),
   })), soloMios: filtroOdo !== null };
 }
 
@@ -132,7 +132,7 @@ async function registrarComunicacion(t, contenido, usuarioId, resultado = 'envia
 async function enviarPorApi(t, { automatico = false, usuarioId = null, reintentar = false } = {}) {
   const motivo = motivoNoEnviable(t);
   if (motivo) throw new ApiError(409, motivo);
-  if (!whatsapp.configurado()) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
+  if (!whatsapp.configurado(t.clinica_id)) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
   const envioId = await reservarEnvio(t, { canal: 'whatsapp_api', automatico, usuarioId, reintentar });
   if (!envioId) throw new ApiError(409, 'Ese recordatorio ya se envió');
   const enlace = await crearEnlace(t);
@@ -141,7 +141,7 @@ async function enviarPorApi(t, { automatico = false, usuarioId = null, reintenta
   const valores = [t.nombre, t.clinica_nombre, nombreDia(t.fecha), t.hora, enlace];
   try {
     const rem = remitenteApi(t);
-    const id = await whatsapp.enviarPlantilla(tel, valores, { numeroId: rem.numeroId });
+    const id = await whatsapp.enviarPlantilla(tel, valores, { numeroId: rem.numeroId, clinicaId: t.clinica_id });
     await query("UPDATE recordatorios_envios SET estado='enviado', proveedor_id=$2, remitente=$3, actualizado_en=now() WHERE id=$1", [envioId, id, rem.nombre.slice(0, 120)]);
     await registrarComunicacion(t, textoRecordatorio({ nombre: t.nombre, clinica: t.clinica_nombre, fecha: t.fecha, hora: t.hora, odontologo: t.odontologo_nombre, enlace: '(enlace privado)' }), usuarioId);
     return { ok: true, estado: 'enviado' };
@@ -177,7 +177,7 @@ async function remitentes(clinicaId) {
   const r = await query(`SELECT o.id, o.nombre, o.whatsapp_numero, o.whatsapp_phone_id, o.whatsapp_envia,
       (SELECT u.nombre FROM usuarios u WHERE u.odontologo_id=o.id AND u.activo AND u.eliminado_en IS NULL LIMIT 1) AS usuario
     FROM odontologos o WHERE o.clinica_id=$1 AND o.activo ORDER BY o.nombre`, [clinicaId]);
-  return { whatsappConectado: whatsapp.configurado(), odontologos: r.rows };
+  return { whatsappConectado: whatsapp.configurado(clinicaId), odontologos: r.rows };
 }
 async function guardarRemitente(clinicaId, odontologoId, d, actor) {
   const o = await query('SELECT id, nombre FROM odontologos WHERE clinica_id=$1 AND id=$2', [clinicaId, Number(odontologoId)]);
@@ -204,7 +204,7 @@ async function miWhatsapp(clinicaId, actor) {
   if (!actor.odontologoId) throw new ApiError(404, 'Tu usuario no está vinculado a un odontólogo');
   const r = await query('SELECT id, nombre, whatsapp_numero, whatsapp_envia, (whatsapp_phone_id IS NOT NULL) AS conectado FROM odontologos WHERE clinica_id=$1 AND id=$2', [clinicaId, Number(actor.odontologoId)]);
   if (!r.rowCount) throw new ApiError(404, 'Odontólogo no encontrado');
-  return { ...r.rows[0], whatsappConectado: whatsapp.configurado() };
+  return { ...r.rows[0], whatsappConectado: whatsapp.configurado(clinicaId) };
 }
 async function guardarMiWhatsapp(clinicaId, actor, d) {
   if (!actor.odontologoId) throw new ApiError(404, 'Tu usuario no está vinculado a un odontólogo');
@@ -225,7 +225,7 @@ async function guardarMiWhatsapp(clinicaId, actor, d) {
 /* ------------------------------------------------------------ automático */
 let corriendo = false;
 async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
-  if (corriendo || !whatsapp.configurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.configurado() ? 'sin_whatsapp' : 'en_curso' };
+  if (corriendo || !whatsapp.algunoConfigurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.algunoConfigurado() ? 'sin_whatsapp' : 'en_curso' };
   corriendo = true;
   let enviados = 0; let fallidos = 0;
   try {
@@ -241,6 +241,7 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
         if (!ignorarHora && hora < c.recordatorio_hora) continue;
         // Nunca de noche: si el servidor estuvo dormido, no se manda después de las 21 h.
         if (!ignorarHora && hora >= 21) continue;
+        if (!whatsapp.configurado(c.id)) continue;
         const fecha = sumarDias(hoyIso(), c.recordatorio_dias);
         const pend = await query(`${SELECT_TURNO} WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado IN ('reservado','confirmado') AND t.confirmacion <> 'confirmado'
             AND NOT EXISTS (SELECT 1 FROM recordatorios_envios e WHERE e.turno_id=t.id AND e.tipo='turno') ORDER BY t.hora_inicio LIMIT 300`, [c.id, fecha]);

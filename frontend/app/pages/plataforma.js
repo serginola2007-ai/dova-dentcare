@@ -223,6 +223,10 @@ const DovaPlataforma = (() => {
         ${d.usuarios.map((u) => `<tr><td>${esc(u.nombre)}${u.principal ? ' <span class="dova-etiqueta">Administrador principal</span>' : ''}</td><td><code>${esc(u.usuario)}</code></td><td>${esc(u.rol || '-')}</td><td>${esc(fmtFH(u.ultimoIngreso))}</td>
           <td>${u.activo ? (u.debeCambiarClave ? X.badge('Tiene que cambiar la clave', 'atencion') : X.badge('Activo', 'ok')) : X.badge('Inactivo', 'info')}</td></tr>`).join('')}
       </tbody></table></div>
+      <h3 class="dova-section-title">Configuración de la clínica</h3>
+      <div class="dova-plat-soporte">
+        <div><strong>Nombre, logo, colores, contacto e integraciones</strong><p class="dova-nota">Lo mismo que ve la clínica en su Configuración, más sus propias claves de WhatsApp Business y Pagopar.</p><button type="button" class="dova-btn-primary" data-acc="config">Editar configuración</button></div>
+      </div>
       <h3 class="dova-section-title">Soporte</h3>
       <div class="dova-plat-soporte">
         <div><strong>Nueva contraseña para el administrador</strong><p class="dova-nota">Si se olvidó la clave. Genera una temporal, cierra sus sesiones y le pide cambiarla al entrar.</p><button type="button" class="dova-btn-secundario" data-acc="clave">Generar contraseña</button></div>
@@ -243,6 +247,7 @@ const DovaPlataforma = (() => {
     const acciones = {
       ingresar: () => DovaSoporte.ingresar(d),
       datos: () => editarDatos(d, recargar),
+      config: () => configuracionClinica(c, id, d.nombre, () => ficha(c, id, cat, volver)),
       plan: () => editarPlan(d, cat, recargar),
       pagos: () => pagos(d, recargar),
       demo: () => demo(d, recargar),
@@ -252,6 +257,126 @@ const DovaPlataforma = (() => {
       sesiones: () => cerrarSesiones(d, recargar),
     };
     c.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', () => acciones[b.dataset.acc]()));
+  }
+
+  // ---------------- Configuración de una clínica (datos, logo, integraciones) ----------------
+  async function configuracionClinica(c, id, nombre, volverFicha) {
+    c.innerHTML = '<div class="dova-cargando">Cargando…</div>';
+    let cfg;
+    try { cfg = await DOVA.get(`/plataforma/clinicas/${id}/configuracion`); } catch (e) { c.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; return; }
+    c.innerHTML = `<div class="dova-plat-ficha">
+      <p><button type="button" class="dova-btn-link" data-plat-volver>← Volver a ${esc(nombre)}</button></p>
+      <h3 class="dova-plat-ficha-titulo">Configuración de ${esc(cfg.datos.nombre)}</h3>
+      <div data-cfg-subs></div></div>`;
+    c.querySelector('[data-plat-volver]').addEventListener('click', () => volverFicha());
+    const recargar = (sub) => configuracionClinica(c, id, nombre, volverFicha).then(() => { const b = c.querySelector(`[data-cfg-subs] .dova-ext-subtab[data-subtab="${sub}"]`); if (b) b.click(); });
+    X.subPestanas(c.querySelector('[data-cfg-subs]'), [
+      { id: 'datos', texto: 'Datos y colores', render: (p) => cfgDatos(p, id, cfg) },
+      { id: 'logo', texto: 'Logo', render: (p) => cfgLogo(p, id, cfg, () => recargar('logo')) },
+      { id: 'integraciones', texto: 'Integraciones', render: (p) => cfgIntegraciones(p, id, cfg, () => recargar('integraciones')) },
+    ]);
+  }
+
+  const CAMPOS_CFG = [
+    ['nombre', 'Nombre de la clínica', 'text', 150, true], ['ruc', 'RUC', 'text', 40], ['direccion', 'Dirección', 'text', 300],
+    ['telefono', 'Teléfono', 'tel', 40], ['whatsapp', 'WhatsApp', 'tel', 40], ['email', 'Correo', 'email', 150],
+    ['sitio_web', 'Sitio web', 'url', 300], ['instagram', 'Instagram', 'text', 300], ['facebook', 'Facebook', 'text', 300],
+    ['horario_atencion', 'Horario de atención', 'text', 500], ['moneda', 'Moneda', 'text', 10],
+  ];
+  function cfgDatos(p, id, cfg) {
+    const d = cfg.datos;
+    const campo = ([k, t, tipo, max, req]) => `<div class="dova-ext-campo"><label for="cfg-${k}">${t}</label><input id="cfg-${k}" name="${k}" type="${tipo}" maxlength="${max}" ${req ? 'required' : ''} value="${esc(d[k] || '')}" /></div>`;
+    const color = (k, t) => `<div class="dova-ext-campo"><label for="cfg-${k}">${t}</label><input id="cfg-${k}" name="${k}" type="color" value="${/^#[0-9a-fA-F]{6}$/.test(d[k] || '') ? esc(d[k]) : '#3E7C62'}" /></div>`;
+    p.innerHTML = `<form class="dova-ext-modal-form dova-plat-cfg">
+      <div class="dova-ext-form-grid">${CAMPOS_CFG.map(campo).join('')}${color('color_primario', 'Color principal')}${color('color_secundario', 'Color secundario')}</div>
+      <label class="dova-ext-check"><input type="checkbox" name="actualizarWeb" /> Usar también estos datos de contacto en la página web de la clínica</label>
+      <div class="dova-ext-toolbar-botones"><button type="submit" class="dova-btn-primary">Guardar</button></div></form>`;
+    const form = p.querySelector('form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cuerpo = {};
+      for (const [k] of CAMPOS_CFG) cuerpo[k] = form.elements[k].value.trim();
+      cuerpo.color_primario = form.elements.color_primario.value; cuerpo.color_secundario = form.elements.color_secundario.value;
+      cuerpo.actualizarWeb = form.elements.actualizarWeb.checked;
+      try { const r = await DOVA.put(`/plataforma/clinicas/${id}/configuracion/datos`, cuerpo); Object.assign(cfg, r); toast('Datos guardados', 'ok'); } catch (ex) { toast(ex.message, 'error'); }
+    });
+  }
+
+  async function cfgLogo(p, id, cfg, recargar) {
+    p.innerHTML = `<div class="dova-plat-cfg">
+      <p class="dova-nota">Es el logo de los comprobantes y de la página web de la clínica. PNG o JPG de hasta 500 KB.</p>
+      <div class="dova-plat-logo">${cfg.tieneLogo ? '<img data-cfg-logo alt="Logo actual" />' : '<span class="dova-nota">Sin logo cargado.</span>'}</div>
+      <div class="dova-ext-toolbar-botones">
+        <input type="file" accept="image/png,image/jpeg" data-cfg-archivo hidden />
+        <button type="button" class="dova-btn-primary" data-cfg-subir>${cfg.tieneLogo ? 'Cambiar logo' : 'Subir logo'}</button>
+        ${cfg.tieneLogo ? '<button type="button" class="dova-btn-secundario" data-cfg-quitar>Quitar logo</button>' : ''}
+      </div></div>`;
+    if (cfg.tieneLogo) {
+      try { const r = await DOVA.request(`/plataforma/clinicas/${id}/configuracion/logo`, { raw: true }); if (r.ok) p.querySelector('[data-cfg-logo]').src = URL.createObjectURL(await r.blob()); } catch (_e) { /* */ }
+    }
+    const archivo = p.querySelector('[data-cfg-archivo]');
+    p.querySelector('[data-cfg-subir]').addEventListener('click', () => archivo.click());
+    archivo.addEventListener('change', async () => {
+      if (!archivo.files[0]) return;
+      const datos = new FormData(); datos.append('logo', archivo.files[0]);
+      try { await DOVA.postForm(`/plataforma/clinicas/${id}/configuracion/logo`, datos); toast('Logo guardado', 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); }
+    });
+    const q = p.querySelector('[data-cfg-quitar]');
+    if (q) q.addEventListener('click', async () => { try { await DOVA.del(`/plataforma/clinicas/${id}/configuracion/logo`); toast('Logo quitado', 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); } });
+  }
+
+  function cfgIntegraciones(p, id, cfg, recargar) {
+    const w = cfg.whatsapp; const pp = cfg.pagopar;
+    const estado = (propia, servidor) => (propia ? X.badge('Usa sus propias claves', 'ok') : servidor ? X.badge('Usa las del servidor de DOVA', 'info') : X.badge('Sin conectar', 'atencion'));
+    p.innerHTML = `<div class="dova-plat-cfg">
+      <p class="dova-nota">Si la clínica tiene sus propias cuentas, cargalas acá. Si no, usa las del servidor de DOVA. Los tokens y claves privadas se guardan cifrados y no se vuelven a mostrar: dejá el campo vacío para conservar el que ya está.</p>
+      <h4 class="dova-section-title">WhatsApp Business ${estado(w.propia, w.servidor)}</h4>
+      ${w.secretoIlegible ? '<p class="dova-error-text">El token guardado no se puede leer (cambió la clave del servidor). Volvé a cargarlo.</p>' : ''}
+      <form data-cfg-wa class="dova-ext-modal-form">
+        <div class="dova-ext-form-grid">
+          <div class="dova-ext-campo"><label for="cfg-wa-num">Identificador del número (Phone number ID)</label><input id="cfg-wa-num" name="numeroId" inputmode="numeric" maxlength="30" value="${esc(w.numeroId)}" placeholder="Ej.: 109876543210987" /></div>
+          <div class="dova-ext-campo"><label for="cfg-wa-idioma">Idioma de las plantillas</label><input id="cfg-wa-idioma" name="idioma" maxlength="10" value="${esc(w.idioma)}" placeholder="es" /></div>
+        </div>
+        <div class="dova-ext-campo"><label for="cfg-wa-token">Token de acceso permanente</label><input id="cfg-wa-token" name="token" type="password" autocomplete="new-password" placeholder="${w.token ? `Guardado (${esc(w.token)}). Dejalo vacío para conservarlo` : 'Pegá el token del usuario del sistema de Meta'}" /></div>
+        <div class="dova-ext-toolbar-botones">
+          <button type="submit" class="dova-btn-primary">Guardar WhatsApp</button>
+          ${w.propia || w.servidor ? '<button type="button" class="dova-btn-secundario" data-cfg-probar>Probar conexión</button>' : ''}
+          ${w.propia ? '<button type="button" class="dova-btn-secundario" data-cfg-quitar-wa>Usar las del servidor</button>' : ''}
+        </div>
+      </form>
+      <h4 class="dova-section-title">Pagopar (cobro online) ${estado(pp.propia, pp.servidor)}</h4>
+      ${pp.secretoIlegible ? '<p class="dova-error-text">La clave privada guardada no se puede leer (cambió la clave del servidor). Volvé a cargarla.</p>' : ''}
+      <form data-cfg-pp class="dova-ext-modal-form">
+        <div class="dova-ext-form-grid">
+          <div class="dova-ext-campo"><label for="cfg-pp-pub">Clave pública</label><input id="cfg-pp-pub" name="publica" maxlength="200" value="${esc(pp.publica)}" /></div>
+          <div class="dova-ext-campo"><label for="cfg-pp-priv">Clave privada</label><input id="cfg-pp-priv" name="privada" type="password" autocomplete="new-password" placeholder="${pp.privada ? `Guardada (${esc(pp.privada)})` : 'Clave privada del comercio'}" /></div>
+        </div>
+        <p class="dova-nota">En el panel de Pagopar, la URL de respuesta es <code>${esc(location.origin)}/api/cobro-online/aviso/pagopar</code>.</p>
+        <div class="dova-ext-toolbar-botones">
+          <button type="submit" class="dova-btn-primary">Guardar Pagopar</button>
+          ${pp.propia ? '<button type="button" class="dova-btn-secundario" data-cfg-quitar-pp>Usar las del servidor</button>' : ''}
+        </div>
+      </form></div>`;
+    const guardar = async (cuerpo, ok) => {
+      try { await DOVA.put(`/plataforma/clinicas/${id}/configuracion/integraciones`, cuerpo); toast(ok, 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); }
+    };
+    const fw = p.querySelector('[data-cfg-wa]');
+    fw.addEventListener('submit', (e) => { e.preventDefault(); guardar({ whatsapp: { numeroId: fw.elements.numeroId.value.trim(), idioma: fw.elements.idioma.value.trim(), token: fw.elements.token.value.trim() } }, 'WhatsApp guardado'); });
+    const fp = p.querySelector('[data-cfg-pp]');
+    fp.addEventListener('submit', (e) => { e.preventDefault(); guardar({ pagopar: { publica: fp.elements.publica.value.trim(), privada: fp.elements.privada.value.trim() } }, 'Pagopar guardado'); });
+    const qw = p.querySelector('[data-cfg-quitar-wa]'); if (qw) qw.addEventListener('click', () => guardar({ whatsapp: { quitar: true } }, 'Ahora usa el WhatsApp del servidor'));
+    const qp = p.querySelector('[data-cfg-quitar-pp]'); if (qp) qp.addEventListener('click', () => guardar({ pagopar: { quitar: true } }, 'Ahora usa el Pagopar del servidor'));
+    const pr = p.querySelector('[data-cfg-probar]');
+    if (pr) {
+      pr.addEventListener('click', async () => {
+        pr.disabled = true; pr.textContent = 'Probando…';
+        try {
+          const r = await DOVA.post(`/plataforma/clinicas/${id}/configuracion/probar-whatsapp`, {});
+          toast(r.ok ? `Conectado${r.numero ? `: ${r.numero}` : ''}${r.nombre ? ` (${r.nombre})` : ''}` : `No conecta: ${r.error}`, r.ok ? 'ok' : 'error');
+        } catch (e) { toast(e.message, 'error'); }
+        pr.disabled = false; pr.textContent = 'Probar conexión';
+      });
+    }
   }
 
   function editarDatos(d, recargar) {

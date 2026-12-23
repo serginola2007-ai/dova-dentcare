@@ -44,7 +44,7 @@ async function cfgClinica(clinicaId) {
 async function configuracion(clinicaId) {
   const c = await cfgClinica(clinicaId);
   return {
-    whatsappConectado: whatsapp.configurado(),
+    whatsappConectado: whatsapp.configurado(clinicaId),
     plantillas: { pago: whatsapp.cfg().plantillaPago, presupuesto: whatsapp.cfg().plantillaPresupuesto },
     automatico: c.cobranza_auto, hora: c.cobranza_hora, diasAntes: c.cobranza_dias_antes, repetirDias: c.cobranza_repetir_dias,
     maxAvisos: c.cobranza_max_avisos, presupuestos: c.presupuesto_seguimiento, presupuestoDias: c.presupuesto_dias,
@@ -196,7 +196,7 @@ async function listar(clinicaId, { soloHoy } = {}) {
   let la = ats.map((x) => ({ ...fmt(x, etapaAtencion(x, c, hoy), 'atencion'), monto: x.monto, fecha: x.fecha, cantidad: x.cantidad, detalle: x.detalle.slice(0, 3), diasAtraso: Math.max(0, diasEntre(x.vencimiento, hoy)), enRevision: x.en_revision }))
     .sort((a, b) => b.diasAtraso - a.diasAtraso);
   if (soloHoy) { lc = lc.filter((x) => x.toca); lp = lp.filter((x) => x.toca); la = la.filter((x) => x.toca); }
-  return { whatsappConectado: whatsapp.configurado(), automatico: c.cobranza_auto, cuotas: lc, presupuestos: lp, atenciones: la, tocanHoy: lc.filter((x) => x.toca).length + lp.filter((x) => x.toca).length + la.filter((x) => x.toca).length };
+  return { whatsappConectado: whatsapp.configurado(clinicaId), automatico: c.cobranza_auto, cuotas: lc, presupuestos: lp, atenciones: la, tocanHoy: lc.filter((x) => x.toca).length + lp.filter((x) => x.toca).length + la.filter((x) => x.toca).length };
 }
 
 /* ------------------------------------------------------------ enlace privado */
@@ -262,7 +262,7 @@ function textoDe(x, tipo, enlace) {
 async function enviarPorApi(x, tipo, { automatico = false, usuarioId = null, manual = false } = {}) {
   const motivo = motivoNoEnviable(x);
   if (motivo) throw new ApiError(409, motivo);
-  if (!whatsapp.configurado()) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
+  if (!whatsapp.configurado(x.clinica_id)) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
   const c = await cfgClinica(x.clinica_id);
   const etapa = etapaDe(x, tipo, c, hoyIso(), { manual });
   const envioId = await reservarEnvio(x, tipo, etapa, { canal: 'whatsapp_api', automatico, usuarioId });
@@ -271,7 +271,7 @@ async function enviarPorApi(x, tipo, { automatico = false, usuarioId = null, man
   const tel = normalizarTelefonoPy(x.whatsapp || x.telefono);
   const detalle = tipo === 'cuota' ? detalleCuota(x, x.vencimiento < hoyIso()) : tipo === 'atencion' ? detalleAtencion(x) : detallePresupuesto(x);
   try {
-    const id = await whatsapp.enviarPlantilla(tel, [x.nombre, x.clinica_nombre, detalle, enlace], { plantilla: tipo === 'presupuesto' ? whatsapp.cfg().plantillaPresupuesto : whatsapp.cfg().plantillaPago });
+    const id = await whatsapp.enviarPlantilla(tel, [x.nombre, x.clinica_nombre, detalle, enlace], { clinicaId: x.clinica_id, plantilla: tipo === 'presupuesto' ? whatsapp.cfg().plantillaPresupuesto : whatsapp.cfg().plantillaPago });
     await query("UPDATE cobranza_envios SET estado='enviado', proveedor_id=$2, remitente='Número de la clínica', actualizado_en=now() WHERE id=$1", [envioId, id]);
     await registrarComunicacion(x, tipo, textoDe(x, tipo, '(enlace privado)'), usuarioId);
     return { ok: true, estado: 'enviado', etapa };
@@ -306,7 +306,7 @@ async function enlaceManual(clinicaId, tipo, id, actor) {
 /* ------------------------------------------------------------ automático */
 let corriendo = false;
 async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
-  if (corriendo || !whatsapp.configurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.configurado() ? 'sin_whatsapp' : 'en_curso' };
+  if (corriendo || !whatsapp.algunoConfigurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.algunoConfigurado() ? 'sin_whatsapp' : 'en_curso' };
   corriendo = true;
   let enviadosN = 0; let fallidos = 0;
   try {
@@ -319,6 +319,7 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
       for (const c of require('../../config/planes').conModulo(clinicas.rows, 'whatsapp_auto')) {
         // A la hora elegida y nunca de noche (si el servidor estuvo dormido, no se manda tarde).
         if (!ignorarHora && (hora < c.cobranza_hora || hora >= 20)) continue;
+        if (!whatsapp.configurado(c.id)) continue;
         const l = await listar(c.id, { soloHoy: true });
         let fallC = 0;
         for (const x of [...l.cuotas, ...l.presupuestos, ...(l.atenciones || [])].slice(0, 300)) {

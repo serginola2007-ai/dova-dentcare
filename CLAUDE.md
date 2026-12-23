@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0067 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0068 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -170,6 +170,12 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Legales: política de privacidad y cláusula 13 del contrato describen este acceso.
 - DOVA no es una clínica (0067): la clínica técnica de la cuenta del proveedor tiene `clinicas.es_plataforma=true` (la migración y el seed la marcan) y no aparece en Plataforma (lista, resumen, cobros), ni se puede abrir, suspender, cargar demo o entrar como soporte (404). No se borran sus datos. `?modo=clinica` queda solo para las pruebas automáticas.
 - Pruebas: `tests/soporte.test.js` (28), `tests/ui-soporte.js` (16).
+
+## Configuración de cada clínica desde el panel (0068, 23/12/2026)
+- Plataforma → ficha → «Editar configuración» (`configuracionClinica` en `app/pages/plataforma.js`): pestañas Datos y colores (los mismos campos de `clinica.service.actualizar`), Logo (el de comprobantes y web, `facturacion_config.logo`) e Integraciones. Backend `modules/plataforma/configuracion.js`, rutas `/api/plataforma/clinicas/:id/configuracion[/datos|/logo|/integraciones|/probar-whatsapp]`; se audita en la clínica como «<nombre> (DOVA)».
+- Integraciones propias por clínica: tabla `clinica_integraciones` (token de WhatsApp y clave privada de Pagopar cifrados con `utils/secretos.js`, AES-256-GCM, clave `DOVA_CLAVE_SECRETOS` o derivada de `JWT_SECRET`). Nunca se devuelven: solo `••••••` + 4 últimos; campo vacío = conservar. `utils/integraciones.js` las tiene en memoria (`cargar()` al arrancar, `refrescar(cid)` al guardar).
+- `whatsapp.configurado(clinicaId)`, `enviarPlantilla(..., { clinicaId })` y `pagopar.*(…, clinicaId)` usan las de la clínica o, si no tiene, las del servidor. Los envíos automáticos saltan las clínicas sin WhatsApp (`algunoConfigurado()` para arrancar). Firma y verificación del webhook de Meta siguen siendo las del servidor. El aviso de Pagopar busca el pedido por `hash_pedido` y valida la firma con las claves de esa clínica.
+- Prueba: `tests/configuracion-clinicas.test.js` (23).
 
 ## Cobro online (0055)
 - `modules/cobro-online/` + `proveedores/pagopar.js`. El paciente toca "Pagar ahora" en Mi pago (`POST /api/web/publico/pago/:token/online`) → `cobros_online` + pedido en Pagopar. La pasarela avisa a `POST /api/cobro-online/aviso/pagopar` (público): se valida la firma y SIEMPRE se reconsulta el pedido a Pagopar (pagado y monto exacto) antes de registrar el pago con `pagos.service.crear` (cuota + caja + historial). Idempotente (candado + estado).

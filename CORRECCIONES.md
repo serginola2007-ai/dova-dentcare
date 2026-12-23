@@ -11,6 +11,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## Editar cada clínica desde el panel: datos, logo e integraciones (23/12/2026)
+- En la ficha de cada clínica del panel: «Editar configuración», con tres pestañas:
+  - Datos y colores: nombre, RUC, dirección, teléfonos, correo, web, redes, horario, moneda y colores (opcional: copiarlos a su página web).
+  - Logo: subir, cambiar o quitar (el de los comprobantes y la página web).
+  - Integraciones: WhatsApp Business y Pagopar propios de esa clínica, con «Probar conexión» para WhatsApp. Si no tiene propios, usa los del servidor de DOVA.
+- Los tokens y claves privadas se guardan cifrados y nunca se vuelven a mostrar (solo los últimos 4 caracteres). Todo queda en la auditoría de la clínica, sin los secretos.
+- Recordatorios, avisos de cobro, mensajes automáticos, resumen del día y cobro online usan ahora las credenciales de cada clínica.
+- Migración 0068. Pruebas: configuracion-clinicas 23/23, cobro-online 33/33, cobranza-atenciones 18/18; en recordatorios, cobranza, mensajes y resumen solo fallan los casos que dependen de usuarios de prueba o del correo que no están en esta base local.
+
 ## Clínicas ficticias para mostrar DOVA (23/12/2026)
 - Plataforma → Clínicas → «Clínicas ficticias»: crea 6 clínicas inventadas y completas (Asunción, Ciudad del Este, Encarnación, Luque, Fernando de la Mora y Lambaré), de 1 a 4 odontólogos y de 26 a 60 pacientes cada una, con agenda de las últimas 6 semanas y las próximas 2, cobros, cuotas, presupuestos, odontogramas, historia clínica, inventario y caja.
 - En el panel figuran como clientes con distintos planes y estados (al día, con deuda, en prueba) y la etiqueta «Ficticia». Se puede entrar a cada una para mostrarla por dentro.

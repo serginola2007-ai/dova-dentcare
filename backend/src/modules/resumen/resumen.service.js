@@ -29,7 +29,7 @@ async function configuracion(clinicaId) {
   const ult = (await query('SELECT fecha::text AS fecha, estado, canales, error, creado_en FROM resumenes_diarios WHERE clinica_id=$1 ORDER BY fecha DESC LIMIT 1', [clinicaId])).rows[0] || null;
   return {
     activo: c.resumen_activo, hora: c.resumen_hora, correos: c.resumen_correos || [], whatsapp: c.resumen_whatsapp || '',
-    correoConfigurado: correo.configurado(), whatsappConectado: whatsapp.configurado(), plantilla: PLANTILLA(), ultimo: ult,
+    correoConfigurado: correo.configurado(), whatsappConectado: whatsapp.configurado(clinicaId), plantilla: PLANTILLA(), ultimo: ult,
   };
 }
 async function guardarConfiguracion(clinicaId, d, actor) {
@@ -128,9 +128,9 @@ async function mandarA(clinicaId, d, cfg) {
     }
   }
   if (cfg.resumen_whatsapp) {
-    if (!whatsapp.configurado()) errores.push('whatsapp: WhatsApp Business no está conectado');
+    if (!whatsapp.configurado(clinicaId)) errores.push('whatsapp: WhatsApp Business no está conectado');
     else {
-      try { await whatsapp.enviarPlantilla(cfg.resumen_whatsapp, valoresPlantilla(d), { plantilla: PLANTILLA() }); canales.push('whatsapp'); } catch (e) { errores.push(`whatsapp: ${String(e.message).slice(0, 200)}`); }
+      try { await whatsapp.enviarPlantilla(cfg.resumen_whatsapp, valoresPlantilla(d), { plantilla: PLANTILLA(), clinicaId }); canales.push('whatsapp'); } catch (e) { errores.push(`whatsapp: ${String(e.message).slice(0, 200)}`); }
     }
   }
   return { canales, errores };
@@ -147,7 +147,7 @@ async function enviarAhora(clinicaId, actor) {
   [clinicaId, d.fecha, r.canales.length ? 'enviado' : 'fallo', r.canales.join(', ') || null, r.errores.join(' · ') || null, actor.id]);
   await auditoria.registrar({ clinicaId, usuarioId: actor.id, usuarioNombre: actor.nombre, accion: 'enviar_resumen_diario', modulo: 'clinica', detalle: { canales: r.canales, errores: r.errores } });
   // Si WhatsApp Business no está conectado, se puede mandar a mano desde el celular.
-  const manual = cfg.resumen_whatsapp && !whatsapp.configurado() ? enlaceWhatsapp(cfg.resumen_whatsapp, texto(d)) : null;
+  const manual = cfg.resumen_whatsapp && !whatsapp.configurado(clinicaId) ? enlaceWhatsapp(cfg.resumen_whatsapp, texto(d)) : null;
   return { ...r, whatsappManual: manual };
 }
 

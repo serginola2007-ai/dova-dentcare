@@ -8,11 +8,21 @@
      WHATSAPP_APP_SECRET       secreto de la app: firma de los avisos que manda Meta
      WHATSAPP_VERIFY_TOKEN     texto para verificar el webhook al configurarlo
      WHATSAPP_PLANTILLA_PAGO, WHATSAPP_PLANTILLA_PRESUPUESTO  plantillas de los avisos de cobro
+   Cada clínica puede tener su propio token y número (Plataforma → ficha → Integraciones,
+   utils/integraciones.js); si no, usa los del servidor. Firma y verificación del webhook
+   son siempre las de la app de DOVA (variables de entorno).
    Los mensajes que inicia la clínica tienen que usar una plantilla aprobada
    por Meta (ver docs/WHATSAPP.md). */
 const crypto = require('crypto');
 
-const cfg = () => ({
+const integraciones = require('./integraciones');
+
+const cfg = (clinicaId) => {
+  const propia = integraciones.de(clinicaId).wa;
+  const base = cfgServidor();
+  return propia ? { ...base, token: propia.token, numeroId: propia.numeroId, idioma: propia.idioma || base.idioma, propia: true } : base;
+};
+const cfgServidor = () => ({
   token: process.env.WHATSAPP_TOKEN || '',
   numeroId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
   plantilla: process.env.WHATSAPP_PLANTILLA || 'recordatorio_turno',
@@ -25,13 +35,16 @@ const cfg = () => ({
   plantillaPresupuesto: process.env.WHATSAPP_PLANTILLA_PRESUPUESTO || 'seguimiento_presupuesto',
 });
 
-function configurado() { const c = cfg(); return !!(c.token && c.numeroId); }
+// Con clinicaId: si ESA clínica puede mandar (propia o del servidor). Sin clinicaId: el servidor.
+function configurado(clinicaId) { const c = cfg(clinicaId); return !!(c.token && c.numeroId); }
+// Para los envíos automáticos: hay al menos una forma de mandar (servidor o alguna clínica).
+const algunoConfigurado = () => configurado() || integraciones.hayAlgunaWhatsapp();
 
 /* Envía la plantilla con sus valores ({{1}}, {{2}}…). Devuelve el id del
    mensaje que da Meta (sirve para seguir si se entregó y se leyó). */
-async function enviarPlantilla(telefono, valores, { numeroId, plantilla } = {}) {
-  const c = cfg();
-  if (!configurado()) throw new Error('WhatsApp no está configurado');
+async function enviarPlantilla(telefono, valores, { numeroId, plantilla, clinicaId } = {}) {
+  const c = cfg(clinicaId);
+  if (!c.token || !c.numeroId) throw new Error('WhatsApp no está configurado');
   // Números de la clínica de demostración (0900…): nunca se les manda nada.
   if (require('../modules/plataforma/demo').esTelefonoDemo(telefono)) throw new Error('Número de demostración: no se envían mensajes');
   // Número que envía: el del odontólogo (si está conectado) o el de la clínica.
@@ -64,7 +77,7 @@ async function enviarPlantilla(telefono, valores, { numeroId, plantilla } = {}) 
 
 // Firma de Meta: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(cuerpo crudo, app secret).
 function firmaValida(cuerpoCrudo, firma) {
-  const c = cfg();
+  const c = cfgServidor();
   if (!c.appSecret || !cuerpoCrudo || typeof firma !== 'string' || !firma.startsWith('sha256=')) return false;
   const esperado = Buffer.from(`sha256=${crypto.createHmac('sha256', c.appSecret).update(cuerpoCrudo).digest('hex')}`);
   const recibido = Buffer.from(firma);
@@ -72,10 +85,23 @@ function firmaValida(cuerpoCrudo, firma) {
 }
 
 function tokenVerificacionValido(t) {
-  const c = cfg();
+  const c = cfgServidor();
   if (!c.verifyToken || typeof t !== 'string') return false;
   const a = Buffer.from(c.verifyToken); const b = Buffer.from(t);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { configurado, enviarPlantilla, firmaValida, tokenVerificacionValido, cfg };
+/* Prueba la conexión: pide a Meta los datos del número (no manda mensajes).
+   `datos` permite probar un token/número antes de guardarlos. */
+async function probar(clinicaId, datos = null) {
+  const c = datos ? { ...cfgServidor(), ...datos } : cfg(clinicaId);
+  if (!c.token || !c.numeroId) return { ok: false, error: 'Falta el token o el número' };
+  try {
+    const r = await fetch(`${c.base}/${encodeURIComponent(c.numeroId)}?fields=display_phone_number,verified_name`, { headers: { authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: String((j.error && j.error.message) || `HTTP ${r.status}`).slice(0, 200) };
+    return { ok: true, numero: j.display_phone_number || null, nombre: j.verified_name || null };
+  } catch (_e) { return { ok: false, error: 'Meta no respondió' }; }
+}
+
+module.exports = { configurado, algunoConfigurado, enviarPlantilla, firmaValida, tokenVerificacionValido, cfg, probar };

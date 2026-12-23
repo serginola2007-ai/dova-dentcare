@@ -10,6 +10,8 @@ const tiempoReal = require('./utils/tiempoReal');
 const server = app.listen(env.port, () => {
   console.log(`DOVA backend escuchando en http://localhost:${env.port} (${env.nodeEnv})`);
   tiempoReal.conectar();
+  // Credenciales de WhatsApp y Pagopar de cada clínica (cargadas desde el panel).
+  require('./utils/integraciones').cargar();
   // Recordatorios de turnos y avisos de cobro por WhatsApp: se revisa cada 10 minutos si toca
   // mandarlos (además del disparo externo por /api/recordatorios/cron).
   if (process.env.RECORDATORIOS_AUTOMATICOS !== 'false') {

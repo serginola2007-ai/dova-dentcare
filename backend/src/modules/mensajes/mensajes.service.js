@@ -47,7 +47,7 @@ async function configuracion(clinicaId) {
   if (!c) throw new ApiError(404, 'Clínica no encontrada');
   const ej = `${urlPublica()}/web/…#t=…`;
   return {
-    whatsappConectado: whatsapp.configurado(), plantillas: PLANTILLA(),
+    whatsappConectado: whatsapp.configurado(clinicaId), plantillas: PLANTILLA(),
     listaEspera: c.lista_espera_auto, controles: c.controles_auto, encuesta: c.encuesta_auto, indicaciones: c.indicaciones_auto, hora: c.mensajes_hora, resenaUrl: c.resena_url,
     tratamientosConIndicaciones: Number((await query("SELECT count(*) n FROM tratamientos WHERE clinica_id=$1 AND activo AND indicaciones IS NOT NULL AND btrim(indicaciones) <> ''", [clinicaId])).rows[0].n),
     ejemplos: {
@@ -135,7 +135,7 @@ async function registrarComunicacion(clinicaId, pacienteId, tipo, referenciaId, 
 async function mandar(datos, { manual = false, automatico = false, usuario = null } = {}) {
   const { clinicaId, paciente, tipo, referenciaId, clave } = datos;
   if (noAcepta(paciente)) throw new ApiError(409, paciente.acepta_whatsapp === false ? 'El paciente no acepta mensajes de WhatsApp' : 'El paciente no tiene un celular válido cargado');
-  if (!manual && !whatsapp.configurado()) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
+  if (!manual && !whatsapp.configurado(clinicaId)) throw new ApiError(409, 'WhatsApp Business no está conectado: mandalo desde tu WhatsApp con el botón verde.');
   const tel = normalizarTelefonoPy(paciente.whatsapp || paciente.telefono);
   const envioId = await reservarEnvio({ clinicaId, pacienteId: paciente.id, tipo, referenciaId, clave, telefono: tel, canal: manual ? 'whatsapp_manual' : 'whatsapp_api', automatico, usuarioId: usuario && usuario.id });
   if (!envioId) throw new ApiError(409, 'Ese mensaje ya se envió');
@@ -147,7 +147,7 @@ async function mandar(datos, { manual = false, automatico = false, usuario = nul
     return { ok: true, url: enlaceWhatsapp(paciente.whatsapp || paciente.telefono, texto) };
   }
   try {
-    const id = await whatsapp.enviarPlantilla(tel, [paciente.nombre, datos.clinicaNombre, datos.detalle, enlace], { plantilla: PLANTILLA()[tipo] });
+    const id = await whatsapp.enviarPlantilla(tel, [paciente.nombre, datos.clinicaNombre, datos.detalle, enlace], { plantilla: PLANTILLA()[tipo], clinicaId });
     await query("UPDATE avisos_envios SET estado='enviado', proveedor_id=$2, actualizado_en=now() WHERE id=$1", [envioId, id]);
     await registrarComunicacion(clinicaId, paciente.id, tipo, referenciaId, texto.replace(enlace, '(enlace privado)'), usuario && usuario.id);
     return { ok: true };
@@ -206,7 +206,7 @@ async function turnoLiberado(clinicaId, turnoId) {
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [clinicaId, t.odontologo_id, t.fecha, t.hora, t.duracion_minutos, t.sillon_id, t.motivo, t.id])).rows[0];
     const c = (await query('SELECT nombre, lista_espera_auto FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
     let enviados = 0;
-    if (c.lista_espera_auto && whatsapp.configurado()) {
+    if (c.lista_espera_auto && whatsapp.configurado(clinicaId)) {
       const oferta = (await query(`${SELECT_OFERTA} WHERE f.id=$1`, [f.id])).rows[0];
       for (const p of cand.filter((x) => !noAcepta(x)).slice(0, MAX_OFERTAS)) {
         try { const r = await mandar(datosOferta(oferta, p), { automatico: true }); if (r.ok) enviados += 1; } catch (_e) { /* siguiente */ }
@@ -242,7 +242,7 @@ async function listarOfertas(clinicaId) {
       candidatos: cand.map((p) => ({ pacienteId: p.id, nombre: `${p.nombre} ${p.apellido}`, prioridad: p.prioridad, noEnviable: noAcepta(p) ? (p.acepta_whatsapp === false ? 'No acepta WhatsApp' : 'Sin celular válido') : null, enviado: env.find((e) => e.paciente_id === p.id) || null })),
     });
   }
-  return { whatsappConectado: whatsapp.configurado(), ofertas: out };
+  return { whatsappConectado: whatsapp.configurado(clinicaId), ofertas: out };
 }
 async function ofrecerManual(clinicaId, ofertaId, pacienteId, actor) {
   const o = (await query(`${SELECT_OFERTA} WHERE f.id=$1 AND f.clinica_id=$2`, [Number(ofertaId), clinicaId])).rows[0];
@@ -357,7 +357,7 @@ async function indicacionesDeTurno(clinicaId, turnoId) {
 /* ============================================================ automático */
 let corriendo = false;
 async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
-  if (corriendo || !whatsapp.configurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.configurado() ? 'sin_whatsapp' : 'en_curso' };
+  if (corriendo || !whatsapp.algunoConfigurado()) return { enviados: 0, fallidos: 0, omitido: !whatsapp.algunoConfigurado() ? 'sin_whatsapp' : 'en_curso' };
   corriendo = true;
   let enviados = 0; let fallidos = 0;
   try {
@@ -368,6 +368,7 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
       const hora = horaLocal();
       const clinicas = await query('SELECT id, mensajes_hora, controles_auto, encuesta_auto, indicaciones_auto, plan, modulos_extra, modulos_quitar FROM clinicas WHERE activa AND (controles_auto OR encuesta_auto OR indicaciones_auto)');
       for (const c of require('../../config/planes').conModulo(clinicas.rows, 'whatsapp_auto')) {
+        if (!whatsapp.configurado(c.id)) continue;
         const lote = [];
         // Las indicaciones salen enseguida de la atención (de 8 a 21), no esperan la hora de los mensajes.
         if (c.indicaciones_auto && (ignorarHora || (hora >= 8 && hora < 21))) for (const x of (await indicacionesPendientes(c.id)).slice(0, 200)) lote.push(datosIndicaciones(x));

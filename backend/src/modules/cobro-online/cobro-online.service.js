@@ -23,7 +23,7 @@ const moduloActivo = async (clinicaId) => {
 async function estado(clinicaId) {
   const c = (await query('SELECT cobro_online_activo FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
   const incluido = await moduloActivo(clinicaId);
-  return { proveedor: proveedor.nombre, configurado: proveedor.configurado(), activo: !!(c && c.cobro_online_activo), incluidoEnPlan: incluido };
+  return { proveedor: proveedor.nombre, configurado: proveedor.configurado(clinicaId), activo: !!(c && c.cobro_online_activo), incluidoEnPlan: incluido };
 }
 // ¿Se le ofrece "Pagar ahora" al paciente?
 async function disponible(clinicaId) {
@@ -33,7 +33,7 @@ async function disponible(clinicaId) {
 
 async function activar(clinicaId, activo, actor) {
   if (typeof activo !== 'boolean') throw new ApiError(400, 'Falta "activo" (verdadero o falso)');
-  if (activo && !proveedor.configurado()) throw new ApiError(409, 'Todavía no está conectada la pasarela de pago en el servidor (claves de Pagopar).');
+  if (activo && !proveedor.configurado(clinicaId)) throw new ApiError(409, 'Todavía no está conectada la pasarela de pago en el servidor (claves de Pagopar).');
   if (activo && !(await moduloActivo(clinicaId))) throw new ApiError(409, 'El cobro online no está incluido en el plan de esta clínica.');
   await query('UPDATE clinicas SET cobro_online_activo=$2 WHERE id=$1', [clinicaId, activo]);
   await auditoria.registrar({ clinicaId, usuarioId: actor.id, usuarioNombre: actor.nombre, accion: activo ? 'activar_cobro_online' : 'desactivar_cobro_online', modulo: 'finanzas', entidadId: 'cobro_online' });
@@ -78,7 +78,7 @@ async function iniciarConEnlace(token, d) {
         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [pt.clinica_id, pt.paciente_id, cuotaId, monto, proveedor.nombre, pedido, vence])).rows[0];
     try {
       const r = await proveedor.crearCobro({
-        pedidoComercio: pedido, monto, vence, descripcion: `Cuota ${cuota.numero} de ${cuota.cantidad_cuotas} - ${cli.nombre}`,
+        clinicaId: pt.clinica_id, pedidoComercio: pedido, monto, vence, descripcion: `Cuota ${cuota.numero} de ${cuota.cantidad_cuotas} - ${cli.nombre}`,
         comprador: { nombre: `${pac.nombre} ${pac.apellido}`.trim(), email: pac.email || cli.email || '', documento: pac.ci || '0', telefono: pac.whatsapp || pac.telefono || '' },
       });
       await query('UPDATE cobros_online SET hash_proveedor=$2, url_pago=$3, actualizado_en=now() WHERE id=$1', [ins.id, r.hash, r.url]);
@@ -96,7 +96,7 @@ async function confirmar(cobroId) {
   const previo = (await query('SELECT * FROM cobros_online WHERE id=$1', [Number(cobroId)])).rows[0];
   if (!previo) throw new ApiError(404, 'Cobro no encontrado');
   if (previo.estado === 'pagado' || !previo.hash_proveedor) return previo;
-  const r = await proveedor.consultar(previo.hash_proveedor);
+  const r = await proveedor.consultar(previo.hash_proveedor, previo.clinica_id);
   return conCandado([`cobroonline:${previo.id}`], async () => {
     const x = (await query('SELECT * FROM cobros_online WHERE id=$1', [previo.id])).rows[0];
     if (x.estado === 'pagado') return x;
@@ -131,11 +131,17 @@ async function confirmar(cobroId) {
 
 /* ---------------------------------------------------------------- aviso de la pasarela */
 async function procesarAviso(cuerpo) {
-  if (!proveedor.configurado()) throw new ApiError(404, 'No disponible');
-  const hash = proveedor.leerAviso(cuerpo);
-  if (!hash) throw new ApiError(401, 'Firma inválida');
-  const x = (await query('SELECT id FROM cobros_online WHERE hash_proveedor=$1', [hash])).rows[0];
-  if (!x) return { ok: true, ignorado: true }; // pedido que no es de DOVA: se responde 200 para que no reintente
+  if (!proveedor.algunoConfigurado()) throw new ApiError(404, 'No disponible');
+  const dicho = proveedor.hashDelAviso(cuerpo);
+  if (!dicho) throw new ApiError(401, 'Firma inválida');
+  // La firma se valida con las claves de la clínica dueña del pedido (cada clínica puede tener las suyas).
+  const x = (await query('SELECT id, clinica_id FROM cobros_online WHERE hash_proveedor=$1', [dicho])).rows[0];
+  if (!x) {
+    // Pedido que no es de DOVA: si la firma es del servidor, 200 para que no reintente.
+    if (proveedor.leerAviso(cuerpo, null)) return { ok: true, ignorado: true };
+    throw new ApiError(401, 'Firma inválida');
+  }
+  if (!proveedor.leerAviso(cuerpo, x.clinica_id)) throw new ApiError(401, 'Firma inválida');
   try { await confirmar(x.id); } catch (e) { console.error('[cobro-online] no se pudo confirmar:', e.message); throw new ApiError(503, 'Reintentá más tarde'); }
   return { ok: true };
 }
@@ -152,7 +158,7 @@ async function listar(clinicaId) {
 async function reconsultar(clinicaId, id, actor) {
   const x = (await query('SELECT id, estado FROM cobros_online WHERE id=$1 AND clinica_id=$2', [Number(id), clinicaId])).rows[0];
   if (!x) throw new ApiError(404, 'Cobro no encontrado');
-  if (!proveedor.configurado()) throw new ApiError(409, 'La pasarela de pago no está conectada en el servidor.');
+  if (!proveedor.configurado(clinicaId)) throw new ApiError(409, 'La pasarela de pago no está conectada para esta clínica.');
   let r;
   try { r = await confirmar(x.id); } catch (e) { throw new ApiError(502, e.message); }
   await auditoria.registrar({ clinicaId, usuarioId: actor.id, usuarioNombre: actor.nombre, accion: 'reconsultar_cobro_online', modulo: 'finanzas', entidadId: x.id, detalle: { estado: r.estado } });
