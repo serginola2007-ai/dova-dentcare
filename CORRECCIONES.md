@@ -1168,3 +1168,8 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - Ficha de la clínica: contacto del cliente (con botón de WhatsApp), datos de la clínica, notas internas, uso en números (pacientes, turnos, último ingreso, sesiones abiertas: nunca datos de pacientes), usuarios con rol y último ingreso, soporte (nueva contraseña para el administrador, cerrar todas las sesiones, datos de ejemplo, suspender/reactivar) e historial del panel.
 - Período de prueba por clínica: mientras dura no cuenta como deuda.
 - Migración 0065. Pruebas: plataforma 37/37, plataforma-clientes 29/29 (nueva), ui-plataforma 15/15.
+
+
+## Panel de administración: inicio rediseñado (23/12/2026)
+- Plataforma → Resumen sigue el diseño que armó Sergio: saludo con la fecha y el estado del sistema, botón «+ Nueva clínica», franja de números (activas, en prueba, esperado, cobrado y deuda), tabla de clínicas ordenada por lo que pide atención (deuda, prueba, sin uso) con «Ver todas», lista «Para hoy» con una fila por clínica y «Ver ficha», planes con barra y cantidad, y cobrado de los últimos meses con el mes en curso resaltado.
+- En Plataforma la deuda se marca en ámbar (antes salía verde) y «Sin uso» en gris. Modo claro y oscuro, escritorio y celular verificados. `ui-plataforma` 15/15, `plataforma-clientes` 29/29.

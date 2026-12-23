@@ -36,7 +36,7 @@ const entrar = async (p, usuario, clave, clinica) => {
     await p.evaluate(() => DovaApp.navegar('plataforma'));
     const f = fr('plataforma');
     await f.locator('.dova-ext-kpis').first().waitFor({ timeout: 15000 });
-    P('Plataforma abre en el resumen del negocio', /Esperado por mes/.test(await f.locator('.dova-plat').innerText()));
+    P('Plataforma abre en el resumen del negocio', /Esperado este mes/.test(await f.locator('.dova-plat').innerText()) && /Para hoy/.test(await f.locator('.dova-plat').innerText()));
     await f.locator('[data-subtab="clinicas"]').click();
     await f.locator('.dova-plat-tabla').waitFor({ timeout: 15000 });
     const txt = await f.locator('.dova-plat').innerText();

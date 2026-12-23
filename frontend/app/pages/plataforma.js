@@ -46,33 +46,102 @@ const DovaPlataforma = (() => {
     ]);
   }
 
-  // ---------------- Resumen del negocio ----------------
+  // ---------------- Resumen del negocio (inicio del panel) ----------------
+  // Saludo y estado del sistema; franja de números; a la izquierda las clínicas que piden
+  // atención y "Para hoy" (deben, pruebas por vencer, sin uso); a la derecha planes y cobros.
+  function saludo() {
+    const u = DOVA.usuarioActual ? DOVA.usuarioActual() : null;
+    const nombre = u ? String(u.nombre || u.username || '').trim().split(/\s+/)[0] : '';
+    const h = new Date().getHours();
+    return `${h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'}${nombre ? `, ${esc(nombre)}` : ''}`;
+  }
+  // Orden de la tabla: primero lo que pide algo (deuda, prueba, sin uso), después las más activas.
+  function prioridad(x) {
+    if (!x.activa) return 4;
+    if (x.mesesAtraso > 0) return 0;
+    if (x.enPrueba) return 1;
+    if (!x.ultimoIngreso || Date.now() - new Date(x.ultimoIngreso).getTime() > 30 * 864e5) return 2;
+    return 3;
+  }
   async function resumen(c, cat) {
-    const r = await DOVA.get('/plataforma/resumen');
-    const lista = (items, vacio, texto) => (items.length
-      ? `<ul class="dova-plat-lista">${items.map((x) => `<li><button type="button" class="dova-btn-link" data-plat-ver="${x.id}">${esc(x.nombre)}</button><span>${texto(x)}</span></li>`).join('')}</ul>`
-      : `<p class="dova-vacio">${vacio}</p>`);
+    const [r, clinicas, sis] = await Promise.all([
+      DOVA.get('/plataforma/resumen'),
+      DOVA.get('/plataforma/clinicas'),
+      DOVA.get('/plataforma/sistema').catch(() => null),
+    ]);
+    if (!c.isConnected) return;
+    const fecha = new Date().toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long' });
+    const errores = sis ? sis.ultimosErrores.length : 0;
+    const estadoSis = !sis ? 'No se pudo consultar el estado del sistema'
+      : !sis.base.ok ? 'La base de datos no responde'
+        : errores ? `${errores} error${errores === 1 ? '' : 'es'} reciente${errores === 1 ? '' : 's'} en el sistema` : 'Todo funciona con normalidad';
+    const malSis = !sis || !sis.base.ok || errores > 0;
+
+    const reales = clinicas.filter((x) => !x.demo);
+    const top = reales.slice().sort((a, b) => prioridad(a) - prioridad(b)
+      || new Date(b.ultimoIngreso || 0) - new Date(a.ultimoIngreso || 0)).slice(0, 6);
+    const hoy = [
+      ...r.conDeuda.map((x) => ({ id: x.id, nombre: x.nombre, tag: X.badge('Debe', 'atencion'), det: `${fmtGs(x.deuda)} · ${x.meses} ${x.meses === 1 ? 'mes' : 'meses'}` })),
+      ...r.pruebaPorVencer.map((x) => ({ id: x.id, nombre: x.nombre, tag: X.badge('Prueba', 'info'), det: `Termina el ${fmtF(x.pruebaHasta)}` })),
+      ...r.sinUso.map((x) => ({ id: x.id, nombre: x.nombre, tag: '<span class="dova-badge dova-badge-gris">Sin uso</span>', det: x.ultimoIngreso ? `No entra ${haceCuanto(x.ultimoIngreso).toLowerCase()}` : 'Nunca entró' })),
+    ].filter((x, i, a) => {
+      // Una fila por clínica: si debe y además no entra, se suma al detalle de la deuda.
+      const primera = a.findIndex((y) => y.id === x.id);
+      if (primera !== i) { a[primera].det += ` · ${x.det.charAt(0).toLowerCase()}${x.det.slice(1)}`; return false; }
+      return true;
+    });
+    const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const mesCorto = (p) => { const m = /^(\d{4})-(\d{2})$/.exec(String(p)); return m ? MESES[+m[2] - 1] : String(p); };
+    const maxPlan = Math.max(1, ...r.porPlan.map((p) => p.cantidad));
     const max = Math.max(1, ...r.ultimosMeses.map((m) => m.total));
-    c.innerHTML = `
-      <p class="dova-nota">Las clínicas que usan DOVA como clientes. Nunca ves datos de sus pacientes, solo cuentas, planes y pagos.</p>
-      <div class="dova-ext-kpis">
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${r.activas}</div><div class="dova-ext-kpi-label">Clínicas activas${r.suspendidas ? ` · ${r.suspendidas} suspendida${r.suspendidas === 1 ? '' : 's'}` : ''}</div></div>
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${r.enPrueba}</div><div class="dova-ext-kpi-label">En período de prueba</div></div>
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.mensualEsperado)}</div><div class="dova-ext-kpi-label">Esperado por mes</div></div>
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.cobradoMes)}</div><div class="dova-ext-kpi-label">Cobrado este mes (${r.pagosMes} pago${r.pagosMes === 1 ? '' : 's'})</div></div>
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(r.deudaTotal)}</div><div class="dova-ext-kpi-label">Deuda de clínicas activas</div></div>
+    const kpi = (t, v) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-label">${t}</div><div class="dova-ext-kpi-valor">${v}</div></div>`;
+
+    c.innerHTML = `<div class="dova-plat-inicio">
+      <div class="dova-plat-saludo">
+        <div><h3>${saludo()}</h3>
+          <p><span class="dova-plat-punto ${malSis ? 'mal' : ''}" aria-hidden="true"></span>${esc(fecha.charAt(0).toUpperCase() + fecha.slice(1))} · ${esc(estadoSis)}</p></div>
+        <button type="button" class="dova-btn-primary" data-plat-nueva>+ Nueva clínica</button>
       </div>
-      <div class="dova-plat-columnas">
-        <section><h3 class="dova-section-title">Deben</h3>${lista(r.conDeuda, 'Todas al día.', (x) => `${x.meses} ${x.meses === 1 ? 'mes' : 'meses'} · ${fmtGs(x.deuda)}`)}</section>
-        <section><h3 class="dova-section-title">Prueba por vencer (7 días)</h3>${lista(r.pruebaPorVencer, 'Ninguna prueba vence esta semana.', (x) => `Vence ${fmtF(x.pruebaHasta)}`)}</section>
-        <section><h3 class="dova-section-title">Sin usar DOVA hace un mes</h3>${lista(r.sinUso, 'Todas entraron en los últimos 30 días.', (x) => haceCuanto(x.ultimoIngreso))}</section>
-        <section><h3 class="dova-section-title">Clínicas por plan</h3>
-          <table class="dova-tabla"><tbody>${r.porPlan.map((p) => `<tr><td>${esc(p.nombre)}</td><td class="dova-num">${p.cantidad}</td></tr>`).join('')}</tbody></table></section>
+      <div class="dova-ext-kpis dova-plat-kpis">
+        ${kpi(`Clínicas activas${r.suspendidas ? ` · ${r.suspendidas} suspendida${r.suspendidas === 1 ? '' : 's'}` : ''}`, r.activas)}
+        ${kpi('En prueba', r.enPrueba)}
+        ${kpi('Esperado este mes', fmtGs(r.mensualEsperado))}
+        ${kpi(`Cobrado este mes${r.pagosMes ? ` · ${r.pagosMes} pago${r.pagosMes === 1 ? '' : 's'}` : ''}`, fmtGs(r.cobradoMes))}
+        ${kpi('Deuda total', fmtGs(r.deudaTotal))}
       </div>
-      <h3 class="dova-section-title">Cobrado en los últimos meses</h3>
-      ${r.ultimosMeses.length ? `<div class="dova-plat-barras">${r.ultimosMeses.map((m) => `<div class="dova-plat-barra"><span class="dova-plat-barra-valor">${fmtGs(m.total)}</span><span class="dova-plat-barra-fill" style="height:${Math.max(4, Math.round((m.total / max) * 100))}%"></span><span class="dova-plat-barra-mes">${esc(m.periodo)}</span></div>`).join('')}</div>` : '<p class="dova-vacio">Todavía no hay pagos anotados.</p>'}
-      ${r.demo ? `<p class="dova-nota">${r.demo} clínica${r.demo === 1 ? '' : 's'} de demostración no se cuentan en estos números.</p>` : ''}`;
+      <div class="dova-plat-res">
+        <div class="dova-plat-res-col">
+          <section>
+            <div class="dova-plat-cab"><h3 class="dova-section-title">Clínicas</h3><button type="button" class="dova-btn-link" data-plat-todas>Ver todas</button></div>
+            ${top.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-plat-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Estado</th><th>Último ingreso</th></tr></thead><tbody>
+              ${top.map((x) => `<tr><td><button type="button" class="dova-btn-link dova-plat-nombre" data-plat-ver="${x.id}">${esc(x.nombre)}</button></td><td>${esc(x.nombrePlan)}</td><td>${estadoDe(x)}</td><td>${esc(haceCuanto(x.ultimoIngreso))}</td></tr>`).join('')}
+            </tbody></table></div>` : '<p class="dova-vacio">Todavía no hay clínicas. Agregá la primera con «Nueva clínica».</p>'}
+          </section>
+          <section>
+            <h3 class="dova-section-title">Para hoy</h3>
+            ${hoy.length ? `<ul class="dova-plat-hoy">${hoy.map((x) => `<li><span class="dova-plat-hoy-tag">${x.tag}</span><span class="dova-plat-hoy-txt"><strong>${esc(x.nombre)}</strong><span>${esc(x.det)}</span></span><button type="button" class="dova-btn-link" data-plat-ver="${x.id}">Ver ficha</button></li>`).join('')}</ul>`
+              : '<p class="dova-vacio">Nada pendiente: todas al día, sin pruebas por vencer y todas usando DOVA.</p>'}
+          </section>
+        </div>
+        <div class="dova-plat-res-col">
+          <section>
+            <h3 class="dova-section-title">Planes</h3>
+            <ul class="dova-plat-planes">${r.porPlan.map((p) => `<li><strong>${esc(p.nombre)}</strong><span class="dova-plat-pista"><span style="width:${Math.round((p.cantidad / maxPlan) * 100)}%"></span></span><span>${p.cantidad} ${p.cantidad === 1 ? 'clínica' : 'clínicas'}</span></li>`).join('')}</ul>
+          </section>
+          <section>
+            <h3 class="dova-section-title">Cobrado en los últimos meses</h3>
+            ${r.ultimosMeses.length ? `<div class="dova-plat-barras">${r.ultimosMeses.map((m, i, a) => `<div class="dova-plat-barra ${i === a.length - 1 ? 'actual' : ''}" title="${esc(fmtGs(m.total))}"><span class="dova-plat-barra-valor">${fmtGs(m.total)}</span><span class="dova-plat-barra-fill" style="height:${Math.max(4, Math.round((m.total / max) * 100))}%"></span><span class="dova-plat-barra-mes">${esc(mesCorto(m.periodo))}</span></div>`).join('')}</div>` : '<p class="dova-vacio">Todavía no hay pagos anotados.</p>'}
+          </section>
+        </div>
+      </div>
+      <p class="dova-nota">Solo ves cuentas, planes y pagos de las clínicas, nunca datos de sus pacientes.${r.demo ? ` ${r.demo} clínica${r.demo === 1 ? '' : 's'} de demostración no se cuentan en estos números.` : ''}</p>
+    </div>`;
     c.querySelectorAll('[data-plat-ver]').forEach((b) => b.addEventListener('click', () => ficha(c, b.dataset.platVer, cat, () => resumen(c, cat))));
+    c.querySelector('[data-plat-nueva]').addEventListener('click', () => nueva(cat, () => resumen(c, cat)));
+    c.querySelector('[data-plat-todas]')?.addEventListener('click', () => {
+      const t = c.closest('.dova-plat')?.querySelector('.dova-ext-subtab[data-subtab="clinicas"]');
+      if (t) t.click();
+    });
   }
 
   // ---------------- Lista de clínicas con búsqueda y filtro ----------------

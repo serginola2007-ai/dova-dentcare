@@ -605,3 +605,35 @@ html .win-inicio-buscar input { padding-left: 36px !important; border-radius: 19
 .dova-plat-clave code { font-size: 14px; user-select: all; }
 .dova-plat-barra-herr select, .dova-plat-barra-herr input[type="month"] { width: auto; flex: 0 0 auto; min-width: 160px; }
 .dova-plat-barra-herr label { margin: 0; color: var(--ink-soft); }
+
+/* Plataforma → Resumen: inicio del panel del dueño (saludo, franja, clínicas, para hoy, planes, cobros). */
+.dova-plat-saludo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin: 0 0 16px; }
+.dova-plat-saludo h3 { margin: 0; font-size: 24px; font-weight: 600; color: var(--ink); }
+.dova-plat-saludo p { margin: 4px 0 0; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+.dova-plat-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--terracotta); flex: 0 0 auto; }
+.dova-plat-punto.mal { background: var(--rust); }
+.dova-plat-kpis .dova-ext-kpi-label { margin: 0 0 4px; }
+.dova-plat-res { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 40px; margin-top: 6px; }
+@container contenido (min-width: 900px) { .dova-plat-res { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } }
+.dova-plat-res-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dova-plat-res .dova-section-title { margin: 16px 0 6px; }
+.dova-plat-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.dova-plat-hoy, .dova-plat-planes { list-style: none; margin: 0; padding: 0; }
+.dova-plat-hoy li { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--mec-linea); }
+.dova-plat-hoy-tag { flex: 0 0 72px; }
+.dova-plat-hoy-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dova-plat-hoy-txt span { font-size: 12px; color: var(--ink-soft); }
+.dova-plat-hoy .dova-btn-link { white-space: nowrap; }
+.dova-plat-planes li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 84px; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--mec-linea); }
+.dova-plat-planes li > span:last-child { text-align: right; font-size: 13px; color: var(--ink-soft); }
+.dova-plat-pista { height: 6px; border-radius: 3px; background: var(--win-sup-2); overflow: hidden; }
+.dova-plat-pista > span { display: block; height: 100%; border-radius: 3px; background: var(--terracotta); }
+.dova-plat-res .dova-plat-barras { max-width: none; height: 160px; }
+.dova-plat-barra .dova-plat-barra-fill { opacity: .45; }
+.dova-plat-barra.actual .dova-plat-barra-fill { opacity: 1; }
+.dova-plat-inicio > .dova-nota { margin-top: 28px; }
+/* En Plataforma, deuda = aviso en ámbar (no verde) y "Sin uso" en gris. */
+.dova-plat { --plat-ambar-bg: #FBF1DD; --plat-ambar: #8A5A0B; --plat-gris-bg: #EEF0EE; --plat-gris: #4A524F; }
+html[data-theme="dark"] .dova-plat { --plat-ambar-bg: rgba(226,170,72,.16); --plat-ambar: #E7B865; --plat-gris-bg: rgba(255,255,255,.08); --plat-gris: #C3CAC6; }
+.dova-plat .dova-ext-badge-atencion { background: var(--plat-ambar-bg); color: var(--plat-ambar); }
+.dova-plat .dova-badge-gris { background: var(--plat-gris-bg); color: var(--plat-gris); }
