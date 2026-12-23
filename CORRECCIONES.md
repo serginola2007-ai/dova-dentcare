@@ -9,6 +9,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+
+## DOVA deja de figurar como clínica (23/12/2026)
+- La cuenta del dueño de DOVA ya no aparece como una clínica más en el panel: sale de la lista, del resumen y de los cobros, y no se puede abrir, suspender, cargarle datos de ejemplo ni entrar a ella. Se quitó «Tu clínica» de la columna Acceso.
+- No se borró nada: sus datos quedan guardados en la base (migración 0067, `clinicas.es_plataforma`).
+- Pruebas: plataforma 37/37, plataforma-clientes 29/29, soporte 28/28, demo 27/27, ui-plataforma 15/15, ui-soporte 16/16, ui-demo 21/21, ui-ventanas 50/50.
+
 ## Panel de DOVA: barra lateral en verde (23/12/2026)
 - En Plataforma, la barra lateral (Resumen, Clínicas, Cobros del mes, Estado del sistema) va en verde DOVA con texto blanco y ocupa todo el alto, para separarla del contenido. Solo en pantallas anchas; en celular siguen las pestañas de siempre.
 

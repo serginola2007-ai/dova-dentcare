@@ -63,7 +63,7 @@ const SLUG = `cliente-${Date.now() % 100000000}`;
     P('entra con la clave nueva', L.s === 200 && L.j.accessToken, L);
     const quedo = (await db.query("SELECT debe_cambiar_clave FROM usuarios WHERE clinica_id=$1 AND username='admin'", [id])).rows[0];
     P('le pide cambiarla al entrar', quedo.debe_cambiar_clave === true);
-    P('no se puede blanquear la propia clave desde el panel', (await req('POST', '/plataforma/clinicas/1/clave-admin', {}, A)).s === 400);
+    P('no se puede blanquear la propia clave desde el panel', (await req('POST', '/plataforma/clinicas/1/clave-admin', {}, A)).s === 404);
 
     // Cerrar sesiones de la clínica
     await db.query("UPDATE usuarios SET debe_cambiar_clave=false WHERE clinica_id=$1", [id]);

@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0065 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0067 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -168,6 +168,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Entrar a otra clínica: la clínica lo habilita en Configuración → Acceso de soporte (1 h, 4 h, 8 h, 1 día, 3 días; `clinicas.soporte_hasta`). Ficha de Plataforma → «Ingresar a la clínica» → `POST /api/soporte/ingresar/:clinicaId` marca la sesión (`sesiones.soporte_clinica_id`); el middleware arma `req.usuario` con la clínica atendida, permisos del rol admin de esa clínica según su plan (sin `plataforma.manage`) y nombre «(soporte de DOVA)». Se audita en las dos clínicas y se avisa a sus admins (`alertarAdmins`).
 - Adentro: barra fija `#dova-soporte-barra` con «Volver al panel» (`POST /api/soporte/salir`). Si la clínica quita el permiso o vence, el siguiente pedido da 403 `SOPORTE_TERMINADO` y el front vuelve solo al panel. Quitar el permiso (`PUT /api/soporte/clinica {horas:0}`) corta al momento; el soporte no puede cambiarlo desde adentro.
 - Legales: política de privacidad y cláusula 13 del contrato describen este acceso.
+- DOVA no es una clínica (0067): la clínica técnica de la cuenta del proveedor tiene `clinicas.es_plataforma=true` (la migración y el seed la marcan) y no aparece en Plataforma (lista, resumen, cobros), ni se puede abrir, suspender, cargar demo o entrar como soporte (404). No se borran sus datos. `?modo=clinica` queda solo para las pruebas automáticas.
 - Pruebas: `tests/soporte.test.js` (28), `tests/ui-soporte.js` (16).
 
 ## Cobro online (0055)

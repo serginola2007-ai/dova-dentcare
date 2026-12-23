@@ -67,9 +67,8 @@ router.post('/ingresar/:clinicaId', h(async (req) => {
   if (!req.sesionId) throw new ApiError(400, 'Volvé a iniciar sesión para usar el acceso de soporte.');
   if (!/^\d{1,9}$/.test(String(req.params.clinicaId))) throw new ApiError(404, 'No existe esa clínica.');
   const id = Number(req.params.clinicaId);
-  const c = (await query('SELECT *, (soporte_hasta > now()) AS vigente FROM clinicas WHERE id=$1', [id])).rows[0];
+  const c = (await query('SELECT *, (soporte_hasta > now()) AS vigente FROM clinicas WHERE id=$1 AND NOT es_plataforma', [id])).rows[0];
   if (!c) throw new ApiError(404, 'No existe esa clínica.');
-  if (id === Number(req.usuario.clinicaId)) throw new ApiError(400, 'Esa es tu propia clínica.');
   if (!c.vigente) {
     await auditoria.registrar({ clinicaId: id, usuarioId: req.usuario.id, usuarioNombre: `${req.usuario.nombre} (soporte de DOVA)`, accion: 'soporte_ingreso_rechazado', modulo: 'seguridad', resultado: 'denegado', ip: req.ip });
     throw new ApiError(403, 'Esta clínica no habilitó el acceso de soporte. Pedile a su administrador que lo habilite en Configuración → Acceso de soporte.', { codigo: 'SOPORTE_NO_HABILITADO' });

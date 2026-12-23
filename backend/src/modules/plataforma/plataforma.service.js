@@ -51,7 +51,7 @@ async function listar() {
            COALESCE((c.config->>'demo')::boolean, false) AS demo,
            c.contacto_nombre, c.contacto_telefono, c.prueba_hasta, (c.soporte_hasta > now()) AS soporte_vigente, c.soporte_hasta,
            (SELECT max(u.ultimo_login) FROM usuarios u WHERE u.clinica_id=c.id) AS ultimo_ingreso
-    FROM clinicas c ORDER BY c.id`);
+    FROM clinicas c WHERE NOT c.es_plataforma ORDER BY c.id`);
   const hoy = new Date(); const actual = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
   return r.rows.map((c) => {
     let mesesAtraso = 0;
@@ -84,7 +84,7 @@ const fechaISO = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/As
 
 async function existe(id) {
   if (!/^\d{1,9}$/.test(String(id))) throw new ApiError(404, 'Clínica no encontrada');
-  const r = await query('SELECT id, nombre, activa FROM clinicas WHERE id=$1', [Number(id)]);
+  const r = await query('SELECT id, nombre, activa FROM clinicas WHERE id=$1 AND NOT es_plataforma', [Number(id)]);
   if (!r.rowCount) throw new ApiError(404, 'Clínica no encontrada');
   return r.rows[0];
 }

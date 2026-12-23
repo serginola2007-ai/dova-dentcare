@@ -52,7 +52,7 @@ const SLUG = `prueba-plan-${Date.now() % 100000000}`;
     P('Base incluye facturación', (await req('GET', '/facturacion/config', undefined, T)).s !== 403);
     // 4) Suspensión (el límite de ingresos por minuto obliga a esperar)
     await new Promise((r) => setTimeout(r, 62000));
-    P('no puede suspender su propia clínica', (await req('POST', '/plataforma/clinicas/1/suspender', {}, A)).s === 400);
+    P('la cuenta de DOVA no es una clínica: no aparece ni se suspende', (await req('POST', '/plataforma/clinicas/1/suspender', {}, A)).s === 404 && !(await req('GET', '/plataforma/clinicas', undefined, A)).j.some((c) => c.id === 1));
     P('clínica inexistente', (await req('POST', '/plataforma/clinicas/999999/suspender', {}, A)).s === 404);
     P('suspender', (await req('POST', `/plataforma/clinicas/${id}/suspender`, { motivo: 'Falta de pago' }, A)).s === 200);
     const susp = await req('GET', '/clinica/plan', undefined, T);

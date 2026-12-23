@@ -22,7 +22,9 @@ const SLUG = `demo-${Date.now() % 100000000}`;
     P('recepción no puede cargar la demo', (await req('POST', `/plataforma/clinicas/${id}/demo`, {}, R)).s === 403);
     P('sin sesión no puede cargar la demo', (await req('POST', `/plataforma/clinicas/${id}/demo`, {})).s === 401);
     P('clínica inexistente', (await req('POST', '/plataforma/clinicas/999999/demo', {}, A)).s === 404);
-    P('una clínica con pacientes no recibe la demo', (await req('POST', '/plataforma/clinicas/1/demo', {}, A)).s === 409);
+    const conPac = (await db.query('SELECT c.id FROM clinicas c WHERE NOT c.es_plataforma AND EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) ORDER BY c.id LIMIT 1')).rows[0];
+    P('una clínica con pacientes no recibe la demo', conPac && (await req('POST', `/plataforma/clinicas/${conPac.id}/demo`, {}, A)).s === 409, conPac);
+    P('la cuenta de DOVA no recibe la demo (no es una clínica)', (await req('POST', '/plataforma/clinicas/1/demo', {}, A)).s === 404);
     let fila = (await req('GET', '/plataforma/clinicas', undefined, A)).j.find((c) => c.id === id);
     P('la lista la marca vacía', fila && fila.vacia === true && fila.demo === false, fila);
 

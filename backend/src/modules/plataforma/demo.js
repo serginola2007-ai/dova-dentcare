@@ -104,7 +104,7 @@ const aMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
    auditoría). Devuelve un resumen y los usuarios de prueba con su clave. */
 async function cargar(clinicaId, actor) {
   const cid = Number(clinicaId);
-  const cli = await query('SELECT id, nombre FROM clinicas WHERE id=$1', [cid]);
+  const cli = await query('SELECT id, nombre FROM clinicas WHERE id=$1 AND NOT es_plataforma', [cid]);
   if (!cli.rowCount) throw new ApiError(404, 'Clínica no encontrada');
   const hayPacientes = await query('SELECT 1 FROM pacientes WHERE clinica_id=$1 LIMIT 1', [cid]);
   if (hayPacientes.rowCount) throw new ApiError(409, 'Esta clínica ya tiene pacientes. Los datos de demostración solo se cargan en una clínica vacía.');

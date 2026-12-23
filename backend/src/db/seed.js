@@ -157,6 +157,9 @@ async function run() {
         WHERE es_admin_protegido AND clinica_id=(SELECT min(id) FROM clinicas)
           AND NOT EXISTS (SELECT 1 FROM usuarios WHERE proveedor) RETURNING id`);
     if (prov.rowCount) console.log('[seed] El administrador de la primera clínica quedó como proveedor de la plataforma.');
+    // La cuenta del proveedor no es una clínica: su clínica técnica no aparece en el panel.
+    await client.query(`UPDATE clinicas c SET es_plataforma=true
+        WHERE NOT c.es_plataforma AND EXISTS (SELECT 1 FROM usuarios u WHERE u.clinica_id=c.id AND u.proveedor)`);
 
     await client.query('COMMIT');
     console.log('Seed completado: clínica inicial, roles, permisos y usuario admin listos.');

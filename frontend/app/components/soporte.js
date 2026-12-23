@@ -11,22 +11,19 @@ const DovaSoporte = (() => {
     if (!DOVA.tienePermiso('plataforma.manage')) return null;
     let m = null;
     try {
-      // ?modo=clinica abre directo el escritorio de su propia clínica (lo mismo que «Ingresar» en su clínica).
+      // ?modo=clinica: solo para las pruebas automáticas (abre el escritorio de la cuenta técnica del proveedor).
       if (new URLSearchParams(location.search).get('modo') === 'clinica') sessionStorage.setItem('dova-modo', 'clinica');
       m = sessionStorage.getItem('dova-modo');
     } catch (_e) { /* */ }
     return m === 'clinica' ? 'clinica' : 'panel';
   }
-  // El dueño entra a su propia clínica sin pedir permiso (es suya); a otra, con el permiso de soporte.
-  function irAMiClinica() { try { sessionStorage.setItem('dova-modo', 'clinica'); sessionStorage.removeItem('dova-ventanas'); } catch (_e) { /* */ } location.reload(); }
+  // A una clínica se entra solo con su permiso de soporte (DOVA no es una clínica).
   function volver() {
     if (DOVA.soporteActual()) return DOVA.volverAlPanel();
     try { sessionStorage.setItem('dova-modo', 'panel'); sessionStorage.removeItem('dova-ventanas'); } catch (_e) { /* */ }
     return location.reload();
   }
   async function ingresar(clinica) {
-    const propia = (DOVA.clinicaActual() || {}).id === clinica.id;
-    if (propia) return irAMiClinica();
     try { await DOVA.entrarComoSoporte(clinica.id); } catch (e) { toast(e.message, 'error'); }
     return null;
   }

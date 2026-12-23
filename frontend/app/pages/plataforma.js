@@ -162,7 +162,7 @@ const DovaPlataforma = (() => {
           <td>${x.mensualidad ? fmtGs(x.mensualidad) : '-'}</td>
           <td>${estadoDe(x)}</td>
           <td>${esc(haceCuanto(x.ultimoIngreso))}</td>
-          <td>${(DOVA.clinicaActual() || {}).id === x.id ? '<span class="dova-nota">Tu clínica</span>' : x.soporteHasta ? X.badge('Habilitado', 'ok') : '<span class="dova-nota">Sin permiso</span>'}</td></tr>`).join('')}
+          <td>${x.soporteHasta ? X.badge('Habilitado', 'ok') : '<span class="dova-nota">Sin permiso</span>'}</td></tr>`).join('')}
         </tbody></table></div><p class="dova-nota">${vis.length} de ${clinicas.length} clínicas.</p>` : '<p class="dova-vacio">Ninguna clínica coincide.</p>';
       tabla.querySelectorAll('[data-plat-ver]').forEach((b) => b.addEventListener('click', () => ficha(c, b.dataset.platVer, cat, () => listaClinicas(c, cat, estado))));
     };
@@ -177,11 +177,9 @@ const DovaPlataforma = (() => {
     c.innerHTML = '<div class="dova-cargando">Cargando…</div>';
     const d = await DOVA.get(`/plataforma/clinicas/${id}`);
     const recargar = () => ficha(c, id, cat, volver);
-    // Ingresar: a la propia clínica siempre; a otra, solo si su administrador habilitó el acceso de soporte.
-    const propia = (DOVA.clinicaActual() || {}).id === d.id;
-    const puedeIngresar = propia || !!d.soporteHasta;
-    const textoAcceso = propia ? 'Es tu clínica.'
-      : d.soporteHasta ? `Acceso de soporte habilitado hasta el ${DovaSoporte.fmtHasta(d.soporteHasta)}.`
+    // Ingresar: solo si el administrador de la clínica habilitó el acceso de soporte.
+    const puedeIngresar = !!d.soporteHasta;
+    const textoAcceso = d.soporteHasta ? `Acceso de soporte habilitado hasta el ${DovaSoporte.fmtHasta(d.soporteHasta)}.`
         : 'Para entrar, su administrador tiene que habilitar el acceso en Configuración → Acceso de soporte.';
     const dato = (t, v) => `<div class="dova-plat-dato"><dt>${t}</dt><dd>${v ? esc(v) : '<span class="dova-nota">Sin cargar</span>'}</dd></div>`;
     c.innerHTML = `<div class="dova-plat-ficha">

@@ -34,7 +34,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     P('horas inválidas se rechazan', (await req('PUT', '/soporte/clinica', { horas: 5 }, CA)).s === 400);
     P('un admin que no es proveedor no puede entrar a otra clínica', (await req('POST', '/soporte/ingresar/1', {}, CA)).s === 403);
     P('id raro: 404', (await req('POST', '/soporte/ingresar/abc', {}, A)).s === 404);
-    P('a su propia clínica no entra como soporte', (await req('POST', '/soporte/ingresar/1', {}, A)).s === 400);
+    P('a la cuenta de DOVA no se entra como soporte (no es una clínica)', (await req('POST', '/soporte/ingresar/1', {}, A)).s === 404);
 
     // La clínica habilita
     const hab = await req('PUT', '/soporte/clinica', { horas: 4 }, CA);
