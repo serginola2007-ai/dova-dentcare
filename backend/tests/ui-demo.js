@@ -30,10 +30,12 @@ const SLUG = `demo-ui-${Date.now() % 100000000}`;
     P('Alta de la clínica vacía', alta && alta.id, alta);
     await p.evaluate(() => DovaApp.navegar('plataforma'));
     const f = p.frameLocator('.dova-ventana[data-ventana-ruta="plataforma"] iframe');
+    await f.locator('.dova-ext-subtab[data-subtab="clinicas"]').click();
     await f.locator('.dova-plat table').waitFor({ timeout: 15000 });
-    const boton = f.locator(`[data-plat-demo="${alta.id}"]`);
+    await f.locator(`[data-plat-ver="${alta.id}"]`).first().click();
+    await f.locator('.dova-plat-ficha').waitFor({ timeout: 15000 });
+    const boton = f.locator('[data-acc="demo"]');
     P('La clínica vacía muestra "Cargar datos de ejemplo"', await boton.count() === 1);
-    P('La clínica con pacientes no lo muestra', await f.locator('[data-plat-demo="1"]').count() === 0);
     await boton.click();
     await f.locator('.dova-modal-box [type=submit]').waitFor();
     P('El aviso explica que no se mandan mensajes', /0900/.test(await f.locator('.dova-modal-box').innerText()));
@@ -45,18 +47,20 @@ const SLUG = `demo-ui-${Date.now() % 100000000}`;
     usuarios = [...txt.matchAll(/(recepcion|odontologa)\s+(Demo-[\w-]+)/g)].map((m) => ({ usuario: m[1], clave: m[2] }));
     P('Se leen las dos claves', usuarios.length === 2, usuarios);
     await f.locator('.dova-modal-box [data-listo]').click();
-    await f.locator('.dova-plat table').waitFor();
-    P('Después de cargar, la clínica aparece como "Demostración"', /Demostración/.test(await f.locator('.dova-plat').innerText()));
-    await f.locator('[data-plat-sistema]').click();
-    await f.locator('[data-sis] .dova-plat-resumen').waitFor({ timeout: 15000 });
-    P('"Estado del sistema" muestra la base y los servicios', /base de datos/.test(await f.locator('[data-sis]').innerText()) && /WhatsApp automático/.test(await f.locator('[data-sis]').innerText()));
+    await f.locator('.dova-plat-ficha').waitFor();
+    await p.waitForTimeout(800);
+    P('Después de cargar, la clínica aparece como "Demostración" y ya no ofrece cargar datos', /Demostración/.test(await f.locator('.dova-plat').innerText()) && await f.locator('[data-acc="demo"]').count() === 0);
+    await f.locator('.dova-ext-subtab[data-subtab="sistema"]').click();
+    await f.locator('[data-sis] .dova-ext-kpis').waitFor({ timeout: 15000 });
+    P('"Estado del sistema" muestra la base y los servicios', /Base de datos/.test(await f.locator('[data-sis]').innerText()) && /WhatsApp automático/.test(await f.locator('[data-sis]').innerText()));
     await p.screenshot({ path: `${DIR}/plataforma-sistema.png` });
-    await f.locator('[data-sis] [data-cerrar-modal]').click();
     P('Sin errores de consola (proveedor)', err.length === 0, err);
     await ctx.close();
 
     // Recepción de la demo, en escritorio, tablet y celular, claro y oscuro.
     const rec = usuarios.find((u) => u.usuario === 'recepcion');
+    // Los usuarios de ejemplo entran con clave temporal; para la prueba se salta el cambio obligatorio.
+    await db.query('UPDATE usuarios SET debe_cambiar_clave=false WHERE clinica_id=(SELECT id FROM clinicas WHERE slug=$1)', [SLUG]);
     for (const [nombre, vp] of [['escritorio', { width: 1366, height: 900 }], ['tablet', { width: 820, height: 1180 }], ['celular', { width: 390, height: 844 }]]) {
       for (const tema of ['light', 'dark']) {
         const c2 = await b.newContext({ viewport: vp }); const q = await c2.newPage(); const e2 = errores(q);

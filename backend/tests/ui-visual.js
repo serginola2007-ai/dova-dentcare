@@ -18,7 +18,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage();
     const err = []; p.on('pageerror', (x) => err.push(x.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4|Failed to load resource/.test(m.text())) err.push(m.text()); });
-    await p.goto(`${URL0}/mecanico/index.html`);
+    await p.goto(`${URL0}/mecanico/index.html?modo=clinica`);
     return { ctx, p, err };
   };
   const login = async (p) => {

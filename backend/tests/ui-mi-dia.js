@@ -17,7 +17,7 @@ const sinDesborde = (p) => p.evaluate(() => document.documentElement.scrollWidth
 const login = async (b, vp, u, c, dis = 'mecanico') => {
   await db.query('DELETE FROM login_intentos'); await db.query('UPDATE usuarios SET diseno_preferido=$1 WHERE username=$2', [dis, u]);
   const ctx = await b.newContext({ viewport: vp, timezoneId: TZ, hasTouch: vp.width < 800 }); const p = await ctx.newPage(); const err = errores(p);
-  await p.goto(`${URL0}/${dis}/index.html`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
+  await p.goto(`${URL0}/${dis}/index.html?modo=clinica`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
   await p.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 });
   return { ctx, p, err };
 };
@@ -108,7 +108,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
       await db.query('DELETE FROM login_intentos'); await db.query("UPDATE usuarios SET diseno_preferido='mecanico' WHERE username=$1", [u]);
       const ctx = await b.newContext({ viewport: vp, timezoneId: TZ }); const p = await ctx.newPage(); const err = errores(p);
       await vacios(p);
-      await p.goto(`${URL0}/mecanico/index.html`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
+      await p.goto(`${URL0}/mecanico/index.html?modo=clinica`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
       await p.waitForSelector('[data-inicio-marca]:not(.atenuada)', { timeout: 15000 }); await p.waitForTimeout(800);
       const t = (await p.textContent('[data-inicio-marca]')).replace(/\s+/g, '');
       P(`${tag} Aparece el logo y el nombre de la clínica`, t === 'DOVA' && await p.locator('[data-inicio-marca] svg').count() === 1, t);

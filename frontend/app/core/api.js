@@ -41,7 +41,7 @@ const DOVA = (() => {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (_e) { return null; }
   }
   function setPerfil(p) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ usuario: p.usuario, clinica: p.clinica })); } catch (_e) { /* almacenamiento no disponible */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ usuario: p.usuario, clinica: p.clinica, soporte: p.soporte || null })); } catch (_e) { /* almacenamiento no disponible */ }
   }
   function getSession() {
     const p = getPerfil();
@@ -147,9 +147,38 @@ const DOVA = (() => {
       const err = new Error(msg);
       err.status = res.status;
       err.details = data && data.error && data.error.details;
+      err.codigo = (data && data.error && (data.error.codigo || (data.error.details && data.error.details.codigo))) || null;
+      // La clínica quitó el permiso de soporte: se vuelve al panel.
+      if (err.codigo === 'SOPORTE_TERMINADO' && !path.startsWith('/soporte/')) volverAlPanel(msg);
       throw err;
     }
     return data;
+  }
+
+  /* Acceso de soporte del dueño de DOVA (con permiso de la clínica): entrar a una clínica y volver al panel.
+     La sesión es la misma; cambian los permisos y la clínica, y la página se vuelve a armar. */
+  function cambiarContexto(data) {
+    const actual = getPerfil();
+    if (!actual) return;
+    actual.usuario.permisos = data.permisos;
+    if (data.soporte) actual.usuario.odontologoId = null;
+    actual.clinica = data.clinica;
+    actual.soporte = data.soporte || null;
+    setPerfil(actual);
+    try { sessionStorage.removeItem('dova-ventanas'); } catch (_e) { /* */ }
+  }
+  async function entrarComoSoporte(clinicaId) {
+    const data = await request(`/soporte/ingresar/${Number(clinicaId)}`, { method: 'POST' });
+    cambiarContexto(data);
+    try { sessionStorage.setItem('dova-modo', 'clinica'); } catch (_e) { /* */ }
+    (PADRE ? window.top : window).location.reload();
+  }
+  let volviendo = false;
+  async function volverAlPanel(aviso) {
+    if (volviendo) return; volviendo = true;
+    try { cambiarContexto(await request('/soporte/salir', { method: 'POST' })); } catch (_e) { /* igual se vuelve */ }
+    try { sessionStorage.setItem('dova-modo', 'panel'); if (aviso) sessionStorage.setItem('dova-aviso', aviso); } catch (_e) { /* */ }
+    (PADRE ? window.top : window).location.reload();
   }
 
   function abrirSesion(data) {
@@ -197,6 +226,11 @@ const DOVA = (() => {
   function clinicaActual() {
     const s = getSession();
     return s ? s.clinica : null;
+  }
+  // { clinicaId, nombre, hasta } si el dueño de DOVA está adentro de una clínica como soporte.
+  function soporteActual() {
+    const s = getSession();
+    return s ? s.soporte || null : null;
   }
   function tienePermiso(codigo) {
     const u = usuarioActual();
@@ -291,7 +325,7 @@ const DOVA = (() => {
     tokenActual: () => accessToken,
     refrescar: () => refrescarToken(),
     apiBase: () => apiBase,
-    request, login, bloquear, desbloquear, marcarDesbloqueada, marcarBloqueada, estaBloqueada: () => (PADRE ? PADRE.estaBloqueada() : bloqueada), limpiarSesion: () => clearSession(), logout, logoutTodas, usuarioActual, clinicaActual, tienePermiso, tieneAlguno, estaAutenticado, descargarPdf,
+    request, login, bloquear, desbloquear, marcarDesbloqueada, marcarBloqueada, estaBloqueada: () => (PADRE ? PADRE.estaBloqueada() : bloqueada), limpiarSesion: () => clearSession(), logout, logoutTodas, usuarioActual, clinicaActual, soporteActual, entrarComoSoporte, volverAlPanel, tienePermiso, tieneAlguno, estaAutenticado, descargarPdf,
     actualizarTema, actualizarLetra, cambiarClave, setFlash, consumeFlash,
     get: (p) => request(p),
     post: (p, body) => request(p, { method: 'POST', body }),

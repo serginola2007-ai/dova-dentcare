@@ -49,7 +49,7 @@ async function listar() {
            (SELECT max(periodo) FROM suscripcion_pagos s WHERE s.clinica_id=c.id) AS ultimo_periodo,
            NOT EXISTS (SELECT 1 FROM pacientes p WHERE p.clinica_id=c.id) AS vacia,
            COALESCE((c.config->>'demo')::boolean, false) AS demo,
-           c.contacto_nombre, c.contacto_telefono, c.prueba_hasta,
+           c.contacto_nombre, c.contacto_telefono, c.prueba_hasta, (c.soporte_hasta > now()) AS soporte_vigente, c.soporte_hasta,
            (SELECT max(u.ultimo_login) FROM usuarios u WHERE u.clinica_id=c.id) AS ultimo_ingreso
     FROM clinicas c ORDER BY c.id`);
   const hoy = new Date(); const actual = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
@@ -72,6 +72,7 @@ async function listar() {
       contactoNombre: c.contacto_nombre || null, contactoTelefono: c.contacto_telefono || null,
       pruebaHasta: c.prueba_hasta ? fechaISO(c.prueba_hasta) : null,
       enPrueba,
+      soporteHasta: c.soporte_vigente ? c.soporte_hasta : null,
       ultimoIngreso: c.ultimo_ingreso || null,
       creadaEn: c.creado_en,
     };

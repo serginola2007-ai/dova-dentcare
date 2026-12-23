@@ -154,7 +154,7 @@ const DovaPlataforma = (() => {
     const pintar = () => {
       const q = sinTildes(estado.q);
       const vis = clinicas.filter((x) => pasa(x, estado.f) && (!q || sinTildes(`${x.nombre} ${x.slug} ${x.contactoNombre || ''} ${x.contactoTelefono || ''}`).includes(q)));
-      tabla.innerHTML = vis.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-plat-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Mensualidad</th><th>Estado</th><th>Último ingreso</th><th>Usuarios</th></tr></thead><tbody>
+      tabla.innerHTML = vis.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-plat-tabla"><thead><tr><th>Clínica</th><th>Plan</th><th>Mensualidad</th><th>Estado</th><th>Último ingreso</th><th>Acceso</th></tr></thead><tbody>
         ${vis.map((x) => `<tr>
           <td><button type="button" class="dova-btn-link dova-plat-nombre" data-plat-ver="${x.id}">${esc(x.nombre)}</button>${x.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}
             <div class="dova-nota"><code>${esc(x.slug)}</code>${x.contactoNombre ? ` · ${esc(x.contactoNombre)}` : ''}</div></td>
@@ -162,7 +162,7 @@ const DovaPlataforma = (() => {
           <td>${x.mensualidad ? fmtGs(x.mensualidad) : '-'}</td>
           <td>${estadoDe(x)}</td>
           <td>${esc(haceCuanto(x.ultimoIngreso))}</td>
-          <td class="dova-num">${x.usuarios}</td></tr>`).join('')}
+          <td>${(DOVA.clinicaActual() || {}).id === x.id ? '<span class="dova-nota">Tu clínica</span>' : x.soporteHasta ? X.badge('Habilitado', 'ok') : '<span class="dova-nota">Sin permiso</span>'}</td></tr>`).join('')}
         </tbody></table></div><p class="dova-nota">${vis.length} de ${clinicas.length} clínicas.</p>` : '<p class="dova-vacio">Ninguna clínica coincide.</p>';
       tabla.querySelectorAll('[data-plat-ver]').forEach((b) => b.addEventListener('click', () => ficha(c, b.dataset.platVer, cat, () => listaClinicas(c, cat, estado))));
     };
@@ -177,6 +177,12 @@ const DovaPlataforma = (() => {
     c.innerHTML = '<div class="dova-cargando">Cargando…</div>';
     const d = await DOVA.get(`/plataforma/clinicas/${id}`);
     const recargar = () => ficha(c, id, cat, volver);
+    // Ingresar: a la propia clínica siempre; a otra, solo si su administrador habilitó el acceso de soporte.
+    const propia = (DOVA.clinicaActual() || {}).id === d.id;
+    const puedeIngresar = propia || !!d.soporteHasta;
+    const textoAcceso = propia ? 'Es tu clínica.'
+      : d.soporteHasta ? `Acceso de soporte habilitado hasta el ${DovaSoporte.fmtHasta(d.soporteHasta)}.`
+        : 'Para entrar, su administrador tiene que habilitar el acceso en Configuración → Acceso de soporte.';
     const dato = (t, v) => `<div class="dova-plat-dato"><dt>${t}</dt><dd>${v ? esc(v) : '<span class="dova-nota">Sin cargar</span>'}</dd></div>`;
     c.innerHTML = `<div class="dova-plat-ficha">
       <button type="button" class="dova-btn-link" data-plat-volver>&larr; Volver</button>
@@ -185,9 +191,11 @@ const DovaPlataforma = (() => {
           <p class="dova-nota"><code>${esc(d.slug)}</code> · Plan ${esc(d.nombrePlan)} · ${d.mensualidad ? `${fmtGs(d.mensualidad)} por mes` : 'Sin mensualidad'} · Cliente desde ${fmtF(d.creadaEn)}</p>
           <p>${estadoDe(d)}${d.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}${!d.activa && d.motivoSuspension ? ` <span class="dova-nota">${esc(d.motivoSuspension)}</span>` : ''}</p></div>
         <div class="dova-plat-ficha-acc">
+          <div class="dova-plat-ingresar"><button type="button" class="dova-btn-primary" data-acc="ingresar" ${puedeIngresar ? '' : 'disabled'}>${window.DovaIcono ? DovaIcono('flecha', 16) : ''} Ingresar a la clínica</button>
+            <span class="dova-nota">${esc(textoAcceso)}</span></div>
           <button type="button" class="dova-btn-secundario" data-acc="datos">Editar datos</button>
           <button type="button" class="dova-btn-secundario" data-acc="plan">Plan y módulos</button>
-          <button type="button" class="dova-btn-primary" data-acc="pagos">Pagos</button>
+          <button type="button" class="dova-btn-secundario" data-acc="pagos">Pagos</button>
         </div>
       </div>
       <div class="dova-ext-kpis">
@@ -234,6 +242,7 @@ const DovaPlataforma = (() => {
       try { await DOVA.put(`/plataforma/clinicas/${id}`, { notas: form.querySelector('textarea').value }); toast('Notas guardadas', 'ok'); } catch (ex) { toast(ex.message, 'error'); }
     });
     const acciones = {
+      ingresar: () => DovaSoporte.ingresar(d),
       datos: () => editarDatos(d, recargar),
       plan: () => editarPlan(d, cat, recargar),
       pagos: () => pagos(d, recargar),

@@ -19,7 +19,7 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
 const errores = (p) => { const e = []; p.on('pageerror', (x) => e.push(x.message)); p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4/.test(m.text())) e.push(m.text()); }); return e; };
 const login = async (b, dis, vp, u, c) => {
   const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage(); const err = errores(p);
-  await p.goto(`${URL0}/${dis}/index.html`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
+  await p.goto(`${URL0}/${dis}/index.html?modo=clinica`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
   await p.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 }); await p.waitForTimeout(800); await enVentana(p);
   return { ctx, p, err };
 };

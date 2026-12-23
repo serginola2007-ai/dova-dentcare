@@ -183,7 +183,7 @@ async function refresh(refreshTokenRaw, { deCuerpo = false, ip, agente } = {}) {
       if (sid) { const es = await sesiones.estadoSesion(sid); if (es && es.bloqueada) throw errorBloqueada(usuario); }
       // Otra pestaña acaba de renovar: se entrega solo un acceso nuevo.
       const permisos = await authRepo.getPermisosEfectivos(usuario.id, usuario.rol_id);
-      return { accessToken: firmarAcceso(usuario, permisos, sid), permisos, odontologoId: usuario.odontologo_id || null };
+      return { accessToken: firmarAcceso(usuario, permisos, sid), permisos: (await permisosDeSoporte(sid, usuario)) || permisos, odontologoId: usuario.odontologo_id || null };
     }
     if (registro.motivo === 'rotado') {
       await sesiones.invalidarSesiones(usuario.id, 'reutilizacion');
@@ -195,7 +195,16 @@ async function refresh(refreshTokenRaw, { deCuerpo = false, ip, agente } = {}) {
   await authRepo.revocarRefreshToken(tokenHash, 'rotado');
   const s2 = await emitirSesion(usuario, { sesionId: sid, sesionInicio: registro.sesion_inicio, ip, agente });
   // Permisos actuales: la pantalla los actualiza sin tener que volver a iniciar sesión.
-  return { accessToken: s2.accessToken, refreshToken: s2.refreshToken, refreshVence: s2.refreshVence, permisos: s2.permisos, odontologoId: usuario.odontologo_id || null };
+  const soporte = await permisosDeSoporte(sid, usuario);
+  return { accessToken: s2.accessToken, refreshToken: s2.refreshToken, refreshVence: s2.refreshVence, permisos: soporte || s2.permisos, odontologoId: soporte ? null : (usuario.odontologo_id || null) };
+}
+
+// Si la sesión del proveedor está adentro de una clínica como soporte (y sigue permitido), sus permisos son los de esa clínica.
+async function permisosDeSoporte(sid, usuario) {
+  if (!sid || !usuario.proveedor) return null;
+  const es = await sesiones.estadoSesion(sid);
+  if (!es || !es.soporteClinicaId || !es.soporteVigente) return null;
+  return require('../../middlewares/auth.middleware').permisosSoporte(Number(es.soporteClinicaId));
 }
 
 function errorBloqueada(usuario) {
@@ -307,7 +316,8 @@ async function desbloquear(refreshTokenRaw, { clave, ip, agente } = {}) {
   await sesiones.bloquearSesion(registro.sesion_id, false);
   await authRepo.revocarRefreshToken(hashToken(String(refreshTokenRaw)), 'rotado');
   const s2 = await emitirSesion(usuario, { sesionId: registro.sesion_id, sesionInicio: registro.sesion_inicio, ip, agente });
-  return { accessToken: s2.accessToken, refreshToken: s2.refreshToken, refreshVence: s2.refreshVence, permisos: s2.permisos, odontologoId: usuario.odontologo_id || null };
+  const soporte = await permisosDeSoporte(registro.sesion_id, usuario);
+  return { accessToken: s2.accessToken, refreshToken: s2.refreshToken, refreshVence: s2.refreshVence, permisos: soporte || s2.permisos, odontologoId: soporte ? null : (usuario.odontologo_id || null) };
 }
 
 async function politica(clinicaId) {

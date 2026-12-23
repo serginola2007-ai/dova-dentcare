@@ -8,6 +8,7 @@ const RUTAS = [
   ['/api/auth', './modules/auth/auth.routes'],
   ['/api/clinica', './modules/clinica/clinica.routes'],
   ['/api/plataforma', './modules/plataforma/plataforma.routes'],
+  ['/api/soporte', './modules/soporte/soporte.routes'],
   ['/api/usuarios', './modules/usuarios/usuarios.routes'],
 
   // Pacientes y clínica

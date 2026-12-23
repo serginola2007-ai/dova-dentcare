@@ -16,7 +16,7 @@ const sinDesborde = (p) => p.evaluate(() => document.documentElement.scrollWidth
 const login = async (b, vp, u, c, dis = 'mecanico') => {
   await db.query('DELETE FROM login_intentos'); await db.query('UPDATE usuarios SET diseno_preferido=$1, debe_cambiar_clave=false WHERE username=$2', [dis, u]);
   const ctx = await b.newContext({ viewport: vp, timezoneId: TZ, hasTouch: vp.width < 800 }); const p = await ctx.newPage(); const err = errores(p);
-  await p.goto(`${URL0}/${dis}/index.html`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
+  await p.goto(`${URL0}/${dis}/index.html?modo=clinica`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
   await p.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 }); await p.waitForTimeout(800);
   // El dueño (proveedor) entra con Plataforma abierta: se anota y se cierra para empezar de cero.
   const alEntrar = await p.evaluate(() => (window.DovaVentanas ? DovaVentanas.abiertas().map((v) => v.ruta) : []));
@@ -39,7 +39,7 @@ const menu = async (p, grupo, ruta, sub) => {
     {
       const vp = { width: 1440, height: 900 };
       const { ctx, p, err, alEntrar } = await login(b, vp, 'admin', 'admin');
-      P('El dueño entra directo a Plataforma', alEntrar.length === 1 && alEntrar[0] === 'plataforma', alEntrar);
+      P('El dueño, en su clínica, entra sin el panel encima', alEntrar.length === 0, alEntrar);
       P('No hay botón "Inicio" en el menú', await p.locator('#menu-root [data-ruta="dashboard"]').count() === 0);
       P('Inicio queda de fondo', await p.locator('#main-root .dova-inicio').isVisible());
       await menu(p, 'movimientos', 'agenda', 'dia');

@@ -6,6 +6,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 ---
 
+
+## Panel del dueño y acceso de soporte a las clínicas (23/12/2026)
+- Al entrar, el dueño de DOVA ve solo el panel de administración (sin menú ni escritorio de la clínica).
+- En la ficha de cada clínica: «Ingresar a la clínica». Solo funciona si la clínica habilitó el acceso en Configuración → Acceso de soporte (de 1 hora a 3 días; lo puede quitar cuando quiera y corta al instante).
+- Adentro aparece una barra «Estás en … como soporte» con «Volver al panel». Cada ingreso queda en la auditoría de las dos clínicas y los administradores de la clínica reciben un aviso.
+- La lista de clínicas muestra la columna «Acceso» (Tu clínica / Habilitado / Sin permiso).
+- Política de privacidad y contrato actualizados. Migración 0066. Pruebas nuevas: `soporte.test.js` (28/28) y `ui-soporte.js` (16/16, escritorio y celular); ui-ventanas, ui-plataforma, ui-demo, ui-mecanico y ui-accesos-mecanico en verde.
+
 ## 1. Operación diaria desde la pantalla (error 1 — crítico)
 
 Antes el backend ya permitía todo, pero la interfaz no tenía los formularios. Ahora (`frontend/shared/ext/ext-operativo.js`, en los 3 diseños):

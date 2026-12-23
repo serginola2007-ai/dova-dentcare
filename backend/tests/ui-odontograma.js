@@ -30,7 +30,7 @@ const P = (texto, cond, extra) => { if (cond) { ok++; console.log('OK  ', texto)
     const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text()); });
     await p.addInitScript((t) => { try { localStorage.setItem('dova-tema', t); } catch (_e) { /* */ } }, tema);
-    await p.goto(`${URL0}/mecanico/index.html`);
+    await p.goto(`${URL0}/mecanico/index.html?modo=clinica`);
     await p.fill('#login-username', USUARIO); await p.fill('#login-password', CLAVE); await p.click('#form-login button[type=submit]');
     await p.waitForTimeout(2000);
     await p.goto(`${URL0}/mecanico/index.html?ventana=1#paciente/${pac}`);

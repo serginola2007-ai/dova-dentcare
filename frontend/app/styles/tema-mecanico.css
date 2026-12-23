@@ -889,3 +889,36 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
   .dova-ficha-acciones .dova-btn-peligro { min-height: 36px !important; background: none !important; font-weight: 400 !important; font-size: 14px !important; }
 }
 @media (max-width: 768px) { .dova-hoy-proximo { margin-top: 18px; } }
+
+/* ---- Dueño de DOVA: su panel como pantalla principal y barra de soporte adentro de una clínica ---- */
+body.modo-panel .mec-iconos, body.modo-panel #dova-menu-toggle, body.modo-panel .win-anclados, body.modo-panel .dova-topbar .dova-tareas,
+body.modo-panel .dova-buscador-global, body.modo-panel .win-caja, body.modo-panel #mec-movil, body.modo-panel .dova-ventana-barra { display: none !important; }
+body.modo-panel .dova-ventanas::before, body.modo-panel .dova-topbar::after { display: none !important; }
+body.modo-panel .dova-ventana { border-radius: 0 !important; box-shadow: none !important; }
+body.modo-panel .dova-topbar::before { content: 'Panel de DOVA'; font-weight: 600; padding: 0 14px; color: var(--ink); }
+.dova-soporte-barra { position: fixed; top: 0; left: 0; right: 0; z-index: 1200; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 16px; background: var(--plat-ambar-bg, #FBF1DD); color: var(--plat-ambar, #8A5A0B); font-size: 13px; border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+:root[data-theme="dark"] .dova-soporte-barra { background: #3A2E17; color: #E7B865; }
+.dova-soporte-barra > span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dova-soporte-barra .dova-btn-secundario { min-height: 28px; padding: 0 12px; font-size: 13px; flex: none; }
+body.con-soporte .mec-shell { padding-top: 40px; }
+body.con-soporte .dova-ventanas { top: 40px !important; }
+body.con-soporte.ipad .dova-topbar, body.con-soporte.ipad .win-inicio { top: 40px !important; }
+@media (max-width: 768px) {
+  .dova-soporte-barra { height: auto; min-height: 40px; padding: 6px 10px; font-size: 12px; }
+  .dova-soporte-barra > span { white-space: normal; }
+  body.con-soporte .dova-topbar { top: 40px !important; }
+}
+.dova-plat-ingresar { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 280px; margin-right: 8px; }
+.dova-plat-ingresar .dova-btn-primary { display: inline-flex; align-items: center; gap: 6px; }
+.dova-soporte-habilitar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dova-soporte-habilitar select { width: auto; min-width: 140px; }
+.dova-soporte-habilitar label { margin: 0; }
+body.modo-panel .dova-ventanas { bottom: 0 !important; }
+.dova-soporte-barra > span > span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 768px) {
+  .dova-soporte-barra { height: 44px !important; min-height: 0; padding: 0 8px 0 12px; }
+  .dova-soporte-barra > span { white-space: nowrap; }
+  body.con-soporte .dova-topbar { top: 44px !important; }
+  body.con-soporte .mec-shell { padding-top: 44px; }
+  body.con-soporte .dova-ventanas { top: 96px !important; }
+}

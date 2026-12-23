@@ -79,9 +79,15 @@ async function estadoSesion(sid) {
   const k = String(sid);
   const c = estados.get(k);
   if (c && Date.now() - c.t < ESTADO_MS) return c.v;
-  const r = await query('SELECT usuario_id, bloqueada, cerrada_en FROM sesiones WHERE id=$1', [k]);
+  const r = await query(
+    `SELECT s.usuario_id, s.bloqueada, s.cerrada_en, s.soporte_clinica_id, (c.soporte_hasta > now()) AS soporte_vigente
+       FROM sesiones s LEFT JOIN clinicas c ON c.id = s.soporte_clinica_id WHERE s.id=$1`, [k]);
   const f = r.rows[0];
-  const v = f ? { existe: true, usuarioId: f.usuario_id, bloqueada: f.bloqueada, cerrada: !!f.cerrada_en } : { existe: false };
+  const v = f ? {
+    existe: true, usuarioId: f.usuario_id, bloqueada: f.bloqueada, cerrada: !!f.cerrada_en,
+    // Clínica en la que el proveedor está como soporte (null = en su panel) y si el permiso sigue vigente.
+    soporteClinicaId: f.soporte_clinica_id || null, soporteVigente: !!f.soporte_vigente,
+  } : { existe: false };
   estados.set(k, { t: Date.now(), v });
   if (estados.size > 20000) estados.clear();
   return v;
@@ -96,4 +102,16 @@ async function bloquearSesion(sid, bloqueada) {
   estados.delete(String(sid));
 }
 
-module.exports = { validarClaveFuerte, invalidarSesiones, revocarJti, jtiRevocado, registrarSesion, estadoSesion, cerrarSesion, bloquearSesion };
+// Entrar o salir de una clínica como soporte (null = volver al panel).
+async function ponerSoporte(sid, clinicaId) {
+  await query('UPDATE sesiones SET soporte_clinica_id=$2 WHERE id=$1', [String(sid), clinicaId ? Number(clinicaId) : null]);
+  estados.delete(String(sid));
+}
+// La clínica quitó el permiso: todas las sesiones de soporte adentro de ella vuelven al panel.
+async function sacarSoporteDeClinica(clinicaId) {
+  const r = await query('UPDATE sesiones SET soporte_clinica_id=NULL WHERE soporte_clinica_id=$1 RETURNING id', [Number(clinicaId)]);
+  r.rows.forEach((f) => estados.delete(String(f.id)));
+  return r.rowCount;
+}
+
+module.exports = { ponerSoporte, sacarSoporteDeClinica, validarClaveFuerte, invalidarSesiones, revocarJti, jtiRevocado, registrarSesion, estadoSesion, cerrarSesion, bloquearSesion };

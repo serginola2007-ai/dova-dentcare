@@ -374,6 +374,11 @@
     navegar = e.detail && e.detail.navegar;
     dibujarIconos();
     document.body.classList.add('win');
+    // Dueño de DOVA: en su panel solo se ve Plataforma; adentro de una clínica, la barra para volver.
+    const modoSoporte = window.DovaSoporte ? DovaSoporte.modo() : null;
+    document.body.classList.toggle('modo-panel', modoSoporte === 'panel');
+    if (modoSoporte === 'clinica') DovaSoporte.barra();
+    try { const av = sessionStorage.getItem('dova-aviso'); if (av) { sessionStorage.removeItem('dova-aviso'); setTimeout(() => DovaAyudantes.toast(av, 'info'), 600); } } catch (_e) { /* */ }
     armarInicio();
     armarBarra();
     dibujarParametros();

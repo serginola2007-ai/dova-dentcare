@@ -24,11 +24,22 @@ async function estadoUsuario(id, rolIdDesconocido) {
     return v;
   }
   const v = u && u.activo
-    ? { activo: true, permisos: await authRepo.getPermisosEfectivos(u.id, u.rol_id), tokenVersion: Number(u.token_version) || 0, debeCambiarClave: !!u.debe_cambiar_clave, clinicaId: u.clinica_id, odontologoId: u.odontologo_id || null }
+    ? { activo: true, proveedor: !!(cl && cl.proveedor), permisos: await authRepo.getPermisosEfectivos(u.id, u.rol_id), tokenVersion: Number(u.token_version) || 0, debeCambiarClave: !!u.debe_cambiar_clave, clinicaId: u.clinica_id, odontologoId: u.odontologo_id || null }
     : { activo: false };
   cache.set(id, { t: ahora, v });
   if (cache.size > 5000) cache.clear();
   void rolIdDesconocido;
+  return v;
+}
+
+// Permisos del soporte adentro de una clínica (los del rol admin de la clínica), guardados 15 s.
+const cacheSoporte = new Map();
+async function permisosSoporte(clinicaId) {
+  const c = cacheSoporte.get(clinicaId);
+  if (c && Date.now() - c.t < CACHE_MS) return c.v;
+  const v = await require('../modules/auth/auth.repository').getPermisosSoporte(clinicaId);
+  cacheSoporte.set(clinicaId, { t: Date.now(), v });
+  if (cacheSoporte.size > 500) cacheSoporte.clear();
   return v;
 }
 
@@ -56,10 +67,19 @@ async function authMiddleware(req, res, next) {
     const sesiones = require('../utils/sesiones');
     if (await sesiones.jtiRevocado(payload.jti)) return next(new ApiError(401, 'Tu sesión se cerró. Volvé a iniciar sesión.'));
     // Sesión cerrada desde otro dispositivo o pantalla bloqueada: el token deja de valer al instante.
+    let soporteClinicaId = null;
     if (payload.sid) {
       const es = await sesiones.estadoSesion(payload.sid);
       if (!es || !es.existe || es.cerrada || Number(es.usuarioId) !== Number(payload.sub)) return next(new ApiError(401, 'Tu sesión se cerró. Volvé a iniciar sesión.'));
       if (es.bloqueada) return next(new ApiError(423, 'La pantalla está bloqueada. Ingresá tu contraseña para seguir.', { codigo: 'SESION_BLOQUEADA' }));
+      // Soporte de DOVA adentro de una clínica: solo el proveedor y solo mientras la clínica lo permita.
+      if (es.soporteClinicaId) {
+        if (!est.proveedor || !es.soporteVigente) {
+          await sesiones.ponerSoporte(payload.sid, null);
+          const ruta0 = (req.originalUrl || '').split('?')[0];
+          if (!ruta0.startsWith('/api/soporte/')) return next(new ApiError(403, 'Terminó el permiso de soporte de esta clínica. Volvés a tu panel.', { codigo: 'SOPORTE_TERMINADO' }));
+        } else soporteClinicaId = Number(es.soporteClinicaId);
+      }
     }
     const ruta = (req.originalUrl || '').split('?')[0];
     // Con la contraseña inicial pendiente de cambio, la API no se puede usar
@@ -67,7 +87,18 @@ async function authMiddleware(req, res, next) {
     if (est.debeCambiarClave && !(req.method === 'POST' && ruta === '/api/auth/cambiar-clave')) {
       return next(new ApiError(403, 'Tenés que cambiar la contraseña inicial antes de seguir.', { codigo: 'DEBE_CAMBIAR_CLAVE' }));
     }
-    req.usuario = {
+    req.usuario = soporteClinicaId ? {
+      // Adentro de otra clínica como soporte: sus datos y los permisos de su administrador;
+      // en el historial de la clínica queda como «soporte de DOVA».
+      id: payload.sub,
+      clinicaId: soporteClinicaId,
+      clinicaPropiaId: payload.clinicaId,
+      rolCodigo: 'admin',
+      nombre: `${payload.nombre} (soporte de DOVA)`,
+      odontologoId: null,
+      permisos: await permisosSoporte(soporteClinicaId),
+      soporte: true,
+    } : {
       id: payload.sub,
       clinicaId: payload.clinicaId,
       rolCodigo: payload.rolCodigo,
@@ -85,4 +116,4 @@ async function authMiddleware(req, res, next) {
   }
 }
 
-module.exports = { authMiddleware, olvidarUsuario };
+module.exports = { authMiddleware, olvidarUsuario, permisosSoporte };

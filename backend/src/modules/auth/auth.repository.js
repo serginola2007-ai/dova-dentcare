@@ -56,6 +56,18 @@ async function getPermisosEfectivos(usuarioId, rolId) {
   return permisos;
 }
 
+/* Permisos del soporte de DOVA adentro de una clínica: los del rol «admin» de ESA clínica,
+   recortados por su plan. Nunca incluye plataforma.manage (desde adentro no se administra la plataforma). */
+async function getPermisosSoporte(clinicaId) {
+  const r = await query(
+    `SELECT p.codigo FROM roles r JOIN rol_permisos rp ON rp.rol_id = r.id JOIN permisos p ON p.id = rp.permiso_id
+      WHERE r.clinica_id = $1 AND r.codigo = 'admin'`, [Number(clinicaId)]);
+  const c = (await query('SELECT plan, modulos_extra, modulos_quitar FROM clinicas WHERE id=$1', [Number(clinicaId)])).rows[0];
+  let permisos = r.rows.map((x) => x.codigo);
+  if (c) permisos = require('../../config/planes').filtrarPermisos(permisos, c);
+  return permisos.filter((x) => x !== 'plataforma.manage');
+}
+
 // Plan, ajustes y estado de la clínica de un usuario (y si el usuario es el proveedor).
 async function getClinicaDeUsuario(usuarioId) {
   const r = await query(
@@ -126,6 +138,7 @@ module.exports = {
   findUsuarioById,
   getPermisosEfectivos,
   getClinicaDeUsuario,
+  getPermisosSoporte,
   actualizarUltimoLogin,
   guardarRefreshToken,
   findRefreshToken,

@@ -25,7 +25,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin' AND clinica_id=1");
     const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4/.test(m.text())) err.push(m.text()); });
-    await p.goto(`${URL0}/mecanico/index.html`); await p.fill('#login-username', 'admin'); await p.fill('#login-password', 'admin'); await p.click('#form-login button[type=submit]');
+    await p.goto(`${URL0}/mecanico/index.html?modo=clinica`); await p.fill('#login-username', 'admin'); await p.fill('#login-password', 'admin'); await p.click('#form-login button[type=submit]');
     await p.waitForSelector('#shell-root:not([style*="display: none"])'); await p.waitForTimeout(800); await enVentana(p);
     await p.evaluate(() => DovaApp.navegar('finanzas')); await p.waitForSelector('[data-subtab="cierre"]'); await p.click('[data-subtab="cierre"]');
     await p.waitForSelector('[data-ca-anteriores]', { timeout: 10000 });

@@ -24,7 +24,7 @@ const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, o
     await db.query('DELETE FROM login_intentos');
     const ctx = await b.newContext({ viewport: vp, acceptDownloads: true }); const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4/.test(m.text())) err.push(m.text()); });
-    await p.goto(`${URL0}/mecanico/index.html`);
+    await p.goto(`${URL0}/mecanico/index.html?modo=clinica`);
     P(`[${nombre}] El ingreso enlaza Términos y Privacidad`, await p.locator('.dova-login-legal a[href="/dova/terminos.html"]').count() === 1 && await p.locator('.dova-login-legal a[href="/dova/privacidad.html"]').count() === 1);
     await p.fill('#login-username', 'admin'); await p.fill('#login-password', 'admin'); await p.click('#form-login button[type=submit]');
     await p.waitForSelector('#shell-root:not([style*="display: none"])'); await p.waitForTimeout(800); await enVentana(p);
@@ -64,7 +64,7 @@ const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, o
   // Recepción no ve el botón de descargar todo
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='recep1'");
   const ctx = await b.newContext({ viewport: { width: 1366, height: 900 } }); const p = await ctx.newPage();
-  await p.goto(`${URL0}/mecanico/index.html`); await p.fill('#login-username', 'recep1'); await p.fill('#login-password', 'clave123'); await p.click('#form-login button[type=submit]');
+  await p.goto(`${URL0}/mecanico/index.html?modo=clinica`); await p.fill('#login-username', 'recep1'); await p.fill('#login-password', 'clave123'); await p.click('#form-login button[type=submit]');
   await p.waitForSelector('#shell-root:not([style*="display: none"])'); await p.waitForTimeout(800); await enVentana(p);
   await p.evaluate(() => DovaApp.navegar('configuracion')); await p.waitForTimeout(1500);
   P('Recepción no ve "Descargar todos los datos"', await p.locator('#btn-exportar-todo').count() === 0);
