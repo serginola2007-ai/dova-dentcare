@@ -400,17 +400,24 @@ const DovaApp = (() => {
       const hashActual = location.hash.replace('#', '');
       const [rutaInicial, ...restoInicial] = hashActual.split('/');
       if (ESCRITORIO) {
-        await mostrarInicio();
+        // El dueño de DOVA (proveedor) tiene como pantalla principal SOLO su panel: no se carga el inicio
+        // de la clínica ni se reabren otras ventanas; a una clínica entra con «Ingresar a la clínica».
+        const enPanel = !!(window.DovaSoporte && DovaSoporte.modo() === 'panel');
+        if (enPanel) {
+          try {
+            const guardadas = JSON.parse(sessionStorage.getItem('dova-ventanas') || '[]');
+            sessionStorage.setItem('dova-ventanas', JSON.stringify((Array.isArray(guardadas) ? guardadas : []).filter((v) => v && v.ruta === 'plataforma')));
+          } catch (_e) { try { sessionStorage.removeItem('dova-ventanas'); } catch (_x) { /* */ } }
+        } else await mostrarInicio();
         DovaVentanas.iniciar({
           titulo: (r) => etiquetaRuta(r),
           aviso: (m) => Vistas.toast(m, 'error'),
           permitida: (r) => tieneAcceso(permisoRequerido(r)),
         });
         // Un enlace directo (#agenda, #paciente/12…) abre esa ventana.
-        if (rutaInicial && rutaInicial !== 'dashboard') navegar(rutaInicial, restoInicial.length ? restoInicial.join('/') : undefined);
-        // El dueño de DOVA (proveedor) tiene como pantalla principal su panel de administración;
-        // a una clínica entra desde ahí con «Ingresar a la clínica».
-        else if (window.DovaSoporte && DovaSoporte.modo() === 'panel' && !DovaVentanas.abiertas().some((v) => v.ruta === 'plataforma')) DovaVentanas.abrir('plataforma', undefined, undefined, { max: 'todo' });
+        if (enPanel) {
+          if (!DovaVentanas.abiertas().some((v) => v.ruta === 'plataforma')) DovaVentanas.abrir('plataforma', undefined, undefined, { max: 'todo' });
+        } else if (rutaInicial && rutaInicial !== 'dashboard') navegar(rutaInicial, restoInicial.length ? restoInicial.join('/') : undefined);
         try { history.replaceState(null, '', location.pathname + location.search); } catch (_e) { /* */ }
       } else {
         navegar(rutaInicial || 'dashboard', restoInicial.length ? restoInicial.join('/') : undefined);

@@ -191,6 +191,8 @@ const DOVA = (() => {
   async function login(username, password, clinicaSlug) {
     const body = { username, password };
     if (clinicaSlug) body.clinicaSlug = clinicaSlug;
+    // Cada ingreso arranca limpio: el dueño vuelve a su panel y no se reabren ventanas de la sesión anterior.
+    try { sessionStorage.removeItem('dova-modo'); sessionStorage.removeItem('dova-ventanas'); } catch (_e) { /* */ }
     return abrirSesion(await request('/auth/login', { method: 'POST', body, reintentar: false }));
   }
   // Bloqueo de pantalla: el servidor deja de aceptar esta sesión hasta que

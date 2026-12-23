@@ -7,6 +7,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 ---
 
 
+
+## El dueño entra siempre al panel, solo (23/12/2026)
+- Si antes había entrado a su clínica, al salir y volver a entrar seguía apareciendo la clínica junto al panel (se recordaba el modo y las ventanas abiertas de la sesión anterior).
+- Ahora cada ingreso arranca limpio: el panel ocupa toda la pantalla, sin el inicio de la clínica de fondo ni ventanas viejas. Lo mismo al recargar.
+- Pruebas: ui-soporte 16/16, ui-ventanas 50/50, ui-plataforma 15/15.
+
 ## Panel del dueño y acceso de soporte a las clínicas (23/12/2026)
 - Al entrar, el dueño de DOVA ve solo el panel de administración (sin menú ni escritorio de la clínica).
 - En la ficha de cada clínica: «Ingresar a la clínica». Solo funciona si la clínica habilitó el acceso en Configuración → Acceso de soporte (de 1 hora a 3 días; lo puede quitar cuando quiera y corta al instante).
