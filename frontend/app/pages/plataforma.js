@@ -81,7 +81,7 @@ const DovaPlataforma = (() => {
     const top = reales.slice().sort((a, b) => prioridad(a) - prioridad(b)
       || new Date(b.ultimoIngreso || 0) - new Date(a.ultimoIngreso || 0)).slice(0, 6);
     const hoy = [
-      ...r.conDeuda.map((x) => ({ id: x.id, nombre: x.nombre, tag: X.badge('Debe', 'atencion'), det: `${fmtGs(x.deuda)} · ${x.meses} ${x.meses === 1 ? 'mes' : 'meses'}` })),
+      ...r.conDeuda.map((x) => ({ id: x.id, nombre: x.nombre, tag: X.badge('Debe', 'atencion'), det: `${x.meses} ${x.meses === 1 ? 'mes' : 'meses'} de atraso` })),
       ...r.pruebaPorVencer.map((x) => ({ id: x.id, nombre: x.nombre, tag: X.badge('Prueba', 'info'), det: `Termina el ${fmtF(x.pruebaHasta)}` })),
       ...r.sinUso.map((x) => ({ id: x.id, nombre: x.nombre, tag: '<span class="dova-badge dova-badge-gris">Sin uso</span>', det: x.ultimoIngreso ? `No entra ${haceCuanto(x.ultimoIngreso).toLowerCase()}` : 'Nunca entró' })),
     ].filter((x, i, a) => {
@@ -90,10 +90,7 @@ const DovaPlataforma = (() => {
       if (primera !== i) { a[primera].det += ` · ${x.det.charAt(0).toLowerCase()}${x.det.slice(1)}`; return false; }
       return true;
     });
-    const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    const mesCorto = (p) => { const m = /^(\d{4})-(\d{2})$/.exec(String(p)); return m ? MESES[+m[2] - 1] : String(p); };
     const maxPlan = Math.max(1, ...r.porPlan.map((p) => p.cantidad));
-    const max = Math.max(1, ...r.ultimosMeses.map((m) => m.total));
     const kpi = (t, v) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-label">${t}</div><div class="dova-ext-kpi-valor">${v}</div></div>`;
 
     c.innerHTML = `<div class="dova-plat-inicio">
@@ -105,9 +102,9 @@ const DovaPlataforma = (() => {
       <div class="dova-ext-kpis dova-plat-kpis">
         ${kpi(`Clínicas activas${r.suspendidas ? ` · ${r.suspendidas} suspendida${r.suspendidas === 1 ? '' : 's'}` : ''}`, r.activas)}
         ${kpi('En prueba', r.enPrueba)}
-        ${kpi('Esperado este mes', fmtGs(r.mensualEsperado))}
-        ${kpi(`Cobrado este mes${r.pagosMes ? ` · ${r.pagosMes} pago${r.pagosMes === 1 ? '' : 's'}` : ''}`, fmtGs(r.cobradoMes))}
-        ${kpi('Deuda total', fmtGs(r.deudaTotal))}
+        ${kpi('Con deuda', r.conDeuda.length)}
+        ${kpi('Sin uso hace 30 días', r.sinUso.length)}
+        ${kpi('Pagos este mes', r.pagosMes)}
       </div>
       <div class="dova-plat-res">
         <div class="dova-plat-res-col">
@@ -127,10 +124,6 @@ const DovaPlataforma = (() => {
           <section>
             <h3 class="dova-section-title">Planes</h3>
             <ul class="dova-plat-planes">${r.porPlan.map((p) => `<li><strong>${esc(p.nombre)}</strong><span class="dova-plat-pista"><span style="width:${Math.round((p.cantidad / maxPlan) * 100)}%"></span></span><span>${p.cantidad} ${p.cantidad === 1 ? 'clínica' : 'clínicas'}</span></li>`).join('')}</ul>
-          </section>
-          <section>
-            <h3 class="dova-section-title">Cobrado en los últimos meses</h3>
-            ${r.ultimosMeses.length ? `<div class="dova-plat-barras">${r.ultimosMeses.map((m, i, a) => `<div class="dova-plat-barra ${i === a.length - 1 ? 'actual' : ''}" title="${esc(fmtGs(m.total))}"><span class="dova-plat-barra-valor">${fmtGs(m.total)}</span><span class="dova-plat-barra-fill" style="height:${Math.max(4, Math.round((m.total / max) * 100))}%"></span><span class="dova-plat-barra-mes">${esc(mesCorto(m.periodo))}</span></div>`).join('')}</div>` : '<p class="dova-vacio">Todavía no hay pagos anotados.</p>'}
           </section>
         </div>
       </div>

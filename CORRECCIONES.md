@@ -1180,3 +1180,9 @@ Sin cambios para el usuario: todo funciona igual. Cambia cómo está ordenado el
 - Inicio «Hoy» con franja (turnos, atendidos, caja), tarjeta del próximo turno con «Llegó» y «Llamar»; Pacientes con iniciales y C.I.; ficha con Llamar, WhatsApp, Turno y Cuenta a un toque; Agenda del día como lista con la semana arriba, la hora actual y los huecos libres para dar turno; «Más» con el menú en listas.
 - Tablet: menú fijo a la izquierda y cada sección a pantalla completa a la derecha.
 - Pruebas: `ui-ventanas` 47/47 (ahora cambia de ventana con la barra de pestañas), `ui-mecanico` 40/40, `ui-plataforma` 15/15, `ui-visual` 18/19 (el que falla depende de los datos de caja del día, ya conocido).
+
+
+## Panel del dueño al entrar y sin montos (23/12/2026)
+- El dueño de DOVA (proveedor) entra directo a Plataforma, abierta y a pantalla completa. Recepción y los administradores de cada clínica siguen entrando a su Inicio.
+- El Resumen de Plataforma ya no muestra montos: la franja muestra cantidades (activas, en prueba, con deuda, sin uso, pagos del mes), «Para hoy» los meses de atraso y se quitó el gráfico de cobrado. Los montos quedan en Cobros del mes y en la ficha de cada clínica.
+- Pruebas: `ui-ventanas` 50/50 (nuevas: el dueño entra a Plataforma, recepción entra sin ventanas), `ui-plataforma` 15/15.

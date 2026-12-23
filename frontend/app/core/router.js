@@ -408,6 +408,8 @@ const DovaApp = (() => {
         });
         // Un enlace directo (#agenda, #paciente/12…) abre esa ventana.
         if (rutaInicial && rutaInicial !== 'dashboard') navegar(rutaInicial, restoInicial.length ? restoInicial.join('/') : undefined);
+        // El dueño de DOVA (proveedor) entra directo a su panel de administración, a pantalla completa.
+        else if (tieneAcceso('plataforma.manage') && !DovaVentanas.abiertas().length) DovaVentanas.abrir('plataforma', undefined, undefined, { max: 'todo' });
         try { history.replaceState(null, '', location.pathname + location.search); } catch (_e) { /* */ }
       } else {
         navegar(rutaInicial || 'dashboard', restoInicial.length ? restoInicial.join('/') : undefined);

@@ -18,7 +18,10 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
   const ctx = await b.newContext({ viewport: vp, timezoneId: TZ, hasTouch: vp.width < 800 }); const p = await ctx.newPage(); const err = errores(p);
   await p.goto(`${URL0}/${dis}/index.html`); await p.fill('#login-username', u); await p.fill('#login-password', c); await p.click('#form-login button[type=submit]');
   await p.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 }); await p.waitForTimeout(800);
-  return { ctx, p, err };
+  // El dueño (proveedor) entra con Plataforma abierta: se anota y se cierra para empezar de cero.
+  const alEntrar = await p.evaluate(() => (window.DovaVentanas ? DovaVentanas.abiertas().map((v) => v.ruta) : []));
+  if (alEntrar.includes('plataforma')) { await p.click('.dova-ventana[data-ventana-ruta="plataforma"] [data-cerrar]'); await p.waitForTimeout(300); }
+  return { ctx, p, err, alEntrar };
 };
 const ventana = (p, ruta) => p.locator(`.dova-ventana[data-ventana-ruta="${ruta}"]`);
 const marco = (p, ruta) => p.frameLocator(`.dova-ventana[data-ventana-ruta="${ruta}"] iframe`);
@@ -35,7 +38,8 @@ const menu = async (p, grupo, ruta, sub) => {
     // ---------------- Escritorio (mecánico) ----------------
     {
       const vp = { width: 1440, height: 900 };
-      const { ctx, p, err } = await login(b, vp, 'admin', 'admin');
+      const { ctx, p, err, alEntrar } = await login(b, vp, 'admin', 'admin');
+      P('El dueño entra directo a Plataforma', alEntrar.length === 1 && alEntrar[0] === 'plataforma', alEntrar);
       P('No hay botón "Inicio" en el menú', await p.locator('#menu-root [data-ruta="dashboard"]').count() === 0);
       P('Inicio queda de fondo', await p.locator('#main-root .dova-inicio').isVisible());
       await menu(p, 'movimientos', 'agenda', 'dia');
@@ -161,7 +165,8 @@ const menu = async (p, grupo, ruta, sub) => {
     // ---------------- Tablet y celular ----------------
     for (const vp of [{ width: 820, height: 1180 }, { width: 390, height: 844 }]) {
       const tag = `[${vp.width}]`;
-      const { ctx, p, err } = await login(b, vp, 'recep1', 'clave123');
+      const { ctx, p, err, alEntrar } = await login(b, vp, 'recep1', 'clave123');
+      P(`${tag} Recepción entra sin ventanas abiertas`, alEntrar.length === 0, alEntrar);
       await p.evaluate(() => DovaApp.navegar('agenda'));
       await marco(p, 'agenda').locator('h2, .dova-view-title').first().waitFor({ state: 'attached', timeout: 15000 });
       await p.evaluate(() => DovaApp.navegar('pacientes'));

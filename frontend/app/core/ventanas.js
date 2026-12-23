@@ -280,7 +280,7 @@ const DovaVentanas = (() => {
     } catch (_e) { v.iframe.src = src(ruta, params, sub); }
   }
 
-  function abrir(ruta, params, sub) {
+  function abrir(ruta, params, sub, { max } = {}) {
     if (!capa) return null;
     const k = clave(ruta, params);
     const existente = ventanas.find((v) => v.clave === k);
@@ -293,7 +293,7 @@ const DovaVentanas = (() => {
       if (opciones.aviso) opciones.aviso(`Ya hay ${MAX} ventanas abiertas. Cerrá alguna para abrir otra.`);
       return null;
     }
-    return crear({ ruta, params, sub });
+    return crear({ ruta, params, sub, max });
   }
 
   // La pantalla de adentro avisa a qué sección fue (para el título y el botón Volver).
