@@ -19,7 +19,7 @@ async function alertarAdmins(clinicaId, { clave, titulo, mensaje, alUsuario = nu
     const notif = require('../modules/notificaciones/notificaciones.service');
     const admins = await query(
       `SELECT u.id FROM usuarios u JOIN roles r ON r.id=u.rol_id
-       WHERE u.clinica_id=$1 AND u.activo AND u.eliminado_en IS NULL AND r.codigo='admin'`, [Number(clinicaId)]);
+       WHERE u.clinica_id=$1 AND u.activo AND u.eliminado_en IS NULL AND r.codigo IN ('admin','gerente')`, [Number(clinicaId)]);
     const destino = new Set(admins.rows.map((r) => r.id));
     if (alUsuario) destino.add(Number(alUsuario));
     for (const id of destino) {

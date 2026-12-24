@@ -287,7 +287,7 @@ const DovaFacturacion = (() => {
       botonesPdf(f),
       vig && puede('facturacion.crear') && f.saldo > 0 && f.paciente_id ? '<button class="dova-btn-secundario" data-asociar>Asociar un cobro</button>' : '',
       vig && puede('facturacion.editar') ? '<button class="dova-btn-secundario" data-editar>Corregir datos del cliente</button>' : '',
-      vig && puede('facturacion.anular') && f.saldo > 0 && f.tipo !== 'factura_fiscal' ? '<button class="dova-btn-secundario" data-nc>Nota de crédito</button>' : '',
+      vig && puede('facturacion.anular') && (f.tipo === 'factura_fiscal' ? f.sifen_estado === 'aprobado' && num(f.acreditado) < num(f.total) : f.saldo > 0) ? '<button class="dova-btn-secundario" data-nc>Nota de crédito</button>' : '',
       vig && puede('facturacion.anular') ? '<button class="dova-btn-secundario dova-ext-peligro" data-anular>Anular factura</button>' : '',
     ].join('');
     const filaDato = (t, v) => (v ? `<div><dt>${esc(t)}</dt><dd>${v}</dd></div>` : '');
@@ -334,7 +334,9 @@ const DovaFacturacion = (() => {
           ${f.presupuesto ? `<dl class="dova-fac-dl">${filaDato('Presupuesto', `N.º ${f.presupuesto.id} (${esc(f.presupuesto.estado)})`)}${filaDato('Total', fmtGs(f.presupuesto.total))}${filaDato('Pagado', fmtGs(f.presupuesto.pagado))}${filaDato('Pendiente', fmtGs(f.presupuesto.pendiente))}${filaDato('Facturado', fmtGs(f.presupuesto.facturado))}</dl>
             <p class="dova-nota">Facturas de este presupuesto: ${f.presupuesto.facturas.map((x) => `<button class="dova-btn-link" data-ir-fac="${x.id}">${esc(x.numero_completo)}</button>${x.estado === 'anulada' ? ' (anulada)' : ''}`).join(', ')}</p>` : '<p class="dova-nota">No está asociada a un presupuesto.</p>'}</section>
       </div>
-      ${f.notas_credito.length ? `<section class="dova-ext-caja"><h4>Notas de crédito internas</h4><ul class="dova-lista-simple">${f.notas_credito.map((n) => `<li><strong>${esc(n.numero_completo)}</strong> · ${fmtFecha(n.fecha)} · ${fmtGs(n.monto)} · ${esc(n.motivo)} · ${esc(n.usuario_nombre || '-')} ${n.estado === 'anulada' ? badge('anulada', 'critica') : ''}</li>`).join('')}</ul></section>` : ''}
+      ${f.notas_credito.length ? `<section class="dova-ext-caja"><h4>Notas de crédito</h4><ul class="dova-lista-simple">${f.notas_credito.map((n) => `<li><strong>${esc(n.numero_completo)}</strong> · ${fmtFecha(n.fecha)} · ${fmtGs(n.monto)} · ${esc(n.motivo)} · ${esc(n.usuario_nombre || '-')} ${n.estado === 'anulada' ? badge('anulada', 'critica') : ''}
+        ${n.tipo === 'nota_credito_fiscal' ? `${window.DovaSifen ? window.DovaSifen.estadoNota(n) : ''}${n.cdc ? `<br><span class="dova-nota">CDC</span> <span class="dova-sifen-cdc">${esc(n.cdc.replace(/(\d{4})(?=\d)/g, '$1 '))}</span>` : ''}${n.sifen_error ? `<br><span class="${n.sifen_estado === 'rechazado' ? 'dova-error-text' : 'dova-nota'}">${esc(n.sifen_error)}</span>` : ''}
+          <br>${puede('facturacion.descargar') ? `<button type="button" class="dova-btn-link" data-nc-pdf="${n.id}">Ver PDF</button>` : ''}${['pendiente', 'enviado'].includes(n.sifen_estado) && n.estado === 'emitida' && puede('facturacion.anular') ? ` <button type="button" class="dova-btn-link" data-nc-reenviar="${n.id}">Enviar de nuevo al SIFEN</button>` : ''}` : ''}</li>`).join('')}</ul></section>` : ''}
       <section class="dova-ext-caja"><h4>Historial</h4><ol class="dova-fac-historial">
         ${f.eventos.map((e) => {
           const d = e.detalle || {};
@@ -359,12 +361,32 @@ const DovaFacturacion = (() => {
     ], { clienteNombre: f.cliente_nombre, clienteDocumento: f.cliente_documento, clienteRuc: f.cliente_ruc, clienteDireccion: f.cliente_direccion, clienteTelefono: f.cliente_telefono, clienteEmail: f.cliente_email, observaciones: f.observaciones }, async (d) => {
       await DOVA.put(`/facturacion/${id}`, d); toast('Datos corregidos', 'ok'); recargar();
     }, { editando: true, extraHtml: '<p class="dova-nota">Los conceptos e importes no se pueden cambiar: si están mal, anulá la factura y emití una nueva.</p>' }));
-    on('[data-nc]', () => X.modalForm('Nota de crédito interna', [
-      { k: 'monto', label: 'Monto (Gs.)', tipo: 'numero', req: true, min: 1, max: f.saldo },
+    const fiscal = f.tipo === 'factura_fiscal';
+    const maxNc = fiscal ? Math.max(num(f.total) - num(f.acreditado), 0) : f.saldo;
+    on('[data-nc]', () => X.modalForm(fiscal ? 'Nota de crédito electrónica' : 'Nota de crédito interna', [
+      ...(fiscal ? [{ k: 'motivoSifen', label: 'Tipo', tipo: 'select', req: true, opciones: [[3, 'Descuento'], [2, 'Devolución'], [4, 'Bonificación'], [8, 'Ajuste de precio'], [1, 'Devolución y ajuste de precios']] }] : []),
+      { k: 'monto', label: 'Monto (Gs.)', tipo: 'numero', req: true, min: 1, max: maxNc },
       { k: 'motivo', label: 'Motivo', tipo: 'textarea', req: true },
-    ], { monto: f.saldo }, async (d) => {
-      await DOVA.post(`/facturacion/${id}/notas-credito`, d); toast('Nota de crédito registrada', 'ok'); recargar();
-    }, { textoBoton: 'Emitir nota de crédito', extraHtml: `<p class="dova-nota">Reduce el saldo de la factura (máximo ${fmtGs(f.saldo)}). Es un documento interno de DOVA, no una nota de crédito fiscal.</p>` }));
+    ], { monto: fiscal ? f.saldo || maxNc : f.saldo, motivoSifen: 3 }, async (d) => {
+      const r = await DOVA.post(`/facturacion/${id}/notas-credito`, d);
+      const ns = r.notaSifen;
+      toast(!ns ? 'Nota de crédito registrada' : ns.estado === 'aprobado' ? 'Nota de crédito aprobada por el SIFEN' : ns.estado === 'rechazado' ? `El SIFEN rechazó la nota: ${ns.mensaje || ''}` : 'Nota guardada: se va a enviar al SIFEN apenas haya conexión', !ns || ns.estado === 'aprobado' ? 'ok' : 'error');
+      recargar();
+    }, { textoBoton: 'Emitir nota de crédito', extraHtml: fiscal ? `<p class="dova-nota">Se firma y se manda al SIFEN asociada a esta factura (máximo ${fmtGs(maxNc)}). Si la factura ya estaba cobrada, registrá la devolución del dinero en Caja.</p>` : `<p class="dova-nota">Reduce el saldo de la factura (máximo ${fmtGs(f.saldo)}). Es un documento interno de DOVA, no una nota de crédito fiscal.</p>` }));
+    c.querySelectorAll('[data-nc-pdf]').forEach((b) => b.addEventListener('click', async () => {
+      const w = window.open('', '_blank');
+      try {
+        const res = await DOVA.request(`/facturacion/${id}/notas-credito/${b.dataset.ncPdf}/pdf`, { raw: true });
+        if (!res.ok) { let m = 'No se pudo generar el PDF'; try { m = (await res.json()).error.message; } catch (_e) { /* */ } throw new Error(m); }
+        const url = URL.createObjectURL(await res.blob());
+        if (w) w.location.href = url; else window.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) { if (w) w.close(); toast(e.message, 'error'); }
+    }));
+    c.querySelectorAll('[data-nc-reenviar]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { const r = await DOVA.post(`/facturacion/${id}/notas-credito/${b.dataset.ncReenviar}/sifen/reenviar`); toast(r.estado === 'aprobado' ? 'Nota aprobada por el SIFEN' : r.estado === 'rechazado' ? `Rechazada: ${r.mensaje || ''}` : 'Sin respuesta: se va a reintentar sola', r.estado === 'aprobado' ? 'ok' : 'error'); recargar(); } catch (e) { b.disabled = false; toast(e.message, 'error'); }
+    }));
     on('[data-asociar]', async () => {
       const b = await DOVA.get(`/facturacion/borrador?pacienteId=${f.paciente_id}`).catch(() => ({ pagosDisponibles: [] }));
       const libres = b.pagosDisponibles.filter((p) => num(p.monto) <= f.saldo);

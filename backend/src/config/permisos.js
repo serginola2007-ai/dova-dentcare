@@ -133,6 +133,10 @@ const PERMISOS = [
 // rol_permisos en el seed; el admin siempre recibe TODOS los permisos.
 const PERMISOS_POR_ROL = {
   admin: '*', // especial: todos los permisos
+  // Gerente: gestiona TODO en su clínica (y puede atender si se lo vincula a un odontólogo).
+  // No es '*': la clínica puede recortarle permisos y el seed no se los devuelve.
+  // El panel de DOVA no es un permiso de rol (sale de usuarios.proveedor), así que nunca lo tiene.
+  gerente: PERMISOS.map((p) => p.codigo),
   odontologo: [
     'pacientes.view', 'pacientes.clinical.view', 'pacientes.clinical.edit',
     // Agenda: ve la suya y programa la próxima cita al terminar la consulta.

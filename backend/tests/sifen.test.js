@@ -31,7 +31,7 @@ function crearP12(clave) {
 }
 
 // ---- SIFEN falso ----
-const aprobados = new Set(); const recibidos = []; let cortarProximo = false; let eventos = [];
+const aprobados = new Set(); const recibidos = []; let cortarProximo = false; let rechazarProximo = false; let eventos = [];
 const respuesta = (cuerpo) => `<?xml version="1.0" encoding="UTF-8"?><env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope"><env:Header/><env:Body>${cuerpo}</env:Body></env:Envelope>`;
 function verificarFirma(xml, tag) {
   const cert = (xml.match(/<X509Certificate>([^<]+)<\/X509Certificate>/) || [])[1];
@@ -51,7 +51,7 @@ const sifen = http.createServer((rq, rs) => {
       const cdc = (de.match(/<DE Id="(\d{44})"/) || [])[1];
       const firmaOk = verificarFirma(de, 'DE');
       recibidos.push({ cdc, firmaOk, de });
-      const rechazar = !firmaOk || /RECHAZAR/.test(de);
+      const rechazar = !firmaOk || rechazarProximo || /RECHAZAR/.test(de); rechazarProximo = false;
       if (!rechazar) aprobados.add(cdc);
       return rs.end(respuesta(`<ns2:rRetEnviDe xmlns:ns2="http://ekuatia.set.gov.py/sifen/xsd"><ns2:rProtDe><ns2:Id>${cdc}</ns2:Id><ns2:dFecProc>2026-12-24T10:00:00</ns2:dFecProc><ns2:dEstRes>${rechazar ? 'Rechazado' : 'Aprobado'}</ns2:dEstRes>${rechazar ? '' : '<ns2:dProtAut>123456789</ns2:dProtAut>'}<ns2:gResProc><ns2:dCodRes>${rechazar ? '1305' : '0260'}</ns2:dCodRes><ns2:dMsgRes>${rechazar ? (firmaOk ? 'RUC del receptor inexistente' : 'Firma inválida') : 'Autorización del DE satisfactoria'}</ns2:dMsgRes></ns2:gResProc></ns2:rProtDe></ns2:rRetEnviDe>`));
     }
@@ -132,7 +132,6 @@ const sifen = http.createServer((rq, rs) => {
     const tk = await fetch(`${B}/facturacion/${db1.id}/pdf?formato=ticket`, { headers: { authorization: `Bearer ${A}` } });
     P('el KuDE en ticket se genera', tk.status === 200);
     P('no se puede cambiar el cliente de una aprobada', (await req('PUT', `/facturacion/${db1.id}`, { clienteNombre: 'Otro' }, A)).s === 409);
-    P('no se emite nota de crédito interna a una electrónica', (await req('POST', `/facturacion/${db1.id}/notas-credito`, { monto: 1000, motivo: 'Prueba de nota' }, A)).s === 409);
     const cons = await req('POST', `/facturacion/${db1.id}/sifen/consultar`, undefined, A);
     P('consultar por CDC la encuentra', cons.s === 200 && cons.j.encontrado);
 
@@ -184,6 +183,31 @@ const sifen = http.createServer((rq, rs) => {
     P('cobro con tarjeta pasa la validación', f8.s === 201 && (await db.query('SELECT sifen_estado FROM facturas WHERE id=$1', [f8.j.id])).rows[0].sifen_estado === 'aprobado', f8.j && f8.j.error);
     const f9 = await req('POST', '/facturacion', { pacienteId: pac.id, condicion: 'credito', items: [{ descripcion: 'Corona', cantidad: 1, precioUnitario: 900000, tasaIva: 10 }] }, A);
     P('factura a crédito se aprueba', f9.s === 201 && /<iCondOpe>2<\/iCondOpe>/.test(recibidos[recibidos.length - 1].de), f9.j && f9.j.error);
+
+    // Nota de crédito electrónica
+    const notaDb = async (fid) => (await db.query('SELECT * FROM notas_credito WHERE factura_id=$1 ORDER BY id DESC LIMIT 1', [fid])).rows[0];
+    const mixta = await nueva({ items: [{ descripcion: 'Gravado', cantidad: 1, precioUnitario: 100000, tasaIva: 10 }, { descripcion: 'Exento', cantidad: 1, precioUnitario: 50000, tasaIva: 0 }] });
+    const nc = await req('POST', `/facturacion/${mixta.j.id}/notas-credito`, { monto: 30000, motivo: 'Descuento acordado', motivoSifen: 3 }, A);
+    const n1 = await notaDb(mixta.j.id); const xn = recibidos[recibidos.length - 1];
+    P('nota de crédito electrónica aprobada, firmada y con CDC propio', nc.s < 300 && n1.tipo === 'nota_credito_fiscal' && n1.sifen_estado === 'aprobado' && xn.firmaOk && n1.cdc === xn.cdc, { s: nc.s, e: nc.j && nc.j.error, est: n1 && n1.sifen_estado, err: n1 && n1.sifen_error });
+    const cdcMixta = (await db.query('SELECT cdc FROM facturas WHERE id=$1', [mixta.j.id])).rows[0].cdc;
+    P('la nota va como tipo 5 y asociada a la factura', /<iTiDE>5<\/iTiDE>/.test(xn.de) && xn.de.includes(`<dCdCDERef>${cdcMixta}</dCdCDERef>`) && /<iMotEmi>3<\/iMotEmi>/.test(xn.de));
+    P('reparte el monto por IVA como la factura (20.000 y 10.000)', /<dPUniProSer>20000<\/dPUniProSer>/.test(xn.de) && /<dPUniProSer>10000<\/dPUniProSer>/.test(xn.de) && /<dTotGralOpe>30000<\/dTotGralOpe>/.test(xn.de));
+    const npdf = await fetch(`${B}/facturacion/${mixta.j.id}/notas-credito/${n1.id}/pdf`, { headers: { authorization: `Bearer ${A}` } });
+    P('KuDE de la nota en PDF', npdf.status === 200 && npdf.headers.get('content-type') === 'application/pdf');
+    P('la nota no puede superar lo que queda de la factura', (await req('POST', `/facturacion/${mixta.j.id}/notas-credito`, { monto: 130000, motivo: 'Demasiado grande' }, A)).s === 400);
+    P('con nota de crédito vigente la factura no se anula', (await req('POST', `/facturacion/${mixta.j.id}/anular`, { motivo: 'No debería poder' }, A)).s === 409);
+    P('pasadas las 48 h sí se puede hacer la nota', (await req('POST', `/facturacion/${f5.j.id}/notas-credito`, { monto: 220000, motivo: 'Devolución total', motivoSifen: 2 }, A)).s < 300 && (await notaDb(f5.j.id)).sifen_estado === 'aprobado');
+    cortarProximo = true;
+    const paraCorte = await db.query("SELECT id FROM facturas WHERE id=$1", [f8.j.id]);
+    await req('POST', `/facturacion/${paraCorte.rows[0].id}/notas-credito`, { monto: 1000, motivo: 'Corte de conexión' }, A);
+    const nCorte = await notaDb(f8.j.id);
+    await require('../src/modules/sifen/sifen.service').reintentarPendientes();
+    P('sin conexión la nota espera y el reintento la aprueba', nCorte.sifen_estado === 'enviado' && (await notaDb(f8.j.id)).sifen_estado === 'aprobado', nCorte.sifen_estado);
+    eventos = []; rechazarProximo = true;
+    const nr = await req('POST', `/facturacion/${f9.j.id}/notas-credito`, { monto: 900000, motivo: 'La va a rechazar' }, A);
+    const n9 = await notaDb(f9.j.id); const e9 = (await db.query('SELECT estado FROM facturas WHERE id=$1', [f9.j.id])).rows[0].estado;
+    P('una nota rechazada se anula, inutiliza su número y no descuenta el saldo', nr.j.notaSifen.estado === 'rechazado' && n9.estado === 'anulada' && n9.sifen_evento.estado === 'Aprobado' && eventos[0].tipo === 'inutilizacion' && e9 === 'pendiente', { n: n9.estado, ev: n9.sifen_evento, e9 });
 
     // Volver a comprobantes internos
     await req('POST', '/facturacion/sifen/activar', { activo: false }, A);

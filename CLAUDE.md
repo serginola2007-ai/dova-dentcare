@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0072 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0073 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -213,7 +213,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 ## Pendiente
 
-- SIFEN: hecho, falta probarlo con el ambiente de pruebas real de la DNIT (clínica piloto) y la nota de crédito electrónica. Cobro online: falta probar con Pagopar real.
+- SIFEN: hecho, falta probarlo con el ambiente de pruebas real de la DNIT (clínica piloto). Cobro online: falta probar con Pagopar real.
 
 
 ## Avisos push (app instalable)
@@ -260,10 +260,16 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 ## Factura electrónica SIFEN (0072, 24/12/2026)
 - `modules/sifen/`: `sifen.service.js` (config, `validarAntes`, `emitir`, `reintentarPendientes`, `alAnular`, `consultar`), `certificado.js` (.p12 con node-forge), `firma.js` (xml-crypto, RSA-SHA256 + exc-c14n), `qr.js` (cHashQR con el CSC), `cliente.js` (SOAP 1.2 con TLS mutuo; `SIFEN_URL_BASE` solo en pruebas). XML con `facturacionelectronicapy-xmlgen` (MT v150).
-- Se activa por clínica (`facturacion_config.modo_emision='electronico'`) solo con la configuración completa (`faltantes`). Entonces `facturacion.crear` emite tipo `factura_fiscal` (serie propia, `es_fiscal`), valida antes de guardar y manda al SIFEN; sin conexión queda `pendiente`/`enviado` y se reintenta cada 5 min y en el cron (72 h). Anular: cancelación (48 h) o inutilización. No hay nota de crédito interna para una electrónica ni cambio de cliente una vez en el SIFEN. `dFecFirma` en hora de Paraguay. En pruebas, el emisor sale con el texto que exige la DNIT.
+- Se activa por clínica (`facturacion_config.modo_emision='electronico'`) solo con la configuración completa (`faltantes`). Entonces `facturacion.crear` emite tipo `factura_fiscal` (serie propia, `es_fiscal`), valida antes de guardar y manda al SIFEN; sin conexión queda `pendiente`/`enviado` y se reintenta cada 5 min y en el cron (72 h). Anular: cancelación (48 h) o inutilización. Una electrónica no admite nota de crédito interna ni cambio de cliente una vez en el SIFEN. `dFecFirma` en hora de Paraguay. En pruebas, el emisor sale con el texto que exige la DNIT.
 - CSC, certificado y clave cifrados (`utils/secretos.js`); nunca se devuelven. KuDE: `facturacion.pdf.js` (QR con `qrcode`, CDC, leyendas) en A4 y ticket.
 - Rutas `/api/facturacion/sifen[/geografia|/certificado|/activar|/probar]` (`facturacion.configurar`), `/:id/sifen/reenviar|consultar`. Front `app/components/sifen.js` (Configuración y bloque en el detalle). Guía `docs/SIFEN.md`. Falta probar con el SIFEN de pruebas real: la página de DOVA sigue diciendo «comprobantes».
-- Pruebas: `tests/sifen.test.js` (37, levanta un SIFEN falso en :4710; el servidor necesita `SIFEN_URL_BASE=http://localhost:4710`), `tests/ui-sifen.js` (16).
+- Nota de crédito electrónica (0073): `crearNotaCredito` sobre una `factura_fiscal` aprobada emite `notas_credito.tipo='nota_credito_fiscal'` (serie propia, `motivo_sifen`, tipo de documento 5 asociado por CDC; `itemsNota` reparte el monto por IVA como la factura). `sifen.emitirNota` comparte `procesar()` con la factura; rechazada = nota anulada + número inutilizado. Con notas vigentes la factura no se anula. KuDE `GET /api/facturacion/:id/notas-credito/:ncId/pdf`, reenvío `…/sifen/reenviar`.
+- Pruebas: `tests/sifen.test.js` (45, levanta un SIFEN falso en :4710; el servidor necesita `SIFEN_URL_BASE=http://localhost:4710`), `tests/ui-sifen.js` (16).
+
+## Rol Gerente (24/12/2026)
+- Rol de sistema `gerente` en todas las clínicas (seed y `plataforma.crear`): todos los permisos de SU clínica (`PERMISOS_POR_ROL.gerente`), recortables por la clínica. Nunca `plataforma.manage` (sale de `usuarios.proveedor`), ni otras clínicas, ni tocar o crear administradores. Recibe los mismos avisos que el admin (`alertarAdmins`). Un rol propio previo con código `gerente` se respeta.
+- Si se lo vincula a un odontólogo, atiende y tiene su agenda; Inicio ofrece «La clínica» / «Mi día» (`DovaInicio.enMiDia/initSelectorVista`, `sessionStorage dova-inicio-vista`). El odontólogo común ve siempre su día.
+- Pruebas: `tests/gerente.test.js` (32), `tests/ui-gerente.js` (17).
 
 ## Página de DOVA (producto)
 - `frontend/dova/index.html` + `dova.css` (sin JS) e imágenes en `dova/img/*.webp`. `/` → `/dova/`; el personal entra por "Ingresar" (`/mecanico/`). La app instalada NO pasa por la página: `start_url` es `/mecanico/?app=1` y `/?app=1` (instalaciones viejas) redirige a `/mecanico/`.

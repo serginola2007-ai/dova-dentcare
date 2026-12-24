@@ -264,7 +264,8 @@ const DovaApp = (() => {
   async function dibujarInicio() {
     const html = await Vistas.vistaDashboard();
     elMain.innerHTML = html;
-    if (DOVA.usuarioActual() && DOVA.usuarioActual().odontologoId) {
+    DovaInicio.initSelectorVista(elMain, dibujarInicio);
+    if (DovaInicio.enMiDia()) {
       Vistas.initDashboardOdontologo((pacienteId) => navegar('consulta', pacienteId), (pacienteId) => navegar('paciente', pacienteId));
     } else {
       Vistas.initInicio((rutaDestino, params) => navegar(rutaDestino, params));

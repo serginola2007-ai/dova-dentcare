@@ -33,6 +33,30 @@ router.post('/sifen/certificado', requirePermiso('facturacion.configurar'), (req
 router.post('/sifen/activar', requirePermiso('facturacion.configurar'), h((req) => sifen.activar(req.clinicaId, (req.body || {}).activo === true, req.usuario)));
 router.post('/sifen/probar', requirePermiso('facturacion.configurar'), h((req) => sifen.probar(req.clinicaId)));
 router.post('/:id/sifen/reenviar', requirePermiso('facturacion.crear'), h(async (req) => { await s.obtener(req.clinicaId, req.params.id, { todas: true }); await query("UPDATE facturas SET sifen_intentos=0 WHERE clinica_id=$1 AND id=$2 AND sifen_estado IN ('pendiente','enviado','rechazado')", [req.clinicaId, Number(req.params.id)]); await query("UPDATE facturas SET sifen_estado='pendiente', cdc=NULL WHERE clinica_id=$1 AND id=$2 AND sifen_estado='rechazado'", [req.clinicaId, Number(req.params.id)]); return { ...(await sifen.emitir(req.clinicaId, Number(req.params.id))), factura: await s.obtener(req.clinicaId, req.params.id, { todas: true }) }; }));
+// Nota de crédito electrónica: KuDE y reenvío.
+async function notaDe(req) {
+  const factura = await s.obtener(req.clinicaId, req.params.id, s.alcance(req.usuario));
+  const nota = factura.notas_credito.find((n) => n.id === Number(req.params.ncId) && n.tipo === 'nota_credito_fiscal');
+  if (!nota) throw new ApiError(404, 'Nota de crédito no encontrada');
+  return { factura, nota };
+}
+router.get('/:id/notas-credito/:ncId/pdf', requirePermiso('facturacion.descargar', 'facturacion.imprimir'), async (req, res, next) => {
+  try {
+    const { factura, nota } = await notaDe(req);
+    const [config, logo] = await Promise.all([s.obtenerConfig(req.clinicaId), s.obtenerLogo(req.clinicaId)]);
+    const itemsF = (await query('SELECT * FROM factura_items WHERE factura_id=$1 ORDER BY orden, id', [factura.id])).rows;
+    const items = sifen._internos.itemsNota(factura, itemsF, nota.monto, nota.motivo_sifen);
+    const qrPng = nota.sifen_qr ? await require('qrcode').toBuffer(nota.sifen_qr, { margin: 1, width: 240, errorCorrectionLevel: 'M' }) : null;
+    await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'nota_credito_pdf', modulo: 'facturacion', entidadId: factura.id, detalle: { nota: nota.numero_completo } });
+    pdf.notaCredito(res, { factura, nota, items, config, logo, qrPng, disposicion: req.query.modo === 'descargar' ? 'attachment' : 'inline' });
+  } catch (e) { next(e); }
+});
+router.post('/:id/notas-credito/:ncId/sifen/reenviar', requirePermiso('facturacion.anular'), h(async (req) => {
+  const { nota } = await notaDe(req);
+  if (!['pendiente', 'enviado'].includes(nota.sifen_estado)) throw new ApiError(409, 'Esta nota de crédito no está esperando envío');
+  await query('UPDATE notas_credito SET sifen_intentos=0 WHERE id=$1', [nota.id]);
+  return sifen.emitirNota(req.clinicaId, nota.id);
+}));
 router.post('/:id/sifen/consultar', requirePermiso(...VER), h(async (req) => { await s.obtener(req.clinicaId, req.params.id, s.alcance(req.usuario)); return sifen.consultar(req.clinicaId, Number(req.params.id)); }));
 
 // ---------------- Configuración ----------------

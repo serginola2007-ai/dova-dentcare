@@ -378,3 +378,6 @@ body.dova-visor-abierto { overflow: hidden; }
 .dova-sifen-estado { margin-bottom: 8px; }
 .dova-sifen-cdc { font-family: ui-monospace, Consolas, monospace; letter-spacing: .02em; word-break: break-word; }
 [data-sifen-cert] { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+/* Inicio del gerente que también atiende: «La clínica» / «Mi día» */
+.dova-inicio-vistas { margin: 0 0 16px; }

@@ -11,7 +11,7 @@ const DovaInicioExtras = (() => {
   async function extenderDashboard(elMain, nav) {
     await puestaEnMarcha(elMain, nav);
     // El odontólogo ve su propio día; los números de toda la clínica son para recepción y administración.
-    if ((DOVA.usuarioActual() || {}).odontologoId) return;
+    if (DovaInicio.enMiDia()) return;
     if (!puede('seguimiento.view', 'recalls.view')) return;
     const lista = elMain.querySelector('[data-para-atender] .dova-atender-lista');
     if (!lista) return;
@@ -110,7 +110,7 @@ const DovaInicioExtras = (() => {
     cont.querySelector('[data-ocultar-puesta]').addEventListener('click', async () => {
       try { await DOVA.put('/clinica/puesta-en-marcha', { oculta: true }); cont.remove(); X.toast('Listo. La podés volver a ver en Configuración → Datos de la clínica.', 'ok'); } catch (ex) { X.toast(ex.message, 'error'); }
     });
-    const ancla = elMain.querySelector('.dova-inicio-sub') || elMain.querySelector('.dova-view-title');
+    const ancla = elMain.querySelector('.dova-inicio-vistas') || elMain.querySelector('.dova-inicio-sub') || elMain.querySelector('.dova-view-title');
     if (ancla) ancla.after(cont); else elMain.prepend(cont);
   }
 
@@ -149,7 +149,7 @@ const DovaInicioExtras = (() => {
   function tarjetaGuias(elMain) {
     const rol = (DOVA.usuarioActual() || {}).rol || '';
     const guias = [['recepcion', 'Recepción', 'Agenda, pacientes, cobros, caja y mensajes'], ['odontologo', 'Odontólogo', 'Consulta, ficha, presupuesto desde el odontograma y radiografías'], ['administracion', 'Administración', 'Puesta en marcha, usuarios, precios, mensajes y control']];
-    const mia = rol === 'admin' ? 'administracion' : rol === 'odontologo' ? 'odontologo' : 'recepcion';
+    const mia = rol === 'admin' || rol === 'gerente' ? 'administracion' : rol === 'odontologo' ? 'odontologo' : 'recepcion';
     guias.sort((a, b) => (a[0] === mia ? -1 : b[0] === mia ? 1 : 0));
     const cont = document.createElement('section');
     cont.className = 'dova-guias'; cont.id = 'cfg-guias';

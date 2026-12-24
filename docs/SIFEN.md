@@ -26,14 +26,14 @@ DOVA puede emitir la factura electrónica de cada clínica según el Manual Téc
   - **Aprobada**: queda con su CDC; el PDF y el ticket son el KuDE (QR, CDC y leyendas).
   - **Rechazada**: se ve el motivo en el detalle. Se corrigen los datos del cliente y se pulsa «Enviar de nuevo» (sale con un CDC nuevo).
   - **Sin conexión**: la factura queda guardada y DOVA la reintenta cada 5 minutos (y con el cron), dentro de las 72 h. Si ya había salido, primero consulta por el CDC para no duplicarla.
-- **Anular** una aprobada manda el evento de **cancelación** (hasta 48 h después de aprobada). Pasado ese plazo corresponde una nota de crédito electrónica.
+- **Anular** una aprobada manda el evento de **cancelación** (hasta 48 h después de aprobada). Pasado ese plazo se emite una nota de crédito electrónica.
+- **Nota de crédito electrónica**: botón «Nota de crédito» en una factura aprobada, total o parcial. Va asociada por el CDC, con su propio PDF. Si el SIFEN la rechaza, queda anulada y su número se inutiliza. Una factura con notas de crédito ya no se anula. La devolución del dinero se registra aparte, en Caja.
 - Anular una que nunca se aprobó manda el evento de **inutilización** de su número.
 - En ambiente de pruebas, el nombre del emisor sale como exige la DNIT («DE generado en ambiente de prueba - sin valor comercial ni fiscal»).
 - El CSC, el certificado y su contraseña se guardan cifrados (AES-256-GCM, `utils/secretos.js`) y nunca vuelven al navegador.
 
 ## Todavía no incluye
 
-- **Nota de crédito electrónica**: a una factura electrónica no se le emite nota de crédito interna. Dentro de las 48 h se anula (se cancela en el SIFEN); después, hay que hacer la nota de crédito por otro medio.
 - Envío por lotes (se usa la recepción de a un documento) y envío del XML al correo del cliente.
 
 ## Antes de ofrecerlo a una clínica

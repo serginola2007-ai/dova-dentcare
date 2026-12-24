@@ -373,8 +373,9 @@ const DovaUsuarios = (() => {
             <label>Contraseña</label><input id="nu-password" type="password" required minlength="6" />
             <label>Rol</label>
             <select id="nu-rol">
-              ${roles.map((r) => `<option value="${r.id}">${esc(r.nombre)}</option>`).join('')}
+              ${roles.map((r) => `<option value="${r.id}" data-codigo="${esc(r.codigo)}">${esc(r.nombre)}</option>`).join('')}
             </select>
+            <p class="dova-nota" data-nota-gerente hidden>Gestiona todo en esta clínica: pacientes, agenda, caja, finanzas, facturación, usuarios y configuración. Si además atiende, vinculalo abajo a su odontólogo.</p>
             <label for="nu-odo">Odontólogo vinculado <span class="dova-nota">(solo si atiende pacientes)</span></label>
             <select id="nu-odo">${opcionesOdo}</select>
             <div class="dova-modal-actions">
@@ -383,6 +384,9 @@ const DovaUsuarios = (() => {
             </div>
           </form>
         `);
+        const selRol = document.getElementById('nu-rol');
+        const notaGerente = () => { document.querySelector('[data-nota-gerente]').hidden = (selRol.selectedOptions[0] || { dataset: {} }).dataset.codigo !== 'gerente'; };
+        selRol.addEventListener('change', notaGerente); notaGerente();
         document.getElementById('form-nuevo-usuario').addEventListener('submit', async (e) => {
           e.preventDefault();
           await manejarError(() => DOVA.post('/usuarios', {

@@ -318,4 +318,67 @@ function reporte(res, { config: cfg, rep, titulo }) {
   doc.end();
 }
 
-module.exports = { generar, ticket, reporte, enLetras };
+
+/* KuDE de la nota de crédito electrónica (tipo 5): emisor, documento asociado (CDC de la
+   factura), conceptos por tasa de IVA, totales y bloque con QR y CDC. */
+function notaCredito(res, { factura: f, nota: n, items, config: cfg, logo, qrPng = null, disposicion = 'inline' }) {
+  const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: `Nota de crédito ${n.numero_completo}`, Author: cfg.nombre_comercial || 'DOVA', Creator: 'DOVA' } });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `${disposicion}; filename="nota-credito-${n.numero_completo}.pdf"`);
+  res.setHeader('Cache-Control', 'no-store');
+  doc.pipe(res);
+  const W = doc.page.width; const M = 40; const ancho = W - M * 2;
+  let x = M; const y0 = M;
+  if (logo && logo.logo) { try { doc.image(logo.logo, M, y0, { fit: [80, 60] }); x = M + 92; } catch (_e) { /* sin logo */ } }
+  doc.fillColor(COLOR).font('Helvetica-Bold').fontSize(15).text(cfg.nombre_comercial || 'Consultorio', x, y0, { width: 300 });
+  doc.font('Helvetica').fontSize(8.5).fillColor(GRIS);
+  [cfg.razon_social, cfg.ruc ? `RUC: ${cfg.ruc}` : null, cfg.direccion, [cfg.telefono, cfg.email].filter(Boolean).join(' · ')].filter(Boolean).forEach((l) => doc.text(l, x, doc.y, { width: 300 }));
+  const bx = W - M - 200; const bw = 200;
+  doc.roundedRect(bx, y0, bw, 92, 6).lineWidth(1).strokeColor(ACENTO).stroke();
+  doc.fillColor(ACENTO).font('Helvetica-Bold').fontSize(10.5).text('NOTA DE CRÉDITO ELECTRÓNICA', bx, y0 + 6, { width: bw, align: 'center' });
+  doc.fillColor(COLOR).font('Helvetica').fontSize(7.5).text(`Timbrado N.º ${cfg.timbrado || '-'}  ·  Inicio de vigencia ${fmtDia(cfg.timbrado_inicio)}`, bx, doc.y + 1, { width: bw, align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(12).text(`N.º ${n.numero_completo}`, bx, doc.y + 6, { width: bw, align: 'center' });
+  doc.font('Helvetica').fontSize(8.5).fillColor(GRIS).text(`Fecha: ${fmtDia(n.fecha)}`, bx, doc.y + 4, { width: bw, align: 'center' });
+  let y = Math.max(doc.y, y0 + 96) + 14;
+  doc.moveTo(M, y).lineTo(W - M, y).lineWidth(0.6).strokeColor(LINEA).stroke(); y += 8;
+  const fila = (k, v) => { doc.font('Helvetica-Bold').fontSize(8.5).fillColor(GRIS).text(k, M, y, { width: 130 }); doc.font('Helvetica').fillColor(COLOR).text(v || '-', M + 135, y, { width: ancho - 135 }); y = doc.y + 3; };
+  fila('Cliente', f.cliente_nombre);
+  fila(f.cliente_ruc ? 'RUC' : 'Documento', f.cliente_ruc || f.cliente_documento || 'Sin documento');
+  fila('Documento asociado', `Factura electrónica N.º ${f.numero_completo} del ${fmtDia(f.fecha)}`);
+  fila('CDC asociado', f.cdc ? f.cdc.replace(/(\d{4})(?=\d)/g, '$1 ') : '-');
+  fila('Motivo', n.motivo);
+  y += 8;
+  const cols = [[M, ancho - 220, 'Concepto'], [M + ancho - 220, 60, 'IVA'], [M + ancho - 160, 160, 'Importe']];
+  doc.rect(M, y, ancho, 18).fill('#EEF1F2');
+  cols.forEach(([cx, cw, t], i) => doc.font('Helvetica-Bold').fontSize(8.5).fillColor(COLOR).text(t, cx + 6, y + 5, { width: cw - 12, align: i === 2 ? 'right' : 'left' }));
+  y += 22;
+  let iva10 = 0; let iva5 = 0;
+  for (const it of items) {
+    doc.font('Helvetica').fontSize(8.5).fillColor(COLOR).text(it.descripcion, cols[0][0] + 6, y, { width: cols[0][1] - 12 });
+    const alto = doc.y;
+    doc.text(it.iva ? `${it.iva}%` : 'Exento', cols[1][0] + 6, y, { width: cols[1][1] - 12 });
+    doc.text(gs(it.precioUnitario), cols[2][0] + 6, y, { width: cols[2][1] - 12, align: 'right' });
+    if (it.iva === 10) iva10 += Math.round(it.precioUnitario / 11); else if (it.iva === 5) iva5 += Math.round(it.precioUnitario / 21);
+    y = Math.max(alto, doc.y) + 6;
+  }
+  doc.moveTo(M, y).lineTo(W - M, y).lineWidth(0.6).strokeColor(LINEA).stroke(); y += 8;
+  const tot = (k, v, b) => { doc.font(b ? 'Helvetica-Bold' : 'Helvetica').fontSize(b ? 11 : 8.5).fillColor(COLOR).text(k, W - M - 260, y, { width: 150 }); doc.text(v, W - M - 110, y, { width: 110, align: 'right' }); y = doc.y + 4; };
+  if (iva10) tot('IVA 10% (incluido)', gs(iva10));
+  if (iva5) tot('IVA 5% (incluido)', gs(iva5));
+  tot('Total de la nota', gs(n.monto), true);
+  doc.font('Helvetica').fontSize(8).fillColor(GRIS).text(`Son guaraníes ${enLetras(n.monto)}.`, M, y + 2, { width: ancho });
+  const yk = doc.y + 16;
+  doc.roundedRect(M, yk, ancho, 100, 6).lineWidth(0.8).strokeColor(LINEA).stroke();
+  if (qrPng) { try { doc.image(qrPng, M + 8, yk + 8, { fit: [84, 84] }); } catch (_e) { /* sin QR */ } }
+  const tx = M + 104; const tw = ancho - 114;
+  doc.font('Helvetica').fontSize(8).fillColor(COLOR).text('Consulte la validez de esta Nota de Crédito Electrónica con el número de CDC impreso abajo en:', tx, yk + 10, { width: tw });
+  doc.fillColor(ACENTO).text('https://ekuatia.set.gov.py/consultas/', tx, doc.y + 1, { width: tw });
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(COLOR).text(`CDC: ${n.cdc ? n.cdc.replace(/(\d{4})(?=\d)/g, '$1 ') : 'pendiente'}`, tx, doc.y + 6, { width: tw });
+  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(GRIS).text('ESTE DOCUMENTO ES UNA REPRESENTACIÓN GRÁFICA DE UN DOCUMENTO ELECTRÓNICO (XML)', tx, doc.y + 6, { width: tw });
+  const est = { aprobado: 'Aprobada por el SIFEN', rechazado: 'Rechazada por el SIFEN: no tiene validez', pendiente: 'Pendiente de envío al SIFEN', enviado: 'Enviada al SIFEN, esperando respuesta' }[n.sifen_estado];
+  if (est) doc.font('Helvetica').fontSize(7.5).fillColor(n.sifen_estado === 'aprobado' ? '#547768' : '#B8443A').text(est, tx, doc.y + 3, { width: tw });
+  if (cfg.sifen_ambiente !== 'prod') doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#B8443A').text('Ambiente de pruebas: sin valor comercial ni fiscal', tx, doc.y + 2, { width: tw });
+  doc.end();
+}
+
+module.exports = { notaCredito, generar, ticket, reporte, enLetras };

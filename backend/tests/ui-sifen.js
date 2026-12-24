@@ -86,7 +86,11 @@ const sifen = http.createServer((rq, rs) => {
       await p.waitForSelector('.dova-sifen-bloque', { timeout: 15000 });
       const bl = await p.textContent('.dova-sifen-bloque');
       P(`${tt}: el detalle muestra «Aprobada» y el CDC`, /Aprobada por el SIFEN/.test(bl) && /\d{4} \d{4}/.test(bl), bl);
-      P(`${tt}: no ofrece nota de crédito interna`, (await p.locator('[data-nc]').count()) === 0);
+      await p.click('[data-nc]'); await p.waitForSelector('[name=motivoSifen]');
+      await p.fill('[name=monto]', '20000'); await p.fill('[name=motivo]', 'Descuento de prueba'); await p.waitForTimeout(400);
+      await p.locator('button:visible', { hasText: 'Emitir nota de crédito' }).last().click();
+      await p.waitForSelector('[data-nc-pdf]', { timeout: 15000 });
+      P(`${tt}: la nota de crédito electrónica queda aprobada con su PDF`, /Aprobada por el SIFEN/.test(await p.locator('section', { hasText: 'Notas de crédito' }).last().textContent()));
       await p.screenshot({ path: `${DIR}/sifen-factura-${ancho}.png` });
       P(`${tt}: sin desborde en el detalle`, !(await desborde(p)));
       P(`${tt}: sin errores de consola`, err.length === 0, err);

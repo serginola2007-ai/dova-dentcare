@@ -30,7 +30,7 @@ const METODOS_DEFECTO = [
   { codigo: 'qr', nombre: 'QR', activo: true },
   { codigo: 'otro', nombre: 'Otro', activo: true },
 ];
-const TIPOS = { comprobante_interno: 'Comprobante interno', nota_credito_interna: 'Nota de crédito interna', factura_fiscal: 'Factura electrónica' };
+const TIPOS = { comprobante_interno: 'Comprobante interno', nota_credito_interna: 'Nota de crédito interna', factura_fiscal: 'Factura electrónica', nota_credito_fiscal: 'Nota de crédito electrónica' };
 const redondear = (n) => Math.round(Number(n) || 0); // Guaraníes: sin decimales
 const txt = (v, max) => (v === undefined || v === null ? null : str(v).trim().slice(0, max) || null);
 
@@ -508,6 +508,10 @@ async function anular(clinicaId, id, motivo, usuario, a) {
   const { verificarBloqueoContable } = require('../finanzas-ext/cuentas.service');
   await verificarBloqueoContable(clinicaId, String(f.fecha).slice(0, 10));
   // Factura electrónica: cancelación (aprobada) o inutilización del número (no aprobada) en el SIFEN.
+  if (f.tipo === 'factura_fiscal') {
+    const conNotas = (await query("SELECT count(*)::int n FROM notas_credito WHERE factura_id=$1 AND tipo='nota_credito_fiscal' AND estado='emitida'", [id])).rows[0].n;
+    if (conNotas) throw new ApiError(409, 'La factura tiene notas de crédito electrónicas: ya no se puede anular.');
+  }
   const sif = f.tipo === 'factura_fiscal' ? await require('../sifen/sifen.service').alAnular(clinicaId, f, m) : null;
   await conCandado(`factura:${id}`, async () => {
     const r = await query(`UPDATE facturas SET estado='anulada', anulada_en=now(), anulada_por=$3, motivo_anulacion=$4, actualizado_en=now(),
@@ -528,25 +532,39 @@ async function anular(clinicaId, id, motivo, usuario, a) {
 async function crearNotaCredito(clinicaId, id, datos, usuario, a) {
   const f = await obtenerBase(clinicaId, id, a);
   if (f.estado === 'anulada') throw new ApiError(409, 'La factura está anulada');
-  if (f.tipo === 'factura_fiscal') throw new ApiError(409, 'Para una factura electrónica no se emite una nota de crédito interna. Dentro de las 48 h de aprobada, anulala (se cancela en el SIFEN).');
   const monto = redondear(datos.monto);
   const motivo = txt(datos.motivo, 500);
   if (!(monto > 0)) throw new ApiError(400, 'El monto tiene que ser mayor a cero');
   if (!motivo || motivo.length < 5) throw new ApiError(400, 'Escribí el motivo de la nota de crédito');
-  const serie = await serieActiva(clinicaId, 'nota_credito_interna');
+  // Factura electrónica → nota de crédito electrónica (SIFEN, tipo 5) asociada por CDC.
+  const fiscal = f.tipo === 'factura_fiscal';
+  const sifen = fiscal ? require('../sifen/sifen.service') : null;
+  let motivoSifen = null;
+  if (fiscal) {
+    if (f.sifen_estado !== 'aprobado') throw new ApiError(409, 'La nota de crédito electrónica solo se puede emitir sobre una factura aprobada por el SIFEN.');
+    motivoSifen = Number(datos.motivoSifen || 3);
+    if (![1, 2, 3, 4, 8].includes(motivoSifen)) throw new ApiError(400, 'Elegí el tipo de nota: devolución, descuento, bonificación o ajuste de precio');
+    const itemsF = (await query('SELECT * FROM factura_items WHERE factura_id=$1 ORDER BY orden, id', [id])).rows;
+    await sifen.validarNotaAntes(clinicaId, f, itemsF, monto, motivoSifen);
+  }
+  const serie = await serieActiva(clinicaId, fiscal ? 'nota_credito_fiscal' : 'nota_credito_interna');
   const nc = await conCandado([`factura:${id}`, `nc:serie:${clinicaId}`], async () => {
     const ya = Number((await query("SELECT COALESCE(SUM(monto),0) s FROM notas_credito WHERE factura_id=$1 AND estado='emitida'", [id])).rows[0].s);
     if (ya + monto > Number(f.total)) throw new ApiError(400, `La nota de crédito no puede superar lo que queda de la factura (Gs. ${(Number(f.total) - ya).toLocaleString('es-PY')}).`);
     const num = await tomarNumero(serie.id);
     const numeroCompleto = formatearNumero(num, num.numero);
-    const r = (await query('INSERT INTO notas_credito (clinica_id, factura_id, serie_id, numero, numero_completo, fecha, monto, motivo, creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
-      [clinicaId, id, serie.id, num.numero, numeroCompleto, hoyIso(), monto, motivo, usuario.id])).rows[0];
+    const r = (await query('INSERT INTO notas_credito (clinica_id, factura_id, serie_id, numero, numero_completo, fecha, monto, motivo, creado_por, tipo, motivo_sifen, sifen_estado) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *',
+      [clinicaId, id, serie.id, num.numero, numeroCompleto, hoyIso(), monto, motivo, usuario.id, fiscal ? 'nota_credito_fiscal' : 'nota_credito_interna', motivoSifen, fiscal ? 'pendiente' : 'no_aplica'])).rows[0];
     await evento(id, 'nota_credito', { numero: numeroCompleto, monto, motivo }, usuario);
     await recalcularEstado(id, usuario, 'nota de crédito');
     return r;
   });
-  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'nota_credito_interna', modulo: 'facturacion', entidadId: id, detalle: { factura: f.numero_completo, nota: nc.numero_completo, monto, motivo } });
-  return obtener(clinicaId, id, a);
+  await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: fiscal ? 'nota_credito_electronica' : 'nota_credito_interna', modulo: 'facturacion', entidadId: id, detalle: { factura: f.numero_completo, nota: nc.numero_completo, monto, motivo, motivoSifen } });
+  let envio = null;
+  if (fiscal) {
+    try { envio = await sifen.emitirNota(clinicaId, nc.id); } catch (e) { await query('UPDATE notas_credito SET sifen_error=$2 WHERE id=$1', [nc.id, String(e.message || e).slice(0, 500)]); }
+  }
+  return { ...(await obtener(clinicaId, id, a)), notaSifen: envio ? { id: nc.id, estado: envio.estado, mensaje: envio.mensaje || envio.error || null } : null };
 }
 
 // ---------------------------------------------------------------- consultar
@@ -849,6 +867,7 @@ async function buscarGlobal(clinicaId, termino, usuario) {
 }
 
 module.exports = {
+  recalcularEstadoSistema: (id, motivo) => recalcularEstado(id, null, motivo),
   alcance, obtenerConfig, guardarConfig, guardarLogo, quitarLogo, obtenerLogo, cambiarNumeracion, metodosPago,
   crear, obtener, listar, estadisticas, reporte, editar, anular, asociarPago, alAnularPago, crearNotaCredito,
   resumenPresupuesto, resumenPaciente, borrador, buscarGlobal, facturarCobro, facturarMovimiento, SQL_COBRADO, evento, formatearNumero, TIPOS,

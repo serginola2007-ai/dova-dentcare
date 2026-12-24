@@ -111,5 +111,7 @@
     });
   }
 
-  window.DovaSifen = { config, bloque, activar };
+  const estadoNota = (n) => { const [t, nv] = ESTADOS[n.sifen_estado] || [n.sifen_estado, 'info']; return X().badge(t, nv); };
+
+  window.DovaSifen = { config, bloque, activar, estadoNota };
 })();

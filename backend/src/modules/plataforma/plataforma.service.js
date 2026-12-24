@@ -108,7 +108,7 @@ async function crear(d, actor) {
     const c = await cli.query('INSERT INTO clinicas (nombre, slug, plan, mensualidad, plan_actualizado_en) VALUES ($1,$2,$3,$4,now()) RETURNING id', [nombre, slug, plan, mensualidad]);
     const cid = c.rows[0].id;
     const permisos = Object.fromEntries((await cli.query('SELECT id, codigo FROM permisos')).rows.map((p) => [p.codigo, p.id]));
-    const roles = { admin: 'Administrador', odontologo: 'Odontólogo', recepcion: 'Recepción', asistente: 'Asistente', helpdesk: 'Soporte técnico' };
+    const roles = { admin: 'Administrador', gerente: 'Gerente', odontologo: 'Odontólogo', recepcion: 'Recepción', asistente: 'Asistente', helpdesk: 'Soporte técnico' };
     const rolId = {};
     for (const [codigo, nom] of Object.entries(roles)) {
       const r = await cli.query('INSERT INTO roles (clinica_id, codigo, nombre, es_sistema) VALUES ($1,$2,$3,true) RETURNING id', [cid, codigo, nom]);

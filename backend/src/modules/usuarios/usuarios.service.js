@@ -27,7 +27,7 @@ async function codigosValidos(codigos) {
   return unicos;
 }
 
-const ROLES_SISTEMA = ['admin', 'odontologo', 'recepcion', 'asistente', 'helpdesk'];
+const ROLES_SISTEMA = ['admin', 'gerente', 'odontologo', 'recepcion', 'asistente', 'helpdesk'];
 const DISENOS_VALIDOS = ['mecanico']; // único diseño vigente (el campo se conserva por compatibilidad)
 // Diseños reservados a administradores (hoy ninguno: el mecánico es para todos).
 const DISENOS_SOLO_ADMIN = [];

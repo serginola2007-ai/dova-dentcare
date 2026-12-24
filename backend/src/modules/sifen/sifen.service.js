@@ -233,10 +233,8 @@ async function validarAntes(clinicaId, f, items) {
   } catch (e) { throw new ApiError(400, `El SIFEN no aceptaría esta factura: ${String(e && e.message ? e.message : e).replace(/^Error:\s*/, '').slice(0, 400)}`); }
 }
 
-async function generar(c, f, items) {
-  const codigoSeguridad = String(crypto.randomInt(1, 999999999)).padStart(9, '0');
-  const fechaHora = ahoraPy(String(f.fecha instanceof Date ? f.fecha.toISOString() : f.fecha).slice(0, 10));
-  let xml = await xmlgen().generateXMLDE(paramsEmisor(c), dataDe(f, items, { codigoSeguridad, fechaHora }));
+async function firmarDoc(c, data) {
+  let xml = await xmlgen().generateXMLDE(paramsEmisor(c), data);
   xml = xml.replace(/<dFecFirma>[^<]*<\/dFecFirma>/, `<dFecFirma>${ahoraPy()}</dFecFirma>`);
   const cert = await certDe(c);
   const firmado = firma.firmar(xml, cert, 'DE');
@@ -244,9 +242,95 @@ async function generar(c, f, items) {
   const cdc = (firmado.match(/<DE Id="(\d{44})"/) || [])[1];
   return { xml: qr.agregar(firmado, url), cdc, qr: url, cert };
 }
+const opcionesDoc = (fecha) => ({ codigoSeguridad: String(crypto.randomInt(1, 999999999)).padStart(9, '0'), fechaHora: ahoraPy(String(fecha instanceof Date ? fecha.toISOString() : fecha).slice(0, 10)) });
+
+async function generar(c, f, items) { return firmarDoc(c, dataDe(f, items, opcionesDoc(f.fecha))); }
+
+// ---- Nota de crédito electrónica (tipo 5) ----
+const MOTIVOS_NC = { 1: 'Devolución y ajuste de precios', 2: 'Devolución', 3: 'Descuento', 4: 'Bonificación', 8: 'Ajuste de precio' };
+
+// Reparte el monto de la nota por tasa de IVA, en la misma proporción que la factura.
+function itemsNota(f, itemsFactura, monto, motivo) {
+  const porTasa = {};
+  for (const it of itemsFactura) {
+    const neto = Number(it.cantidad) * Number(it.precio_unitario) - Number(it.descuento || 0);
+    porTasa[Number(it.tasa_iva)] = (porTasa[Number(it.tasa_iva)] || 0) + neto;
+  }
+  const tasas = Object.entries(porTasa).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const total = tasas.reduce((a, [, v]) => a + v, 0) || 1;
+  let resto = Math.round(Number(monto));
+  return tasas.map(([tasa, v], i) => {
+    const m = i === tasas.length - 1 ? resto : Math.round(Number(monto) * v / total);
+    resto -= m;
+    const t = Number(tasa);
+    return { codigo: `NC${t}`, descripcion: `${MOTIVOS_NC[motivo] || 'Crédito'} sobre la factura ${f.numero_completo}${tasas.length > 1 ? ` (IVA ${t ? `${t}%` : 'exento'})` : ''}`,
+      unidadMedida: 77, cantidad: 1, precioUnitario: m, ivaTipo: t ? 1 : 3, ivaProporcion: t ? 100 : 0, iva: t };
+  }).filter((x) => x.precioUnitario > 0);
+}
+
+function dataNota(f, nc, itemsFactura, { codigoSeguridad, fechaHora }) {
+  const [est, pto, num] = String(nc.numero_completo).split('-');
+  return {
+    tipoDocumento: 5, establecimiento: est, punto: pto, numero: num, codigoSeguridadAleatorio: codigoSeguridad,
+    fecha: fechaHora, tipoEmision: 1, tipoTransaccion: 2, tipoImpuesto: 1, moneda: 'PYG',
+    cliente: clienteDe(f),
+    notaCreditoDebito: { motivo: nc.motivo_sifen },
+    documentoAsociado: { formato: 1, cdc: f.cdc },
+    items: itemsNota(f, itemsFactura, nc.monto, nc.motivo_sifen),
+  };
+}
+
+async function validarNotaAntes(clinicaId, f, itemsFactura, monto, motivo) {
+  const c = await cfgCompleta(clinicaId);
+  try {
+    await xmlgen().generateXMLDE(paramsEmisor(c), dataNota(f, { numero_completo: `${c.establecimiento}-${c.punto_expedicion}-0000001`, monto, motivo_sifen: motivo }, itemsFactura, { codigoSeguridad: '123456789', fechaHora: ahoraPy() }));
+  } catch (e) { throw new ApiError(400, `El SIFEN no aceptaría esta nota de crédito: ${String(e && e.message ? e.message : e).replace(/^Error:\s*/, '').slice(0, 400)}`); }
+}
 
 async function evento(facturaId, tipo, detalle) {
   await query("INSERT INTO factura_eventos (factura_id, tipo, detalle, usuario_id) VALUES ($1,$2,$3,NULL)", [facturaId, tipo, JSON.stringify(detalle)]).catch(() => {});
+}
+
+/* Núcleo común de factura y nota: consulta si ya había salido sin respuesta, genera, firma,
+   guarda y manda. `tabla` es una lista fija ('facturas' | 'notas_credito'). */
+async function procesar(tabla, fila, c, armarData) {
+  if (!['facturas', 'notas_credito'].includes(tabla)) throw new Error('tabla no válida');
+  const cert = await certDe(c);
+  if (fila.cdc && fila.sifen_estado === 'enviado') {
+    try {
+      const q = await cliente.consulta(c.sifen_ambiente, dId(), fila.cdc, cert);
+      if (q.encontrado) return guardarResultado(tabla, fila, { estado: 'Aprobado', mensajes: [{ codigo: q.codigo, mensaje: q.mensaje }] });
+    } catch (e) { return guardarError(tabla, fila, e.message); }
+  }
+  let doc;
+  try { doc = await firmarDoc(c, armarData(opcionesDoc(fila.fecha))); } catch (e) {
+    const msg = String(e && e.message ? e.message : e).replace(/^Error:\s*/, '').slice(0, 500);
+    await query(`UPDATE ${tabla} SET sifen_estado='rechazado', sifen_error=$2 WHERE id=$1`, [fila.id, `No se pudo armar el documento: ${msg}`]);
+    return { estado: 'rechazado', error: msg };
+  }
+  await query(`UPDATE ${tabla} SET cdc=$2, sifen_xml=$3, sifen_qr=$4, sifen_estado='enviado', sifen_intentos=sifen_intentos+1, sifen_enviado_en=now() WHERE id=$1`, [fila.id, doc.cdc, doc.xml, doc.qr]);
+  try {
+    const r = await cliente.recibe(c.sifen_ambiente, dId(), doc.xml, doc.cert);
+    return guardarResultado(tabla, { ...fila, cdc: doc.cdc }, r);
+  } catch (e) {
+    if (e.conexion) return guardarError(tabla, { ...fila, cdc: doc.cdc }, e.message);
+    throw e;
+  }
+}
+
+async function guardarError(tabla, fila, mensaje) {
+  // Sin respuesta: queda 'enviado' si llegó a salir (se consulta después) o 'pendiente'.
+  await query(`UPDATE ${tabla} SET sifen_error=$2, sifen_estado=CASE WHEN cdc IS NULL THEN 'pendiente' ELSE sifen_estado END WHERE id=$1`, [fila.id, mensaje]);
+  return { estado: fila.cdc ? 'enviado' : 'pendiente', error: mensaje };
+}
+
+async function guardarResultado(tabla, fila, r) {
+  const aprobado = /^Aprobado/i.test(String(r.estado || ''));
+  const texto = (r.mensajes || []).map((m) => `${m.codigo ? `${m.codigo}: ` : ''}${m.mensaje || ''}`).join(' · ').slice(0, 1000);
+  const estadoNuevo = aprobado ? 'aprobado' : (r.estado ? 'rechazado' : 'enviado');
+  await query(`UPDATE ${tabla} SET sifen_estado=$2, sifen_respuesta=$3, sifen_error=$4 WHERE id=$1`,
+    [fila.id, estadoNuevo, JSON.stringify({ estado: r.estado, protocolo: r.protocolo || null, fecha: r.fecha || null, mensajes: r.mensajes || [] }), aprobado ? (/observaci/i.test(r.estado) ? texto : null) : (texto || 'El SIFEN no confirmó el documento')]);
+  return { estado: estadoNuevo, cdc: fila.cdc, mensaje: texto || null, mensajes: r.mensajes };
 }
 
 /** Genera, firma y envía la factura. Devuelve el estado final. Nunca lanza por falta de conexión. */
@@ -259,60 +343,53 @@ async function emitir(clinicaId, facturaId) {
     if (f.sifen_estado === 'aprobado' || f.sifen_estado === 'cancelado') return { estado: f.sifen_estado, cdc: f.cdc };
     const c = await cfgCompleta(clinicaId);
     const items = (await query('SELECT * FROM factura_items WHERE factura_id=$1 ORDER BY orden, id', [f.id])).rows;
-    let doc;
-    // Si ya se mandó y no se sabe el resultado (corte de conexión), primero se pregunta por el CDC.
-    if (f.cdc && f.sifen_estado === 'enviado') {
-      const cert = await certDe(c);
-      try {
-        const q = await cliente.consulta(c.sifen_ambiente, dId(), f.cdc, cert);
-        if (q.encontrado) return guardarResultado(f, { estado: 'Aprobado', mensajes: [{ codigo: q.codigo, mensaje: q.mensaje }] }, null);
-      } catch (e) { return guardarError(f, e.message); }
+    const r = await procesar('facturas', f, c, (op) => dataDe(f, items, op));
+    if (r.estado === 'aprobado' || r.estado === 'rechazado') {
+      await evento(f.id, r.estado === 'aprobado' ? 'sifen_aprobado' : 'sifen_rechazado', { cdc: r.cdc, mensajes: r.mensajes || r.error });
     }
-    try { doc = await generar(c, f, items); } catch (e) {
-      const msg = String(e && e.message ? e.message : e).replace(/^Error:\s*/, '').slice(0, 500);
-      await query("UPDATE facturas SET sifen_estado='rechazado', sifen_error=$2 WHERE id=$1", [f.id, `No se pudo armar el documento: ${msg}`]);
-      return { estado: 'rechazado', error: msg };
+    if (r.estado === 'rechazado') {
+      require('../../utils/alertas').alertarAdmins(clinicaId, { tipo: 'facturacion', clave: `sifen-rechazo-${f.id}`, titulo: `El SIFEN rechazó la factura ${f.numero_completo}`, mensaje: r.mensaje || r.error || 'Revisá los datos y reenviala.', ruta: `facturacion/factura/${f.id}` }).catch(() => {});
     }
-    await query("UPDATE facturas SET cdc=$2, sifen_xml=$3, sifen_qr=$4, sifen_estado='enviado', sifen_intentos=sifen_intentos+1, sifen_enviado_en=now() WHERE id=$1", [f.id, doc.cdc, doc.xml, doc.qr]);
-    try {
-      const r = await cliente.recibe(c.sifen_ambiente, dId(), doc.xml, doc.cert);
-      return guardarResultado({ ...f, cdc: doc.cdc }, r, doc.cdc);
-    } catch (e) {
-      if (e.conexion) return guardarError({ ...f, cdc: doc.cdc }, e.message);
-      throw e;
-    }
+    return r;
   });
 }
 
-async function guardarError(f, mensaje) {
-  // Sin respuesta: queda 'enviado' si llegó a salir (se consulta después) o 'pendiente'.
-  await query("UPDATE facturas SET sifen_error=$2, sifen_estado=CASE WHEN cdc IS NULL THEN 'pendiente' ELSE sifen_estado END WHERE id=$1", [f.id, mensaje]);
-  return { estado: f.cdc ? 'enviado' : 'pendiente', error: mensaje };
+/** Genera, firma y envía una nota de crédito electrónica. Si el SIFEN la rechaza, la nota se anula
+    (no descuenta del saldo) y su número se inutiliza. */
+async function emitirNota(clinicaId, ncId) {
+  return conCandado(`sifen:nota:${ncId}`, async () => {
+    const nc = (await query("SELECT * FROM notas_credito WHERE clinica_id=$1 AND id=$2 AND tipo='nota_credito_fiscal'", [clinicaId, ncId])).rows[0];
+    if (!nc) throw new ApiError(404, 'Nota de crédito no encontrada');
+    if (['aprobado', 'cancelado', 'rechazado'].includes(nc.sifen_estado)) return { estado: nc.sifen_estado, cdc: nc.cdc };
+    const f = (await query('SELECT * FROM facturas WHERE id=$1', [nc.factura_id])).rows[0];
+    const c = await cfgCompleta(clinicaId);
+    const items = (await query('SELECT * FROM factura_items WHERE factura_id=$1 ORDER BY orden, id', [f.id])).rows;
+    const r = await procesar('notas_credito', nc, c, (op) => dataNota(f, nc, items, op));
+    if (r.estado === 'aprobado') await evento(f.id, 'sifen_nota_aprobada', { nota: nc.numero_completo, cdc: r.cdc });
+    if (r.estado === 'rechazado') {
+      await query("UPDATE notas_credito SET estado='anulada' WHERE id=$1", [nc.id]);
+      await evento(f.id, 'sifen_nota_rechazada', { nota: nc.numero_completo, mensajes: r.mensajes || r.error });
+      const inu = await inutilizar(c, nc.numero_completo, 5, 'Nota de crédito rechazada por el SIFEN');
+      await query('UPDATE notas_credito SET sifen_evento=$2 WHERE id=$1', [nc.id, JSON.stringify(inu)]);
+      await require('../facturacion/facturacion.service').recalcularEstadoSistema(f.id, 'nota de crédito rechazada por el SIFEN').catch(() => {});
+      require('../../utils/alertas').alertarAdmins(clinicaId, { tipo: 'facturacion', clave: `sifen-nc-rechazo-${nc.id}`, titulo: `El SIFEN rechazó la nota de crédito ${nc.numero_completo}`, mensaje: r.mensaje || r.error || 'La nota quedó anulada; podés emitir otra.', ruta: `facturacion/factura/${f.id}` }).catch(() => {});
+    }
+    return r;
+  });
 }
 
-async function guardarResultado(f, r, cdc) {
-  const aprobado = /^Aprobado/i.test(String(r.estado || ''));
-  const texto = (r.mensajes || []).map((m) => `${m.codigo ? `${m.codigo}: ` : ''}${m.mensaje || ''}`).join(' · ').slice(0, 1000);
-  const estadoNuevo = aprobado ? 'aprobado' : (r.estado ? 'rechazado' : 'enviado');
-  await query('UPDATE facturas SET sifen_estado=$2, sifen_respuesta=$3, sifen_error=$4 WHERE id=$1',
-    [f.id, estadoNuevo, JSON.stringify({ estado: r.estado, protocolo: r.protocolo || null, fecha: r.fecha || null, mensajes: r.mensajes || [] }), aprobado ? (/observaci/i.test(r.estado) ? texto : null) : (texto || 'El SIFEN no confirmó el documento')]);
-  await evento(f.id, aprobado ? 'sifen_aprobado' : (estadoNuevo === 'rechazado' ? 'sifen_rechazado' : 'sifen_enviado'), { cdc: cdc || f.cdc, estado: r.estado, mensajes: r.mensajes });
-  if (estadoNuevo === 'rechazado') {
-    require('../../utils/alertas').alertarAdmins(f.clinica_id, { tipo: 'facturacion', clave: `sifen-rechazo-${f.id}`, titulo: `El SIFEN rechazó la factura ${f.numero_completo}`, mensaje: texto || 'Revisá los datos y reenviala.', ruta: `facturacion/factura/${f.id}` }).catch(() => {});
-  }
-  return { estado: estadoNuevo, cdc: cdc || f.cdc, mensaje: texto || null };
-}
-
-/** Reintenta las que quedaron sin respuesta (dentro de las 72 h). Lo llaman el ciclo automático y el cron. */
+/** Reintenta lo que quedó sin respuesta (dentro de las 72 h). Lo llaman el ciclo automático y el cron. */
 async function reintentarPendientes() {
-  const r = await query(`SELECT f.id, f.clinica_id FROM facturas f JOIN facturacion_config c ON c.clinica_id=f.clinica_id
+  const r = await query(`SELECT f.id, f.clinica_id FROM facturas f
     WHERE f.tipo='factura_fiscal' AND f.estado<>'anulada' AND f.sifen_estado IN ('pendiente','enviado') AND f.sifen_intentos < $1
       AND f.creado_en > now() - interval '72 hours' ORDER BY f.id LIMIT 50`, [MAX_INTENTOS]);
+  const n = await query(`SELECT id, clinica_id FROM notas_credito WHERE tipo='nota_credito_fiscal' AND estado='emitida' AND sifen_estado IN ('pendiente','enviado')
+      AND sifen_intentos < $1 AND creado_en > now() - interval '72 hours' ORDER BY id LIMIT 50`, [MAX_INTENTOS]);
   let aprobadas = 0; let fallidas = 0;
-  for (const x of r.rows) {
-    try { const e = await emitir(x.clinica_id, x.id); if (e.estado === 'aprobado') aprobadas++; else if (e.estado === 'rechazado') fallidas++; } catch (_e) { fallidas++; }
-  }
-  return { revisadas: r.rowCount, aprobadas, fallidas };
+  const contar = (e) => { if (e.estado === 'aprobado') aprobadas++; else if (e.estado === 'rechazado') fallidas++; };
+  for (const x of r.rows) { try { contar(await emitir(x.clinica_id, x.id)); } catch (_e) { fallidas++; } }
+  for (const x of n.rows) { try { contar(await emitirNota(x.clinica_id, x.id)); } catch (_e) { fallidas++; } }
+  return { revisadas: r.rowCount + n.rowCount, aprobadas, fallidas };
 }
 
 // ------------------------------------------------------------- eventos
@@ -332,7 +409,7 @@ async function alAnular(clinicaId, f, motivo) {
     const aprobada = (await query("SELECT creado_en FROM factura_eventos WHERE factura_id=$1 AND tipo='sifen_aprobado' ORDER BY id LIMIT 1", [f.id])).rows[0];
     const desde = aprobada ? new Date(aprobada.creado_en) : new Date(f.sifen_enviado_en || f.creado_en);
     if (Date.now() - desde.getTime() > HORAS_CANCELAR * 3600 * 1000) {
-      throw new ApiError(409, `Pasaron más de ${HORAS_CANCELAR} horas desde que el SIFEN la aprobó: ya no se puede cancelar. Corresponde una nota de crédito electrónica.`);
+      throw new ApiError(409, `Pasaron más de ${HORAS_CANCELAR} horas desde que el SIFEN la aprobó: ya no se puede cancelar. Emití una nota de crédito electrónica (botón «Nota de crédito»).`);
     }
     const params = paramsEmisor(c);
     const { xml, cert } = await firmarEvento(c, () => xmlgen().generateXMLEventoCancelacion(id, params, { cdc: f.cdc, motivo: String(motivo).slice(0, 500) }));
@@ -352,16 +429,22 @@ async function alAnular(clinicaId, f, motivo) {
     }
   }
   // Nunca se aprobó: se libera el número con un evento de inutilización (si falla, se anula igual y queda anotado).
-  const [est, pto, num] = String(f.numero_completo).split('-');
+  const ev = await inutilizar(c, f.numero_completo, 1, motivo);
+  return { sifen_estado: f.sifen_estado, sifen_evento: ev };
+}
+
+/** Evento de inutilización de un número (1 = factura, 5 = nota de crédito). Nunca lanza. */
+async function inutilizar(c, numeroCompleto, tipoDocumento, motivo) {
+  const [est, pto, num] = String(numeroCompleto).split('-');
   try {
     const params = paramsEmisor(c);
-    const { xml, cert } = await firmarEvento(c, () => xmlgen().generateXMLEventoInutilizacion(id, params, {
-      timbrado: c.timbrado, establecimiento: est, punto: pto, desde: Number(num), hasta: Number(num), tipoDocumento: 1, motivo: String(motivo).slice(0, 500),
+    const { xml, cert } = await firmarEvento(c, () => xmlgen().generateXMLEventoInutilizacion(Number(dId()), params, {
+      timbrado: c.timbrado, establecimiento: est, punto: pto, desde: Number(num), hasta: Number(num), tipoDocumento, motivo: String(motivo).slice(0, 500),
     }));
     const r = await cliente.evento(c.sifen_ambiente, xml, cert);
-    return { sifen_estado: f.sifen_estado === 'no_aplica' ? 'no_aplica' : 'rechazado', sifen_evento: { tipo: 'inutilizacion', estado: r.estado, mensajes: r.mensajes, fecha: ahoraPy() } };
+    return { tipo: 'inutilizacion', estado: r.estado, mensajes: r.mensajes, fecha: ahoraPy() };
   } catch (e) {
-    return { sifen_estado: f.sifen_estado, sifen_evento: { tipo: 'inutilizacion', estado: 'pendiente', error: String(e.message || e).slice(0, 300), fecha: ahoraPy() } };
+    return { tipo: 'inutilizacion', estado: 'pendiente', error: String(e.message || e).slice(0, 300), fecha: ahoraPy() };
   }
 }
 
@@ -377,4 +460,4 @@ async function consultar(clinicaId, facturaId) {
   } catch (e) { throw new ApiError(502, e.message); }
 }
 
-module.exports = { estado, geografia, guardar, subirCertificado, activar, probar, validarAntes, emitir, reintentarPendientes, alAnular, consultar, faltantes, ahoraPy, _internos: { paramsEmisor, dataDe, generar, cfgCompleta, rucPartes } };
+module.exports = { estado, geografia, guardar, subirCertificado, activar, probar, validarAntes, validarNotaAntes, emitir, emitirNota, reintentarPendientes, alAnular, consultar, faltantes, ahoraPy, MOTIVOS_NC, _internos: { paramsEmisor, dataDe, dataNota, itemsNota, generar, cfgCompleta, rucPartes } };

@@ -14,6 +14,11 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Rol Gerente y nota de crédito electrónica (24/12/2026)
+- **Rol Gerente**, en todas las clínicas: gestiona todo en su clínica (agenda, pacientes, caja, finanzas, facturación, inventario, usuarios y configuración). Si además es odontólogo, se lo vincula y en Inicio elige entre «La clínica» y «Mi día». No ve el panel de DOVA ni otras clínicas, y no puede modificar ni crear administradores.
+- **Nota de crédito electrónica** sobre facturas aprobadas por el SIFEN: total o parcial, con su PDF, reintento sin conexión y anulación automática si la rechazan. Sirve también pasadas las 48 h.
+- Pruebas: `gerente` (32/32), `ui-gerente` (17/17), `sifen` (45/45), `ui-sifen` (16/16).
+
 ## Precios de a muchos, pasar turnos y factura electrónica (24/12/2026)
 - **Actualizar precios** (Catálogo → Tratamientos y precios, y cada lista de precios): porcentaje o monto, redondeo, por categoría. Muestra el antes y el después y se pueden destildar tratamientos. Se aplica ahora o desde una fecha (se aplica solo ese día). «Historial de precios» permite deshacer, respetando lo que alguien cambió después. Lo ya presupuestado no cambia.
 - **Pasar turnos** (Catálogo → Odontólogos): pasa los turnos pendientes de un odontólogo a quien esté libre a esa misma hora. Primero propone a quien ya atendió al paciente; si no, a uno de la misma especialidad. Los que no tienen lugar quedan para reprogramar. Opcionalmente pasa también sus pacientes en curso. Da el aviso de WhatsApp para cada paciente y, si no le quedan turnos, permite desactivarlo. Ya no se puede desactivar a un odontólogo con turnos por delante sin pasarlos.

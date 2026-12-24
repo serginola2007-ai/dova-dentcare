@@ -50,6 +50,7 @@ async function run() {
     // 3) Roles de sistema + asignación de permisos por defecto
     const rolesDefinidos = [
       { codigo: 'admin', nombre: 'Administrador' },
+      { codigo: 'gerente', nombre: 'Gerente' },
       { codigo: 'odontologo', nombre: 'Odontólogo' },
       { codigo: 'recepcion', nombre: 'Recepción' },
       { codigo: 'asistente', nombre: 'Asistente' },
@@ -60,12 +61,14 @@ async function run() {
       for (const r of rolesDefinidos) {
         const res = await client.query(
           `INSERT INTO roles (clinica_id, codigo, nombre, es_sistema) VALUES ($1,$2,$3,true)
-           ON CONFLICT (clinica_id, codigo) DO UPDATE SET nombre = EXCLUDED.nombre
-           RETURNING id, (xmax = 0) AS recien_creado`,
+           ON CONFLICT (clinica_id, codigo) DO UPDATE SET nombre = CASE WHEN roles.es_sistema THEN EXCLUDED.nombre ELSE roles.nombre END
+           RETURNING id, es_sistema, (xmax = 0) AS recien_creado`,
           [clinicaId, r.codigo, r.nombre]
         );
         rolIdPorCodigo[r.codigo] = res.rows[0].id;
         const rolRecienCreado = res.rows[0].recien_creado;
+        // Un rol propio de la clínica que ya usaba ese código (p. ej. «gerente») se respeta: no gana permisos.
+        if (!res.rows[0].es_sistema) continue;
 
         // Nunca se borran asignaciones: el seed corre en cada deploy y no debe
         // deshacer cambios hechos por el admin. Cada par (rol, permiso) por

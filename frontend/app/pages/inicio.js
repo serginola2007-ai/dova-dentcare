@@ -124,9 +124,34 @@ const DovaInicio = (() => {
     ocultar.forEach((el) => { if (el) el.hidden = vacio; });
   }
 
+  /* Gerente que además atiende: Inicio muestra toda la clínica y puede pasar a su propio día.
+     El odontólogo común ve siempre su día. */
+  const CLAVE_VISTA = 'dova-inicio-vista';
+  function dosVistas() {
+    const u = DOVA.usuarioActual();
+    return !!(u && u.odontologoId && u.rol === 'gerente');
+  }
+  function enMiDia() {
+    const u = DOVA.usuarioActual();
+    if (!u || !u.odontologoId) return false;
+    if (!dosVistas()) return true;
+    try { return sessionStorage.getItem(CLAVE_VISTA) === 'midia'; } catch (_e) { return false; }
+  }
+  function selectorVista() {
+    if (!dosVistas()) return '';
+    const mio = enMiDia();
+    return `<div class="dova-cal-vistas dova-inicio-vistas" role="group" aria-label="Qué ver en Inicio"><button type="button" data-inicio-vista="clinica" class="${mio ? '' : 'activo'}" aria-pressed="${!mio}">La clínica</button><button type="button" data-inicio-vista="midia" class="${mio ? 'activo' : ''}" aria-pressed="${mio}">Mi día</button></div>`;
+  }
+  function initSelectorVista(root, redibujar) {
+    root.querySelectorAll('[data-inicio-vista]').forEach((b) => b.addEventListener('click', () => {
+      try { sessionStorage.setItem(CLAVE_VISTA, b.dataset.inicioVista); } catch (_e) { /* sin guardar */ }
+      redibujar();
+    }));
+  }
+
   async function vistaDashboard() {
     const usuario = DOVA.usuarioActual();
-    if (usuario && usuario.odontologoId) {
+    if (enMiDia()) {
       return vistaDashboardOdontologo();
     }
     if (!DOVA.tienePermiso('reportes.view')) {
@@ -139,6 +164,7 @@ const DovaInicio = (() => {
       <div class="dova-inicio">
       <h2 class="dova-view-title dova-inicio-titulo"><span class="dova-no-movil">${saludo(usuario)}</span><span class="dova-solo-movil">Hoy</span></h2>
       <p class="dova-inicio-sub"><span class="dova-no-movil">${linea.join(' · ')}</span><span class="dova-solo-movil">${fechaLarga()}</span></p>
+      ${selectorVista()}
       <div class="dova-ios-franja dova-solo-movil" data-inicio-franja>
         <div><span>Turnos hoy</span><strong>${Number(a.turnosHoy || 0)}</strong></div>
         <div><span>Atendidos</span><strong data-franja-atendidos>-</strong></div>
@@ -227,6 +253,7 @@ const DovaInicio = (() => {
     return `
       <div class="dova-inicio">
       <h2 class="dova-view-title dova-inicio-titulo">${saludo(DOVA.usuarioActual())}</h2>
+      ${selectorVista()}
 
       <section class="dova-midia" data-mi-dia><div class="dova-cargando">Preparando tu día…</div></section>
 
@@ -266,6 +293,6 @@ const DovaInicio = (() => {
     });
   }
 
-  return { vistaDashboard, initInicio, initDashboardOdontologo, ordenarAtender, revisarInicioVacio };
+  return { vistaDashboard, enMiDia, initSelectorVista, initInicio, initDashboardOdontologo, ordenarAtender, revisarInicioVacio };
 })();
 window.DovaInicio = DovaInicio;
