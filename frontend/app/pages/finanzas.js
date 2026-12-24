@@ -278,7 +278,8 @@ const DovaFinanzas = (() => {
       descripcion: 'Precios diferenciados por convenio o grupo. Se aplican a los pacientes con esa lista asignada, o a los que tienen cobertura de la aseguradora vinculada.',
       columnas: [{ t: 'Lista', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Aseguradora', v: (r) => esc(r.aseguradora_nombre || '-') }, { t: 'Tratamientos', v: (r) => esc(r.items) }],
       campos: [{ k: 'nombre', label: 'Nombre', req: true }, { k: 'aseguradoraId', label: 'Aseguradora vinculada', tipo: 'select', opciones: asegs.map((a) => [a.id, a.nombre]) }],
-      acciones: [{ texto: 'Precios', fn: (r) => verItems(r) }],
+      acciones: [{ texto: 'Precios', fn: (r) => verItems(r) }, ...(window.DovaPrecios ? [{ texto: 'Actualizar precios', fn: (r) => window.DovaPrecios.abrir({ listaId: r.id, listaNombre: r.nombre }, () => verItems(r)) }] : [])],
+      botonesExtra: window.DovaPrecios ? [{ texto: 'Historial de precios', fn: () => window.DovaPrecios.historial() }] : [],
     });
   }
 

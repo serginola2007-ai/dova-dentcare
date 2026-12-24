@@ -30,7 +30,7 @@ const METODOS_DEFECTO = [
   { codigo: 'qr', nombre: 'QR', activo: true },
   { codigo: 'otro', nombre: 'Otro', activo: true },
 ];
-const TIPOS = { comprobante_interno: 'Comprobante interno', nota_credito_interna: 'Nota de crédito interna' };
+const TIPOS = { comprobante_interno: 'Comprobante interno', nota_credito_interna: 'Nota de crédito interna', factura_fiscal: 'Factura electrónica' };
 const redondear = (n) => Math.round(Number(n) || 0); // Guaraníes: sin decimales
 const txt = (v, max) => (v === undefined || v === null ? null : str(v).trim().slice(0, max) || null);
 
@@ -69,16 +69,17 @@ async function obtenerConfig(clinicaId) {
     `SELECT c.clinica_id, c.nombre_comercial, c.razon_social, c.ruc, c.direccion, c.telefono, c.email,
             (c.logo IS NOT NULL) AS tiene_logo, c.logo_mime, c.timbrado, c.timbrado_vence, c.establecimiento,
             c.punto_expedicion, c.iva_por_defecto, c.metodos_pago, c.pie_texto, c.actualizado_en,
-            c.facturar_al_cobrar, c.imprimir_al_facturar, c.formato_impresion,
+            c.facturar_al_cobrar, c.imprimir_al_facturar, c.formato_impresion, c.modo_emision, c.sifen_ambiente, c.timbrado_inicio,
             u.nombre AS actualizado_por_nombre
        FROM facturacion_config c LEFT JOIN usuarios u ON u.id = c.actualizado_por
       WHERE c.clinica_id=$1`, [clinicaId]);
   const cfg = r.rows[0];
-  const serie = await serieActiva(clinicaId, 'comprobante_interno', cfg);
+  const electronico = cfg.modo_emision === 'electronico';
+  const serie = await serieActiva(clinicaId, electronico ? 'factura_fiscal' : 'comprobante_interno', cfg);
   const max = await query('SELECT COALESCE(MAX(numero),0) AS n FROM facturas WHERE serie_id=$1', [serie.id]);
   return {
     ...cfg,
-    modo: 'interno', // DOVA todavía no está integrado con un sistema fiscal
+    modo: electronico ? 'electronico' : 'interno', // electrónico = factura electrónica del SIFEN (ver modules/sifen)
     serie: { id: serie.id, establecimiento: serie.establecimiento, punto_expedicion: serie.punto_expedicion, siguiente_numero: serie.siguiente_numero, ultimo_usado: Number(max.rows[0].n) },
     proximo_numero: formatearNumero(serie, serie.siguiente_numero),
   };
@@ -211,7 +212,8 @@ async function cambiarNumeracion(clinicaId, datos, usuario) {
   return conCandado(`factura:serie:${clinicaId}`, async () => {
     const previo = await query('SELECT establecimiento, punto_expedicion FROM facturacion_config WHERE clinica_id=$1', [clinicaId]);
     await query('UPDATE facturacion_config SET establecimiento=$2, punto_expedicion=$3, actualizado_en=now(), actualizado_por=$4 WHERE clinica_id=$1', [clinicaId, est, pto, usuario.id]);
-    const serie = await serieActiva(clinicaId, 'comprobante_interno', { establecimiento: est, punto_expedicion: pto });
+    const modo = (await query('SELECT modo_emision FROM facturacion_config WHERE clinica_id=$1', [clinicaId])).rows[0].modo_emision;
+    const serie = await serieActiva(clinicaId, modo === 'electronico' ? 'factura_fiscal' : 'comprobante_interno', { establecimiento: est, punto_expedicion: pto });
     await serieActiva(clinicaId, 'nota_credito_interna', { establecimiento: est, punto_expedicion: pto });
     const max = Number((await query('SELECT COALESCE(MAX(numero),0) n FROM facturas WHERE serie_id=$1', [serie.id])).rows[0].n);
     let siguiente = serie.siguiente_numero;
@@ -370,7 +372,16 @@ async function crear(clinicaId, datos, usuario, { movimiento = null } = {}) {
   const registrarCobro = !movimiento && datos.registrarCobro && Number(datos.registrarCobro.monto) > 0 ? datos.registrarCobro : null;
   if (registrarCobro && !metodos.includes(registrarCobro.metodo || metodo)) throw new ApiError(400, 'Método del cobro inválido');
 
-  const serie = await serieActiva(clinicaId, 'comprobante_interno');
+  // Factura electrónica (SIFEN) si la clínica la activó; si no, comprobante interno.
+  const electronico = cfg.modo === 'electronico';
+  if (electronico) {
+    if (cfg.timbrado_vence && String(cfg.timbrado_vence instanceof Date ? cfg.timbrado_vence.toISOString() : cfg.timbrado_vence).slice(0, 10) < hoyIso()) throw new ApiError(409, 'El timbrado electrónico venció: actualizalo en Facturación → Configuración.');
+    await require('../sifen/sifen.service').validarAntes(clinicaId,
+      { fecha, condicion, metodo_pago: metodo || (registrarCobro && registrarCobro.metodo) || null, total: calc.totales.total, cliente_nombre: cliente.nombre, cliente_documento: cliente.documento, cliente_ruc: cliente.ruc, cliente_email: cliente.email },
+      calc.items.map((it) => ({ orden: it.orden, descripcion: it.descripcion, pieza: it.pieza, cantidad: it.cantidad, precio_unitario: it.precioUnitario, descuento: it.descuento, tasa_iva: it.tasaIva, tratamiento_id: it.tratamientoId })));
+  }
+  const tipoDoc = electronico ? 'factura_fiscal' : 'comprobante_interno';
+  const serie = await serieActiva(clinicaId, tipoDoc);
   const claves = [`factura:serie:${clinicaId}`, ...pagoIds.map((id) => `factura:pago:${Number(id)}`), ...(movimiento ? [`factura:mov:${movimiento.id}`] : [])];
 
   const factura = await conCandado(claves, async () => {
@@ -395,12 +406,12 @@ async function crear(clinicaId, datos, usuario, { movimiento = null } = {}) {
       `INSERT INTO facturas (clinica_id, serie_id, tipo, es_fiscal, numero, numero_completo, fecha, condicion, paciente_id,
          cliente_nombre, cliente_documento, cliente_ruc, cliente_direccion, cliente_telefono, cliente_email,
          odontologo_id, presupuesto_id, metodo_pago, subtotal, descuento_total, exento, gravado_5, gravado_10, iva_5, iva_10, total,
-         estado, observaciones, creado_por, caja_movimiento_id)
-       VALUES ($1,$2,'comprobante_interno',false,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+         estado, observaciones, creado_por, caja_movimiento_id, sifen_estado)
+       VALUES ($1,$2,$29,$30,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$31)
        RETURNING *`,
       [clinicaId, serie.id, num.numero, numeroCompleto, fecha, condicion, pacienteId, cliente.nombre, cliente.documento, cliente.ruc, cliente.direccion,
         cliente.telefono, cliente.email, odontologoId, presupuestoId, metodo || (pagos[0] && pagos[0].metodo) || null,
-        t.subtotal, t.descuentoTotal, t.exento, t.gravado5, t.gravado10, t.iva5, t.iva10, t.total, estado, txt(datos.observaciones, 1000), usuario.id, movimiento ? movimiento.id : null])).rows[0];
+        t.subtotal, t.descuentoTotal, t.exento, t.gravado5, t.gravado10, t.iva5, t.iva10, t.total, estado, txt(datos.observaciones, 1000), usuario.id, movimiento ? movimiento.id : null, tipoDoc, electronico, electronico ? 'pendiente' : 'no_aplica'])).rows[0];
     for (const it of calc.items) {
       await query(
         `INSERT INTO factura_items (factura_id, orden, tratamiento_id, presupuesto_item_id, descripcion, pieza, cantidad, precio_unitario, descuento, tasa_iva, subtotal, iva)
@@ -422,6 +433,10 @@ async function crear(clinicaId, datos, usuario, { movimiento = null } = {}) {
 
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'emitir_factura', modulo: 'facturacion', entidadId: factura.id,
     detalle: { numero: factura.numero_completo, pacienteId, ingresoCaja: movimiento ? movimiento.id : undefined, total: Number(factura.total), estado: factura.estado, pagos: pagoIds } });
+  // Factura electrónica: se firma y se manda al SIFEN ahora (sin conexión queda pendiente y se reintenta sola).
+  if (electronico) {
+    try { await require('../sifen/sifen.service').emitir(clinicaId, factura.id); } catch (e) { await query('UPDATE facturas SET sifen_error=$2 WHERE id=$1', [factura.id, String(e.message || e).slice(0, 500)]); }
+  }
   if (factura.estado === 'pendiente') {
     await notificarResponsables(clinicaId, usuario.id, { tipo: 'factura_pendiente', titulo: `Factura ${factura.numero_completo} pendiente de cobro`, mensaje: `${factura.cliente_nombre} — Gs. ${Number(factura.total).toLocaleString('es-PY')}`, entidad: 'factura', entidadId: factura.id, ruta: `facturacion/factura/${factura.id}` });
   }
@@ -472,6 +487,9 @@ async function editar(clinicaId, id, datos, usuario, a) {
     if (col === 'cliente_email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new ApiError(400, 'El email no es válido');
     if ((f[col] || null) !== v) { cambios[col] = { antes: f[col] || null, despues: v }; params.push(v); sets.push(`${col}=$${params.length}`); }
   }
+  if (f.tipo === 'factura_fiscal' && ['aprobado', 'cancelado', 'enviado'].includes(f.sifen_estado) && Object.keys(cambios).some((c) => c !== 'observaciones')) {
+    throw new ApiError(409, 'La factura electrónica ya está en el SIFEN: los datos del cliente no se pueden cambiar. Anulala y emití una nueva.');
+  }
   const noEditables = ['items', 'total', 'numero', 'fecha', 'estado', 'pacienteId', 'metodoPago'].filter((k) => datos[k] !== undefined);
   if (noEditables.length) throw new ApiError(400, 'Los conceptos, importes, número, fecha y estado no se pueden cambiar: anulá la factura y emití una nueva.');
   if (!sets.length) return obtener(clinicaId, id, a);
@@ -489,9 +507,12 @@ async function anular(clinicaId, id, motivo, usuario, a) {
   if (f.estado === 'anulada') throw new ApiError(409, 'La factura ya estaba anulada');
   const { verificarBloqueoContable } = require('../finanzas-ext/cuentas.service');
   await verificarBloqueoContable(clinicaId, String(f.fecha).slice(0, 10));
+  // Factura electrónica: cancelación (aprobada) o inutilización del número (no aprobada) en el SIFEN.
+  const sif = f.tipo === 'factura_fiscal' ? await require('../sifen/sifen.service').alAnular(clinicaId, f, m) : null;
   await conCandado(`factura:${id}`, async () => {
-    const r = await query(`UPDATE facturas SET estado='anulada', anulada_en=now(), anulada_por=$3, motivo_anulacion=$4, actualizado_en=now()
-                            WHERE id=$1 AND clinica_id=$2 AND estado<>'anulada' RETURNING id`, [id, clinicaId, usuario.id, m]);
+    const r = await query(`UPDATE facturas SET estado='anulada', anulada_en=now(), anulada_por=$3, motivo_anulacion=$4, actualizado_en=now(),
+                            sifen_estado=COALESCE($5, sifen_estado), sifen_evento=COALESCE($6::jsonb, sifen_evento)
+                            WHERE id=$1 AND clinica_id=$2 AND estado<>'anulada' RETURNING id`, [id, clinicaId, usuario.id, m, sif ? sif.sifen_estado : null, sif ? JSON.stringify(sif.sifen_evento) : null]);
     if (!r.rowCount) throw new ApiError(409, 'La factura ya estaba anulada');
     // Los cobros quedan libres para otra factura. Pagos y caja NO se tocan.
     const libres = await query('UPDATE factura_pagos SET activo=false WHERE factura_id=$1 AND activo RETURNING pago_id', [id]);
@@ -507,6 +528,7 @@ async function anular(clinicaId, id, motivo, usuario, a) {
 async function crearNotaCredito(clinicaId, id, datos, usuario, a) {
   const f = await obtenerBase(clinicaId, id, a);
   if (f.estado === 'anulada') throw new ApiError(409, 'La factura está anulada');
+  if (f.tipo === 'factura_fiscal') throw new ApiError(409, 'Para una factura electrónica no se emite una nota de crédito interna. Dentro de las 48 h de aprobada, anulala (se cancela en el SIFEN).');
   const monto = redondear(datos.monto);
   const motivo = txt(datos.motivo, 500);
   if (!(monto > 0)) throw new ApiError(400, 'El monto tiene que ser mayor a cero');

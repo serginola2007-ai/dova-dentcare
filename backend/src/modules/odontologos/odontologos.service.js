@@ -49,6 +49,12 @@ async function crear(clinicaId, datos, usuario) {
 async function actualizar(clinicaId, id, datos, usuario) {
   if (datos.nombre !== undefined && (typeof datos.nombre !== 'string' || !datos.nombre.trim())) throw new ApiError(400, 'El nombre es obligatorio');
   validarColor(datos);
+  // Desactivar con turnos por delante: primero pasarlos (o confirmarlo con conTurnos: true).
+  if (datos.activo === false && datos.conTurnos !== true) {
+    const n = await require('../agenda/agenda.pasar').pendientesDe(clinicaId, Number(id) || 0);
+    if (n) throw new ApiError(409, `Tiene ${n} turno${n === 1 ? '' : 's'} por delante. Pasalos a otro odontólogo antes de desactivarlo.`, { codigo: 'ODONTOLOGO_CON_TURNOS', turnos: n });
+  }
+  delete datos.conTurnos;
   const odontologo = await repo.actualizar(clinicaId, id, datos);
   if (!odontologo) throw new ApiError(404, 'Odontólogo no encontrado');
   await guardarComisionGeneral(clinicaId, odontologo.id, datos, usuario);

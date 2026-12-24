@@ -45,7 +45,8 @@ function enLetras(n) {
 
 const ESTADOS = { pagada: 'PAGADA', pendiente: 'PENDIENTE DE COBRO', anulada: 'ANULADA', emitida: 'EMITIDA' };
 
-function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'inline' }) {
+function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'inline', qrPng = null }) {
+  const fiscal = f.tipo === 'factura_fiscal';
   const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: `Comprobante ${f.numero_completo}`, Author: cfg.nombre_comercial || 'DOVA', Creator: 'DOVA' } });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `${disposicion}; filename="comprobante-${f.numero_completo}.pdf"`);
@@ -68,8 +69,14 @@ function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'i
   // Recuadro del comprobante
   const bx = W - M - 190; const bw = 190;
   doc.roundedRect(bx, y0, bw, 92, 6).lineWidth(1).strokeColor(ACENTO).stroke();
-  doc.fillColor(ACENTO).font('Helvetica-Bold').fontSize(11).text('COMPROBANTE INTERNO', bx, y0 + 8, { width: bw, align: 'center' });
-  doc.fillColor(GRIS).font('Helvetica').fontSize(7).text('Documento no fiscal emitido por DOVA', bx, doc.y + 1, { width: bw, align: 'center' });
+  if (fiscal) {
+    // KuDE: representación gráfica de la factura electrónica.
+    doc.fillColor(ACENTO).font('Helvetica-Bold').fontSize(11).text('FACTURA ELECTRÓNICA', bx, y0 + 6, { width: bw, align: 'center' });
+    doc.fillColor(COLOR).font('Helvetica').fontSize(7.5).text(`Timbrado N.º ${cfg.timbrado || '-'}  ·  Inicio de vigencia ${fmtDia(cfg.timbrado_inicio)}`, bx, doc.y + 1, { width: bw, align: 'center' });
+  } else {
+    doc.fillColor(ACENTO).font('Helvetica-Bold').fontSize(11).text('COMPROBANTE INTERNO', bx, y0 + 8, { width: bw, align: 'center' });
+    doc.fillColor(GRIS).font('Helvetica').fontSize(7).text('Documento no fiscal emitido por DOVA', bx, doc.y + 1, { width: bw, align: 'center' });
+  }
   doc.fillColor(COLOR).font('Helvetica-Bold').fontSize(13).text(`N.º ${f.numero_completo}`, bx, y0 + 38, { width: bw, align: 'center' });
   doc.font('Helvetica').fontSize(9).text(`Fecha: ${fmtDia(f.fecha)}`, bx, y0 + 58, { width: bw, align: 'center' });
   doc.text(`Condición: ${f.condicion === 'credito' ? 'Crédito' : 'Contado'}`, bx, y0 + 71, { width: bw, align: 'center' });
@@ -166,6 +173,22 @@ function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'i
     f.notas_credito.forEach((n) => doc.font('Helvetica').fontSize(8.5).fillColor(COLOR).text(`${n.numero_completo} - ${fmtDia(n.fecha)} - ${gs(n.monto)} - ${n.motivo}${n.estado === 'anulada' ? ' (anulada)' : ''}`, M, doc.y + 1, { width: ancho }));
   }
 
+  // ---------------- KuDE: QR, CDC y leyendas de la factura electrónica ----------------
+  if (fiscal) {
+    let yk = doc.y + 14;
+    if (yk + 110 > doc.page.height - 80) { doc.addPage(); yk = M; }
+    doc.roundedRect(M, yk, ancho, 100, 6).lineWidth(0.8).strokeColor(LINEA).stroke();
+    if (qrPng) { try { doc.image(qrPng, M + 8, yk + 8, { fit: [84, 84] }); } catch (_e) { /* sin QR */ } }
+    const tx = M + 104; const tw2 = ancho - 114;
+    doc.font('Helvetica').fontSize(8).fillColor(COLOR).text('Consulte la validez de esta Factura Electrónica con el número de CDC impreso abajo en:', tx, yk + 10, { width: tw2 });
+    doc.fillColor(ACENTO).text('https://ekuatia.set.gov.py/consultas/', tx, doc.y + 1, { width: tw2 });
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(COLOR).text(`CDC: ${f.cdc ? f.cdc.replace(/(\d{4})(?=\d)/g, '$1 ') : 'pendiente'}`, tx, doc.y + 6, { width: tw2 });
+    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(GRIS).text('ESTE DOCUMENTO ES UNA REPRESENTACIÓN GRÁFICA DE UN DOCUMENTO ELECTRÓNICO (XML)', tx, doc.y + 6, { width: tw2 });
+    const est = { aprobado: 'Aprobada por el SIFEN', cancelado: 'Cancelada en el SIFEN', rechazado: 'Rechazada por el SIFEN: no tiene validez', pendiente: 'Pendiente de envío al SIFEN', enviado: 'Enviada al SIFEN, esperando respuesta' }[f.sifen_estado];
+    if (est) doc.font('Helvetica').fontSize(7.5).fillColor(f.sifen_estado === 'aprobado' ? '#547768' : '#B8443A').text(est, tx, doc.y + 3, { width: tw2 });
+    if (cfg.sifen_ambiente !== 'prod') doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#B8443A').text('Ambiente de pruebas: sin valor comercial ni fiscal', tx, doc.y + 2, { width: tw2 });
+  }
+
   // ---------------- Marca de agua y pie en todas las páginas ----------------
   const rango = doc.bufferedPageRange();
   for (let i = rango.start; i < rango.start + rango.count; i++) {
@@ -181,7 +204,7 @@ function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'i
     doc.moveTo(M, py).lineTo(W - M, py).lineWidth(0.5).strokeColor(LINEA).stroke();
     if (cfg.pie_texto) doc.font('Helvetica').fontSize(8).fillColor(COLOR).text(cfg.pie_texto, M, py + 6, { width: ancho, align: 'center', height: 22, ellipsis: true });
     doc.font('Helvetica').fontSize(7).fillColor(GRIS)
-      .text('Comprobante interno generado por DOVA. No reemplaza a la factura fiscal (timbrada o electrónica) exigida por la SET.', M, py + 30, { width: ancho, align: 'center' })
+      .text(fiscal ? 'Factura electrónica emitida con DOVA.' : 'Comprobante interno generado por DOVA. No reemplaza a la factura fiscal (timbrada o electrónica) exigida por la SET.', M, py + 30, { width: ancho, align: 'center' })
       .text(`Emitido por ${f.creado_por_nombre || '-'} el ${fmtFechaHora(f.creado_en)}  ·  Página ${i - rango.start + 1} de ${rango.count}`, M, py + 40, { width: ancho, align: 'center' });
     doc.page.margins.bottom = margenInf;
   }
@@ -190,7 +213,8 @@ function generar(res, { factura: f, config: cfg, logo, metodos, disposicion = 'i
 
 /* Ticket de 80 mm (impresoras térmicas de mostrador). Mismo contenido
    esencial que el A4, en una sola tira; el alto se calcula antes de dibujar. */
-function ticket(res, { factura: f, config: cfg, logo, metodos, disposicion = 'inline' }) {
+function ticket(res, { factura: f, config: cfg, logo, metodos, disposicion = 'inline', qrPng = null }) {
+  const fiscal = f.tipo === 'factura_fiscal';
   const W = 226.77; const M = 10; const ancho = W - M * 2;
   const nombreMetodo = (c) => (metodos.find((m) => m.codigo === c) || {}).nombre || c || '-';
   const dibujar = (doc) => {
@@ -206,8 +230,7 @@ function ticket(res, { factura: f, config: cfg, logo, metodos, disposicion = 'in
     txt(cfg.nombre_comercial || 'Consultorio', { b: true, s: 11 });
     [cfg.razon_social, cfg.ruc ? `RUC: ${cfg.ruc}` : null, cfg.direccion, cfg.telefono ? `Tel.: ${cfg.telefono}` : null].filter(Boolean).forEach((l) => txt(l, { s: 7.5 }));
     y += 3; linea();
-    txt('COMPROBANTE INTERNO', { b: true, s: 9 });
-    txt('Documento no fiscal', { s: 7 });
+    if (fiscal) { txt('FACTURA ELECTRÓNICA', { b: true, s: 9 }); txt(`Timbrado N.º ${cfg.timbrado || '-'} · desde ${fmtDia(cfg.timbrado_inicio)}`, { s: 7 }); } else { txt('COMPROBANTE INTERNO', { b: true, s: 9 }); txt('Documento no fiscal', { s: 7 }); }
     txt(`N.º ${f.numero_completo}`, { b: true, s: 10 });
     txt(`Fecha: ${fmtDia(f.fecha)}   ·   ${f.condicion === 'credito' ? 'Crédito' : 'Contado'}`, { s: 7.5 });
     linea();
@@ -235,7 +258,13 @@ function ticket(res, { factura: f, config: cfg, logo, metodos, disposicion = 'in
     if (f.estado === 'anulada') { y += 2; txt(`*** ANULADA *** ${f.motivo_anulacion || ''}`, { b: true, s: 9 }); }
     linea();
     if (cfg.pie_texto) txt(cfg.pie_texto, { s: 7.5 });
-    txt('No reemplaza a la factura fiscal exigida por la SET.', { s: 6.5 });
+    if (fiscal) {
+      if (qrPng) { try { doc.image(qrPng, (W - 90) / 2, y + 2, { fit: [90, 90] }); y += 94; } catch (_e) { /* sin QR */ } }
+      txt('Consulte la validez en https://ekuatia.set.gov.py/consultas/ con el CDC:', { s: 6.5 });
+      txt(f.cdc ? f.cdc.replace(/(\d{4})(?=\d)/g, '$1 ') : 'CDC pendiente', { b: true, s: 7 });
+      txt('Representación gráfica de un documento electrónico (XML)', { s: 6.5 });
+      if (cfg.sifen_ambiente !== 'prod') txt('Ambiente de pruebas: sin valor comercial ni fiscal', { b: true, s: 6.5 });
+    } else txt('No reemplaza a la factura fiscal exigida por la SET.', { s: 6.5 });
     txt(`Atendió: ${f.creado_por_nombre || '-'} · ${fmtFechaHora(f.creado_en)}`, { s: 6.5 });
     return y + M;
   };

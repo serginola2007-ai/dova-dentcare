@@ -9,6 +9,7 @@ const { ApiError } = require('../../middlewares/error.middleware');
 const auditoria = require('../../utils/auditoria');
 const s = require('./facturacion.service');
 const pdf = require('./facturacion.pdf');
+const { query } = require('../../config/db');
 
 const router = express.Router();
 router.use(authMiddleware, resolverClinicaMiddleware);
@@ -18,6 +19,21 @@ const tiene = (req, p) => (req.usuario.permisos || []).includes(p);
 // Reportes: con facturacion.ver_propias solo sus pacientes; si no, toda la clínica.
 const alcanceReportes = (req) => (tiene(req, 'facturacion.ver') || !tiene(req, 'facturacion.ver_propias') ? { todas: true } : s.alcance(req.usuario));
 const subirLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 500 * 1024 } }).single('logo');
+
+// ---------------- Factura electrónica (SIFEN) ----------------
+const sifen = require('../sifen/sifen.service');
+const subirCert = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 } }).single('certificado');
+router.get('/sifen', requirePermiso('facturacion.configurar'), h((req) => sifen.estado(req.clinicaId)));
+router.get('/sifen/geografia', requirePermiso('facturacion.configurar'), h(() => sifen.geografia()));
+router.put('/sifen', requirePermiso('facturacion.configurar'), h((req) => sifen.guardar(req.clinicaId, req.body || {}, req.usuario)));
+router.post('/sifen/certificado', requirePermiso('facturacion.configurar'), (req, res, next) => subirCert(req, res, (err) => {
+  if (err) return next(new ApiError(400, err.code === 'LIMIT_FILE_SIZE' ? 'El certificado es demasiado grande' : 'No se pudo leer el archivo'));
+  return sifen.subirCertificado(req.clinicaId, req.file, (req.body || {}).clave, req.usuario).then((r) => res.json(r)).catch(next);
+}));
+router.post('/sifen/activar', requirePermiso('facturacion.configurar'), h((req) => sifen.activar(req.clinicaId, (req.body || {}).activo === true, req.usuario)));
+router.post('/sifen/probar', requirePermiso('facturacion.configurar'), h((req) => sifen.probar(req.clinicaId)));
+router.post('/:id/sifen/reenviar', requirePermiso('facturacion.crear'), h(async (req) => { await s.obtener(req.clinicaId, req.params.id, { todas: true }); await query("UPDATE facturas SET sifen_intentos=0 WHERE clinica_id=$1 AND id=$2 AND sifen_estado IN ('pendiente','enviado','rechazado')", [req.clinicaId, Number(req.params.id)]); await query("UPDATE facturas SET sifen_estado='pendiente', cdc=NULL WHERE clinica_id=$1 AND id=$2 AND sifen_estado='rechazado'", [req.clinicaId, Number(req.params.id)]); return { ...(await sifen.emitir(req.clinicaId, Number(req.params.id))), factura: await s.obtener(req.clinicaId, req.params.id, { todas: true }) }; }));
+router.post('/:id/sifen/consultar', requirePermiso(...VER), h(async (req) => { await s.obtener(req.clinicaId, req.params.id, s.alcance(req.usuario)); return sifen.consultar(req.clinicaId, Number(req.params.id)); }));
 
 // ---------------- Configuración ----------------
 router.get('/config', requirePermiso(...VER, 'facturacion.crear', 'facturacion.configurar'), h((req) => s.obtenerConfig(req.clinicaId)));
@@ -94,7 +110,8 @@ router.get('/:id/pdf', requirePermiso('facturacion.descargar', 'facturacion.impr
     await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: `factura_pdf_${modo}`, modulo: 'facturacion', entidadId: factura.id, detalle: { numero: factura.numero_completo } });
     // Formato: el pedido (?formato=a4|ticket); si no, para imprimir el de la configuración y A4 para ver/descargar.
     const formato = ['a4', 'ticket'].includes(req.query.formato) ? req.query.formato : modo === 'imprimir' ? config.formato_impresion : 'a4';
-    (formato === 'ticket' ? pdf.ticket : pdf.generar)(res, { factura, config, logo, metodos, disposicion: modo === 'descargar' ? 'attachment' : 'inline' });
+    const qrPng = factura.sifen_qr ? await require('qrcode').toBuffer(factura.sifen_qr, { margin: 1, width: 240, errorCorrectionLevel: 'M' }) : null;
+    (formato === 'ticket' ? pdf.ticket : pdf.generar)(res, { factura, config, logo, metodos, qrPng, disposicion: modo === 'descargar' ? 'attachment' : 'inline' });
   } catch (e) { next(e); }
 });
 

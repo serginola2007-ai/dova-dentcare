@@ -22,7 +22,11 @@ const DovaCatalogo = (() => {
     const tipos = await DOVA.get('/recalls/tipos').catch(() => []);
     await X.tablaCrud({
       root: c, endpoint: '/tratamientos', query: 'incluirInactivos=true', puedeCrear: true, puedeEditar: true, nuevoTexto: '+ Nuevo tratamiento', tituloModal: 'Tratamiento',
-      botonesExtra: window.DovaImportarTratamientos ? [{ texto: 'Importar desde Excel', fn: () => window.DovaImportarTratamientos.abrir(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : [],
+      botonesExtra: [
+        ...(window.DovaPrecios ? [{ texto: 'Actualizar precios', fn: () => window.DovaPrecios.abrir({}, () => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) },
+          { texto: 'Historial de precios', fn: () => window.DovaPrecios.historial(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : []),
+        ...(window.DovaImportarTratamientos ? [{ texto: 'Importar desde Excel', fn: () => window.DovaImportarTratamientos.abrir(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : []),
+      ],
       descripcion: 'Lo que se elige al dar turnos y armar presupuestos. El control periódico hace que DOVA agende solo el próximo control cuando se termina el tratamiento.',
       claseFila: (r) => (r.activo === false ? 'dova-op-fila-apagada' : ''),
       columnas: [
@@ -104,7 +108,8 @@ const DovaCatalogo = (() => {
         ...(conComision ? [{ t: 'Comisión', v: (r) => (pct(r.id) === null ? '<span class="dova-nota">Sin cargar</span>' : `${pct(r.id)}%`) }] : []),
         { t: 'Estado', v: (r) => (r.activo === false ? badge('Inactivo', 'critica') : badge('Activo', 'ok')) },
       ],
-      acciones: [{ texto: 'Horario', visible: (r) => r.activo !== false, fn: (r) => modalHorario(r, () => { X.olvidarCatalogo('odontologos'); odontologos(c); }) }],
+      acciones: [{ texto: 'Horario', visible: (r) => r.activo !== false, fn: (r) => modalHorario(r, () => { X.olvidarCatalogo('odontologos'); odontologos(c); }) },
+        { texto: 'Pasar turnos', visible: () => !!window.DovaPasarTurnos && puede('agenda.edit'), fn: (r) => window.DovaPasarTurnos.abrir(r, () => { X.olvidarCatalogo('odontologos'); odontologos(c); }) }],
       campos: [
         { k: 'nombre', label: 'Nombre completo', req: true, max: 150 }, { k: 'especialidad', label: 'Especialidad', max: 100 }, { k: 'matricula', label: 'Matrícula', max: 50 },
         { k: 'telefono', label: 'Teléfono', max: 40 }, { k: 'email', label: 'Email', max: 150 }, { k: 'colorAgenda', label: 'Color en la agenda', tipo: 'color', ancho: 'completo', ayuda: 'Tocá un color. Así se distinguen sus turnos en el calendario.' },

@@ -37,6 +37,8 @@ cron.post('/', h(async (req) => {
   r.cobranza = await require('../cobranza/cobranza.service').ejecutarAutomaticos();
   r.mensajes = await require('../mensajes/mensajes.service').ejecutarAutomaticos();
   r.resumen = await require('../resumen/resumen.service').ejecutarAutomaticos();
+  r.precios = await require('../tratamientos/precios').aplicarProgramados();
+  r.sifen = await require('../sifen/sifen.service').reintentarPendientes();
   return r;
 }));
 

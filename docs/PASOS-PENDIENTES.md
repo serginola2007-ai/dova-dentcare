@@ -53,4 +53,4 @@ Por ejemplo `dova.com.py` (NIC Paraguay) o `dovapy.com`. En Render → `dova` �
 
 - **WhatsApp automático:** cuenta de WhatsApp Business en Meta y plantillas aprobadas (`docs/WHATSAPP.md`). Mientras tanto, los recordatorios salen con un toque desde el WhatsApp de recepción.
 - **Cobro online (Pagopar):** cuenta de comercio y prueba en sandbox antes de ofrecerlo.
-- **Facturación electrónica (SIFEN):** requiere el trámite de la clínica ante la DNIT (timbrado electrónico y certificado digital). Hoy DOVA emite comprobantes internos, no facturas.
+- **Facturación electrónica (SIFEN):** DOVA ya la tiene (ver `docs/SIFEN.md`), pero falta probarla con el ambiente de pruebas real de la DNIT con una clínica piloto (habilitación como facturador electrónico, timbrado electrónico, CSC y certificado digital). Hasta entonces, en la página decir «comprobantes».

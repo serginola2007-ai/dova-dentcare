@@ -9,6 +9,8 @@ router.use(authMiddleware, resolverClinicaMiddleware);
 
 router.get('/', requirePermiso('agenda.view'), controller.listar);
 router.get('/disponibles', requirePermiso('agenda.create'), controller.disponibles);
+// Pasar los turnos de un odontólogo a otros (antes de '/:id').
+router.use('/', require('./agenda.pasar').router);
 router.get('/:id', requirePermiso('agenda.view'), controller.obtener);
 router.get('/:id/contexto-clinico', requirePermiso('agenda.view'), controller.contextoClinico);
 router.post('/', requirePermiso('agenda.create'), controller.crear);

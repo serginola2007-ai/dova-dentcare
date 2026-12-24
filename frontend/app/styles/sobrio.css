@@ -364,3 +364,17 @@ body.dova-visor-abierto { overflow: hidden; }
 }
 .dova-guias-lista { list-style: none; padding: 0; margin: 6px 0; }
 .dova-guias-lista li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+
+/* ---------- Actualizar precios de a muchos ---------- */
+.dova-precios-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; align-items: end; }
+.dova-precios-form > div { display: flex; flex-direction: column; min-width: 0; }
+.dova-precios-ancho { grid-column: 1 / -1; }
+.dova-precios-form > div[hidden] { display: none; }
+.dova-precios-form > .dova-precios-boton { align-items: flex-start; }
+.dova-precios .dova-tabla td:first-child, .dova-precios .dova-tabla th:first-child { width: 32px; }
+@media (max-width: 768px) { .dova-precios-form { grid-template-columns: 1fr; } }
+
+/* ---------- Factura electrónica (SIFEN) ---------- */
+.dova-sifen-estado { margin-bottom: 8px; }
+.dova-sifen-cdc { font-family: ui-monospace, Consolas, monospace; letter-spacing: .02em; word-break: break-word; }
+[data-sifen-cert] { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }

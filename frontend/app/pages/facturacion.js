@@ -152,6 +152,11 @@ const DovaFacturacion = (() => {
     const p = String(params || '');
     root.innerHTML = '<h2 class="dova-view-title">Facturación</h2><p class="dova-nota dova-fac-aviso">' + esc(AVISO_INTERNO) + '</p><div data-subs></div>';
     const cont = root.querySelector('[data-subs]');
+    DOVA.get('/facturacion/config').then((cf) => {
+      if (cf.modo !== 'electronico') return;
+      const av = root.querySelector('.dova-fac-aviso');
+      if (av) av.textContent = cf.sifen_ambiente === 'prod' ? 'Factura electrónica activa: cada factura se firma y se envía al SIFEN.' : 'Factura electrónica en ambiente de pruebas: las facturas van al SIFEN de prueba, sin valor fiscal.';
+    }).catch(() => {});
     if (p.startsWith('factura/')) return detalle(cont, navegar, Number(p.split('/')[1]));
     if (p.startsWith('nueva')) {
       const [, tipo, id] = p.split('/');
@@ -282,7 +287,7 @@ const DovaFacturacion = (() => {
       botonesPdf(f),
       vig && puede('facturacion.crear') && f.saldo > 0 && f.paciente_id ? '<button class="dova-btn-secundario" data-asociar>Asociar un cobro</button>' : '',
       vig && puede('facturacion.editar') ? '<button class="dova-btn-secundario" data-editar>Corregir datos del cliente</button>' : '',
-      vig && puede('facturacion.anular') && f.saldo > 0 ? '<button class="dova-btn-secundario" data-nc>Nota de crédito</button>' : '',
+      vig && puede('facturacion.anular') && f.saldo > 0 && f.tipo !== 'factura_fiscal' ? '<button class="dova-btn-secundario" data-nc>Nota de crédito</button>' : '',
       vig && puede('facturacion.anular') ? '<button class="dova-btn-secundario dova-ext-peligro" data-anular>Anular factura</button>' : '',
     ].join('');
     const filaDato = (t, v) => (v ? `<div><dt>${esc(t)}</dt><dd>${v}</dd></div>` : '');
@@ -290,10 +295,11 @@ const DovaFacturacion = (() => {
       <button class="dova-btn-link" data-volver>← Volver a facturas</button>
       <div class="dova-fac-det-cab">
         <div><h3 class="dova-fac-num">Factura ${esc(f.numero_completo)}</h3>
-          <p class="dova-nota">${esc(f.tipo_nombre)} (no fiscal) · ${fmtFecha(f.fecha)} · ${f.condicion === 'credito' ? 'Crédito' : 'Contado'}</p></div>
+          <p class="dova-nota">${esc(f.tipo_nombre)}${f.tipo === 'factura_fiscal' ? '' : ' (no fiscal)'} · ${fmtFecha(f.fecha)} · ${f.condicion === 'credito' ? 'Crédito' : 'Contado'}</p></div>
         <div class="dova-fac-det-estado">${badgeEstado(f.estado)}<div class="dova-fac-total">${fmtGs(f.total)}</div></div>
       </div>
       <div class="dova-fac-acciones">${acciones}</div>
+      ${window.DovaSifen ? window.DovaSifen.bloque(f) : ''}
       ${f.estado === 'anulada' ? `<div class="dova-fac-anulada">Anulada el ${X.fmtFechaHora(f.anulada_en)} por ${esc(f.anulada_por_nombre || '-')}. <strong>Motivo:</strong> ${esc(f.motivo_anulacion || '-')}</div>` : ''}
       <div class="dova-fac-det-grid">
         <section class="dova-ext-caja"><h4>Cliente</h4><dl class="dova-fac-dl">
@@ -337,6 +343,7 @@ const DovaFacturacion = (() => {
         }).join('')}</ol></section>`;
     const recargar = () => detalle(c, navegar, id);
     c.querySelector('[data-volver]').addEventListener('click', () => navegar('facturacion'));
+    if (window.DovaSifen) window.DovaSifen.activar(c, f, () => detalle(c, navegar, id));
     c.querySelectorAll('[data-pac]').forEach((b) => b.addEventListener('click', () => navegar('paciente', b.dataset.pac)));
     c.querySelectorAll('[data-ir-fac]').forEach((b) => b.addEventListener('click', () => navegar('facturacion', `factura/${b.dataset.irFac}`)));
     enlazarPdf(c);
@@ -618,14 +625,15 @@ const DovaFacturacion = (() => {
     const cfg = await DOVA.get('/facturacion/config');
     let mets = (cfg.metodos_pago || []).map((m) => ({ ...m }));
     c.innerHTML = `
-      <div class="dova-fac-aviso-box"><strong>Comprobante interno vs. factura fiscal.</strong> Lo que emite DOVA es un comprobante interno para el paciente y el control de la clínica. La factura fiscal válida ante la SET (timbrada o electrónica) requiere una integración que DOVA todavía no tiene; el timbrado se guarda solo para cuando se haga esa integración y <strong>no</strong> se imprime.</div>
+      ${cfg.modo === 'electronico' ? '' : '<div class="dova-fac-aviso-box"><strong>Comprobante interno vs. factura electrónica.</strong> Mientras la factura electrónica (SIFEN) no esté activada, DOVA emite comprobantes internos para el paciente y el control de la clínica, sin valor fiscal. Para activarla, completá la sección «Factura electrónica (SIFEN)».</div>'}
+      <div class="dova-ext-caja" data-sifen-caja></div>
       <form data-datos class="dova-ext-caja"><h4>Datos del consultorio</h4>
         ${X.formHtml([
           { k: 'nombreComercial', label: 'Nombre comercial', max: 150 }, { k: 'razonSocial', label: 'Razón social', max: 200 }, { k: 'ruc', label: 'RUC', max: 40 },
           { k: 'telefono', label: 'Teléfono', max: 60 }, { k: 'email', label: 'Email', max: 150 }, { k: 'direccion', label: 'Dirección', ancho: 'completo', max: 300 },
           { k: 'ivaPorDefecto', label: 'IVA por defecto', tipo: 'select', req: true, opciones: [[10, '10%'], [5, '5%'], [0, 'Exenta']] },
           { k: 'pieTexto', label: 'Texto del pie del comprobante', tipo: 'textarea' },
-          { k: 'timbrado', label: 'Timbrado (para futura integración fiscal)', max: 20 }, { k: 'timbradoVence', label: 'Vencimiento del timbrado', tipo: 'fecha' },
+          { k: 'timbrado', label: 'Timbrado', max: 20 }, { k: 'timbradoVence', label: 'Vencimiento del timbrado', tipo: 'fecha' },
         ], { nombreComercial: cfg.nombre_comercial, razonSocial: cfg.razon_social, ruc: cfg.ruc, telefono: cfg.telefono, email: cfg.email, direccion: cfg.direccion, ivaPorDefecto: cfg.iva_por_defecto, pieTexto: cfg.pie_texto, timbrado: cfg.timbrado, timbradoVence: cfg.timbrado_vence })}
         <button class="dova-btn-primary">Guardar datos</button> ${cfg.actualizado_por_nombre ? `<span class="dova-nota">Último cambio: ${esc(cfg.actualizado_por_nombre)} · ${X.fmtFechaHora(cfg.actualizado_en)}</span>` : ''}</form>
       <div class="dova-ext-caja"><h4>Logo</h4><div class="dova-fac-logo">${cfg.tiene_logo ? '<img data-logo alt="Logo actual" />' : '<span class="dova-nota">Sin logo: el comprobante muestra solo el nombre.</span>'}</div>
@@ -647,6 +655,7 @@ const DovaFacturacion = (() => {
         <p class="dova-nota">Para que imprima sin mostrar el cuadro de impresión en la compu de recepción, abrí Chrome con la opción <code>--kiosk-printing</code> (usa la impresora predeterminada).</p></form>
       <div class="dova-ext-caja"><h4>Métodos de pago</h4><p class="dova-nota">Los que se ofrecen al cobrar y al facturar. "Efectivo" no se puede quitar porque la caja lo usa (sí desactivar).</p>
         <div data-mets></div><button type="button" class="dova-btn-link" data-agregar-met>+ Agregar método</button><br><button type="button" class="dova-btn-secundario" data-guardar-mets>Guardar métodos de pago</button></div>`;
+    if (window.DovaSifen) window.DovaSifen.config(c.querySelector('[data-sifen-caja]'), () => configuracion(c)); else c.querySelector('[data-sifen-caja]').remove();
     if (cfg.tiene_logo) {
       try { const r = await DOVA.request('/facturacion/config/logo', { raw: true }); if (r.ok) c.querySelector('[data-logo]').src = URL.createObjectURL(await r.blob()); } catch (_e) { /* */ }
     }

@@ -14,6 +14,18 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Precios de a muchos, pasar turnos y factura electrónica (24/12/2026)
+- **Actualizar precios** (Catálogo → Tratamientos y precios, y cada lista de precios): porcentaje o monto, redondeo, por categoría. Muestra el antes y el después y se pueden destildar tratamientos. Se aplica ahora o desde una fecha (se aplica solo ese día). «Historial de precios» permite deshacer, respetando lo que alguien cambió después. Lo ya presupuestado no cambia.
+- **Pasar turnos** (Catálogo → Odontólogos): pasa los turnos pendientes de un odontólogo a quien esté libre a esa misma hora. Primero propone a quien ya atendió al paciente; si no, a uno de la misma especialidad. Los que no tienen lugar quedan para reprogramar. Opcionalmente pasa también sus pacientes en curso. Da el aviso de WhatsApp para cada paciente y, si no le quedan turnos, permite desactivarlo. Ya no se puede desactivar a un odontólogo con turnos por delante sin pasarlos.
+- **Factura electrónica (SIFEN)** por clínica (Facturación → Configuración):
+  - datos del emisor, CSC y certificado (cifrados), probar conexión y activar;
+  - cada factura se firma, lleva QR y se manda al SIFEN; si se rechaza, se corrige y se reenvía; si no hay conexión, se reintenta sola;
+  - anular cancela (48 h) o inutiliza el número;
+  - el PDF y el ticket son el KuDE.
+  
+  Probado contra un SIFEN falso. Falta la prueba con la DNIT real (`docs/SIFEN.md`). La política de privacidad y el contrato aclaran el envío de datos a la DNIT.
+- Pruebas: `precios-masivos` (23/23), `ui-precios-masivos` (13/13), `pasar-turnos` (21/21), `ui-pasar-turnos` (14/14), `sifen` (37/37), `ui-sifen` (16/16). Barrido de permisos de las 655 rutas: sin anomalías nuevas.
+
 ## Controles periódicos y comisiones listos desde el primer día (23/12/2026)
 - Al crear o importar un tratamiento, DOVA le sugiere el control por el nombre: limpieza → control y limpieza; flúor; sellantes; endodoncia; implante; corona, prótesis o carilla; retiro de brackets → contención; raspaje → mantenimiento periodontal. Si la clínica elige otro control o «ninguno», se respeta y no se vuelve a sugerir.
 - La migración 0070 hace lo mismo con los tratamientos que nunca tuvieron control.

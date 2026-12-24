@@ -12,6 +12,14 @@ const server = app.listen(env.port, () => {
   tiempoReal.conectar();
   // Credenciales de WhatsApp y Pagopar de cada clínica (cargadas desde el panel).
   require('./utils/integraciones').cargar();
+  // Ajustes de precios programados (p. ej. «desde el 1 de enero»): al arrancar y cada hora.
+  const precios = () => require('./modules/tratamientos/precios').aplicarProgramados().then((r) => { if (r.aplicados) console.log(`[precios] ajustes aplicados: ${r.aplicados}`); }).catch((e) => console.error('[precios]', e.message));
+  setTimeout(precios, 15 * 1000).unref();
+  setInterval(precios, 60 * 60 * 1000).unref();
+  // Facturas electrónicas que quedaron sin respuesta del SIFEN: se reintentan cada 5 minutos.
+  const sifen = () => require('./modules/sifen/sifen.service').reintentarPendientes().then((r) => { if (r.revisadas) console.log(`[sifen] revisadas ${r.revisadas}, aprobadas ${r.aprobadas}`); }).catch((e) => console.error('[sifen]', e.message));
+  setTimeout(sifen, 30 * 1000).unref();
+  setInterval(sifen, 5 * 60 * 1000).unref();
   // Recordatorios de turnos y avisos de cobro por WhatsApp: se revisa cada 10 minutos si toca
   // mandarlos (además del disparo externo por /api/recordatorios/cron).
   if (process.env.RECORDATORIOS_AUTOMATICOS !== 'false') {
