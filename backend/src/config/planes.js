@@ -8,6 +8,8 @@
    moduloActivo(). */
 const PLANES = ['esencial', 'base', 'completo', 'premium'];
 const NOMBRE_PLAN = { esencial: 'Esencial', base: 'Base', completo: 'Completo', premium: 'Premium' };
+// Precio mensual de lista en guaraníes (el mismo de la página de DOVA, frontend/dova/index.html).
+const PRECIO_PLAN = { esencial: 190000, base: 290000, completo: 450000, premium: 690000 };
 const NIVEL = { esencial: 0, base: 1, completo: 2, premium: 3 };
 
 // clave: { nombre, desde: primer plan que lo incluye, permisos: [...] }
@@ -60,4 +62,4 @@ function detallePlan(clinica) {
 // Filas de clínicas (con plan, modulos_extra y modulos_quitar) que tienen el módulo.
 const conModulo = (filas, clave) => filas.filter((c) => modulosHabilitados(c).has(clave));
 
-module.exports = { conModulo, PLANES, NOMBRE_PLAN, MODULOS, PERMISO_A_MODULO, modulosHabilitados, filtrarPermisos, detallePlan };
+module.exports = { conModulo, PLANES, NOMBRE_PLAN, PRECIO_PLAN, MODULOS, PERMISO_A_MODULO, modulosHabilitados, filtrarPermisos, detallePlan };

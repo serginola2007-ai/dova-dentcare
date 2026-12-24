@@ -20,7 +20,7 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const sumarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const TZ = () => process.env.DOVA_TZ || 'America/Asuncion';
 const horaLocal = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-const urlPublica = () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 4000}`).replace(/\/$/, '');
+const { urlWeb } = require('../../utils/enlaces');
 const nombreDia = (f) => new Intl.DateTimeFormat('es-PY', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${String(f).slice(0, 10)}T12:00:00Z`));
 const hhmm = (h) => String(h || '').slice(0, 5);
 const PLANTILLA = () => ({
@@ -45,7 +45,7 @@ function validarResena(u) {
 async function configuracion(clinicaId) {
   const c = (await query('SELECT nombre, lista_espera_auto, controles_auto, encuesta_auto, indicaciones_auto, mensajes_hora, resena_url FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
   if (!c) throw new ApiError(404, 'Clínica no encontrada');
-  const ej = `${urlPublica()}/web/…#t=…`;
+  const ej = await urlWeb(clinicaId, '…#t=…');
   return {
     whatsappConectado: whatsapp.configurado(clinicaId), plantillas: PLANTILLA(),
     listaEspera: c.lista_espera_auto, controles: c.controles_auto, encuesta: c.encuesta_auto, indicaciones: c.indicaciones_auto, hora: c.mensajes_hora, resenaUrl: c.resena_url,
@@ -103,7 +103,7 @@ async function crearEnlace(tipo, clinicaId, pacienteId, referenciaId) {
   const token = crypto.randomBytes(24).toString('base64url');
   await query(`INSERT INTO avisos_enlaces (clinica_id, paciente_id, tipo, referencia_id, token_hash, expira_en) VALUES ($1,$2,$3,$4,$5, now() + ($6::int * interval '1 day'))`,
     [clinicaId, pacienteId, tipo, referenciaId, hash(token), DIAS_ENLACE[tipo]]);
-  return `${urlPublica()}/web/${PAGINA[tipo]}#${tipo === 'control' ? 'c' : 't'}=${token}`;
+  return urlWeb(clinicaId, `${PAGINA[tipo]}#${tipo === 'control' ? 'c' : 't'}=${token}`);
 }
 async function porToken(token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) throw new ApiError(404, 'Este enlace no es válido o ya venció');
@@ -462,7 +462,7 @@ async function reservarControl(token, d) {
   const web = require('../web/web.service');
   const fecha = typeof d.fecha === 'string' ? d.fecha : ''; const hora = typeof d.hora === 'string' ? d.hora : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new ApiError(400, 'Elegí un día y un horario');
-  const k = await web.contexto(d.tratamientoId || null, d.odontologoId || null);
+  const k = await web.contexto(d.tratamientoId || null, d.odontologoId || null, { id: e.clinica_id });
   if (k.clinicaId !== e.clinica_id) throw new ApiError(400, 'Este enlace no es de esta clínica');
   const tokenTurno = crypto.randomBytes(24).toString('base64url');
   const r = await web.ocuparHorario(k, { id: e.paciente_id, nuevo: false }, { fecha, hora, comentario: 'Reservó su control periódico desde el enlace de WhatsApp.', tokenHash: hash(tokenTurno) });

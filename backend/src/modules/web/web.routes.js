@@ -20,21 +20,23 @@ const subir = (campo) => (req, res, next) => multer({ storage: multer.memoryStor
 
 const h = (fn) => async (req, res, next) => { try { res.json(await fn(req, res)); } catch (e) { next(e); } };
 const ip = (req) => req.ip || 'x';
+// Clínica de la página: la manda web.js según la dirección /c/<código>/ (cabecera; en imágenes, ?clinica=).
+const ref = (req) => { const v = req.get('X-DOVA-Clinica') || req.query.clinica; return v ? { slug: String(v).toLowerCase() } : {}; };
 
 // ---------------- Público ----------------
 const publico = express.Router();
 publico.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-publico.get('/info', h(() => s.infoPublica()));
-publico.get('/disponibilidad', h((req) => s.disponibilidad({ tratamientoId: req.query.tratamientoId, odontologoId: req.query.odontologoId, fecha: req.query.fecha })));
-publico.post('/reservar', async (req, res, next) => { try { res.status(201).json(await s.reservar(req.body || {}, ip(req))); } catch (e) { next(e); } });
+publico.get('/info', h((req) => s.infoPublica(ref(req))));
+publico.get('/disponibilidad', h((req) => s.disponibilidad({ tratamientoId: req.query.tratamientoId, odontologoId: req.query.odontologoId, fecha: req.query.fecha }, ref(req))));
+publico.post('/reservar', async (req, res, next) => { try { res.status(201).json(await s.reservar(req.body || {}, ip(req), ref(req))); } catch (e) { next(e); } });
 publico.get('/turno/:token', h((req) => s.turnoPublico(req.params.token)));
 publico.post('/turno/:token/:accion', h((req) => s.accionTurno(req.params.token, req.params.accion, ip(req))));
-publico.post('/registro', async (req, res, next) => { try { res.status(201).json(await s.registrar(req.body || {}, ip(req))); } catch (e) { next(e); } });
-publico.post('/consulta', async (req, res, next) => { try { res.status(201).json(await s.consultar(req.body || {}, ip(req))); } catch (e) { next(e); } });
+publico.post('/registro', async (req, res, next) => { try { res.status(201).json(await s.registrar(req.body || {}, ip(req), ref(req))); } catch (e) { next(e); } });
+publico.post('/consulta', async (req, res, next) => { try { res.status(201).json(await s.consultar(req.body || {}, ip(req), ref(req))); } catch (e) { next(e); } });
 // Logo de la clínica para la página (el mismo de los comprobantes).
 publico.get('/logo', async (req, res, next) => {
   try {
-    const c = await s.clinicaPublica();
+    const c = await s.clinicaPublica(ref(req));
     const fac = require('../facturacion/facturacion.service');
     const l = await fac.obtenerLogo(c.id);
     if (!l) return res.status(404).end();
@@ -44,7 +46,7 @@ publico.get('/logo', async (req, res, next) => {
 
 publico.get('/qr', async (req, res, next) => {
   try {
-    const c = await s.clinicaPublica();
+    const c = await s.clinicaPublica(ref(req));
     const q = await s.obtenerQr(c.id);
     if (!q) return res.status(404).end();
     res.type(q.qr_mime).set('Cache-Control', 'no-cache').send(q.qr);
@@ -68,11 +70,19 @@ const conSesion = (fn) => async (req, res, next) => {
     return res.json(r);
   } catch (e) { return next(e); }
 };
-cuenta.post('/registro', conSesion((req) => portal.registrarse(req.body || {}, ip(req))));
-cuenta.post('/pedir-codigo', h((req) => portal.pedirCodigoClinica(req.body || {}, ip(req))));
-cuenta.post('/activar', conSesion((req) => portal.activar(req.body || {}, ip(req))));
-cuenta.post('/ingresar', conSesion((req) => portal.ingresar(req.body || {}, ip(req))));
+cuenta.post('/registro', conSesion((req) => portal.registrarse(req.body || {}, ip(req), ref(req))));
+cuenta.post('/pedir-codigo', h((req) => portal.pedirCodigoClinica(req.body || {}, ip(req), ref(req))));
+cuenta.post('/activar', conSesion((req) => portal.activar(req.body || {}, ip(req), ref(req))));
+cuenta.post('/ingresar', conSesion((req) => portal.ingresar(req.body || {}, ip(req), ref(req))));
 cuenta.use(portal.autenticar);
+// La cuenta es de una clínica: en la página de otra no hay sesión (hay que ingresar ahí).
+cuenta.use(async (req, res, next) => {
+  try {
+    const r = ref(req);
+    if (r.slug && (await s.clinicaPublica(r)).id !== req.portal.clinicaId) throw new ApiError(401, 'Iniciá sesión para continuar');
+    next();
+  } catch (e) { next(e); }
+});
 // Pasa una sesión guardada por la versión anterior (token en el navegador) a la cookie.
 cuenta.post('/migrar-sesion', conSesion((req) => portal.sesionNueva(req.portal)));
 // Cerrar sesión: esta sesión deja de valer al instante (aunque alguien hubiera copiado el token).

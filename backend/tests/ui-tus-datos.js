@@ -33,9 +33,9 @@ const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, o
     // Catálogo → Tratamientos y precios → Importar desde Excel
     await p.evaluate(() => DovaApp.navegar('catalogo'));
     await p.waitForSelector('[data-subtab="trat"]'); await p.click('[data-subtab="trat"]');
-    await p.waitForSelector('[data-extra="0"]', { timeout: 10000 });
-    P(`[${nombre}] Botón "Importar desde Excel" en tratamientos`, /Importar desde Excel/.test(await p.textContent('[data-extra="0"]')));
-    await p.click('[data-extra="0"]'); await p.waitForSelector('.dova-imp');
+    await p.waitForSelector('[data-extra]:has-text("Importar desde Excel")', { timeout: 10000 });
+    P(`[${nombre}] Botón "Importar desde Excel" en tratamientos`, /Importar desde Excel/.test(await p.textContent('[data-extra]:has-text("Importar desde Excel")')));
+    await p.click('[data-extra]:has-text("Importar desde Excel")'); await p.waitForSelector('.dova-imp');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-plantilla]')]);
     P(`[${nombre}] Descarga la planilla modelo de tratamientos`, /tratamientos\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
     await p.setInputFiles('#impt-archivo', archivo); await p.click('[data-revisar]');

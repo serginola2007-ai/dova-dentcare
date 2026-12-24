@@ -11,6 +11,14 @@ const DovaPlataforma = (() => {
   const mesActual = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date()).slice(0, 7);
 
 
+  // Dirección para ingresar a una clínica (ya trae su código) y copia de los datos de acceso.
+  const enlaceIngreso = (slug) => `${location.origin}/mecanico/?clinica=${slug}`;
+  function copiarAcceso(box, slug, r) {
+    box.querySelector('[data-copiar-acceso]').addEventListener('click', async () => {
+      const texto = `Acceso a DOVA\nEnlace: ${enlaceIngreso(slug)}\nUsuario: ${r.usuario}\nContraseña temporal: ${r.claveTemporal}\nAl ingresar, DOVA te pide cambiarla.`;
+      try { await navigator.clipboard.writeText(texto); toast('Datos copiados', 'ok'); } catch (_e) { toast('No se pudo copiar: anotá los datos', 'error'); }
+    });
+  }
   const fmtFH = (v) => (v ? (X.fmtFechaHora ? X.fmtFechaHora(v) : String(v)) : 'Nunca');
   const fmtF = (v) => (v ? Vistas.fmtFecha(v) : '-');
   const ACCIONES = {
@@ -187,6 +195,7 @@ const DovaPlataforma = (() => {
       <button type="button" class="dova-btn-link" data-plat-volver>&larr; Volver</button>
       <div class="dova-plat-ficha-cab">
         <div><h3 class="dova-plat-ficha-titulo">${esc(d.nombre)}</h3>
+          <p class="dova-nota">Ingreso: <a href="${esc(enlaceIngreso(d.slug))}" target="_blank" rel="noopener">${esc(enlaceIngreso(d.slug))}</a>${d.tienePagina ? `<br>Página web: <a href="${esc(`${location.origin}/c/${d.slug}/`)}" target="_blank" rel="noopener">${esc(`${location.origin}/c/${d.slug}/`)}</a>` : ''}</p>
           <p class="dova-nota"><code>${esc(d.slug)}</code> · Plan ${esc(d.nombrePlan)} · ${d.mensualidad ? `${fmtGs(d.mensualidad)} por mes` : 'Sin mensualidad'} · Cliente desde ${fmtF(d.creadaEn)}</p>
           <p>${estadoDe(d)}${d.demo ? ' <span class="dova-etiqueta">Demostración</span>' : ''}${!d.activa && d.motivoSuspension ? ` <span class="dova-nota">${esc(d.motivoSuspension)}</span>` : ''}</p></div>
         <div class="dova-plat-ficha-acc">
@@ -414,8 +423,9 @@ const DovaPlataforma = (() => {
       try {
         const r = await DOVA.post(`/plataforma/clinicas/${d.id}/clave-admin`, {});
         form.outerHTML = `<div class="dova-plat-clave"><p>Pasale estos datos por un medio seguro:</p>
-          <p>Código de la clínica: <code>${esc(d.slug)}</code><br>Usuario: <code>${esc(r.usuario)}</code><br>Contraseña temporal: <code>${esc(r.claveTemporal)}</code></p>
-          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-primary" data-cerrar-modal>Listo</button></div></div>`;
+          <p>Enlace para ingresar: <code>${esc(enlaceIngreso(d.slug))}</code><br>Usuario: <code>${esc(r.usuario)}</code><br>Contraseña temporal: <code>${esc(r.claveTemporal)}</code></p>
+          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-copiar-acceso>Copiar</button><button type="button" class="dova-btn-primary" data-cerrar-modal>Listo</button></div></div>`;
+        copiarAcceso(box, d.slug, r);
         box.querySelector('[data-cerrar-modal]').addEventListener('click', () => X.cerrarModal());
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     });
@@ -462,21 +472,28 @@ const DovaPlataforma = (() => {
   function nueva(cat, recargar) {
     const box = X.modal('Nueva clínica', `<form class="dova-ext-modal-form">
       <div class="dova-ext-campo"><label for="pl-nombre">Nombre de la clínica *</label><input id="pl-nombre" required maxlength="150" /></div>
-      <div class="dova-ext-campo"><label for="pl-slug">Código para ingresar *</label><input id="pl-slug" required maxlength="60" pattern="[a-z0-9][a-z0-9\\-]{1,59}" placeholder="ej. sonrisa-luque" autocapitalize="none" /><span class="dova-nota">Minúsculas, números y guiones. Es lo que escribe la clínica en "Entro a otra clínica".</span></div>
+      <div class="dova-ext-campo"><label for="pl-slug">Código para ingresar *</label><input id="pl-slug" required maxlength="60" pattern="[a-z0-9][a-z0-9\\-]{1,59}" placeholder="ej. sonrisa-luque" autocapitalize="none" /><span class="dova-nota">Minúsculas, números y guiones. Va en su enlace de ingreso y en la dirección de su página web. Después no se cambia.</span></div>
       <div class="dova-ext-campo"><label for="pl-plan">Plan</label><select id="pl-plan">${opcionesPlan(cat, 'esencial')}</select></div>
-      <div class="dova-ext-campo"><label for="pl-mens">Mensualidad (Gs.)</label><input id="pl-mens" type="number" min="0" step="1" value="0" /></div>
+      <div class="dova-ext-campo"><label for="pl-mens">Mensualidad (Gs.)</label><input id="pl-mens" type="number" min="0" step="1" value="${cat.planes[0].precio || 0}" /></div>
+      <div class="dova-ext-campo"><label for="pl-prueba">Prueba sin costo</label><select id="pl-prueba"><option value="0">Sin prueba</option><option value="1">1 mes</option><option value="2" selected>2 meses</option><option value="3">3 meses</option></select><span class="dova-nota">Mientras dura, la mensualidad no se cuenta como deuda.</span></div>
       <div class="dova-ext-campo"><label for="pl-adm">Nombre de quien administra</label><input id="pl-adm" maxlength="120" placeholder="Administrador" /></div>
       <p class="dova-error-text" data-error hidden></p>
       <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Crear clínica</button></div>
     </form>`);
     const form = box.querySelector('form'); const err = form.querySelector('[data-error]');
+    // El código sale del nombre y la mensualidad del plan, mientras no se los toque a mano.
+    const [nom, cod, plan, mens] = ['nombre', 'slug', 'plan', 'mens'].map((k) => form.querySelector(`#pl-${k}`));
+    const tocado = new Set(); [cod, mens].forEach((i) => i.addEventListener('input', () => tocado.add(i)));
+    nom.addEventListener('input', () => { if (!tocado.has(cod)) cod.value = nom.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, ''); });
+    plan.addEventListener('change', () => { if (!tocado.has(mens)) mens.value = (cat.planes.find((p) => p.clave === plan.value) || {}).precio || 0; });
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.hidden = true;
       try {
-        const r = await DOVA.post('/plataforma/clinicas', { nombre: form.querySelector('#pl-nombre').value.trim(), slug: form.querySelector('#pl-slug').value.trim().toLowerCase(), plan: form.querySelector('#pl-plan').value, mensualidad: Number(form.querySelector('#pl-mens').value || 0), adminNombre: form.querySelector('#pl-adm').value.trim() });
+        const r = await DOVA.post('/plataforma/clinicas', { nombre: form.querySelector('#pl-nombre').value.trim(), slug: form.querySelector('#pl-slug').value.trim().toLowerCase(), plan: form.querySelector('#pl-plan').value, mensualidad: Number(form.querySelector('#pl-mens').value || 0), pruebaMeses: Number(form.querySelector('#pl-prueba').value), adminNombre: form.querySelector('#pl-adm').value.trim() });
         form.outerHTML = `<div class="dova-plat-clave"><p><strong>Clínica creada.</strong> Pasale estos datos a quien la administra:</p>
-          <p>Código de la clínica: <code>${esc(r.slug)}</code><br>Usuario: <code>${esc(r.usuario)}</code><br>Contraseña temporal: <code>${esc(r.claveTemporal)}</code></p>
-          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-primary" data-listo>Listo</button></div></div>`;
+          <p>Enlace para ingresar: <code>${esc(enlaceIngreso(r.slug))}</code><br>Usuario: <code>${esc(r.usuario)}</code><br>Contraseña temporal: <code>${esc(r.claveTemporal)}</code></p>
+          <p class="dova-nota">${esc(r.aviso)}</p><div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-copiar-acceso>Copiar</button><button type="button" class="dova-btn-primary" data-listo>Listo</button></div></div>`;
+        copiarAcceso(box, r.slug, r);
         box.querySelector('[data-listo]').addEventListener('click', () => { X.cerrarModal(); recargar(); });
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     });

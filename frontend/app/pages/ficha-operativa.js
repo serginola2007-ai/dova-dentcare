@@ -25,14 +25,17 @@ const DovaFichaOperativa = (() => {
     const opFac = await DovaFacturacion.opcionesCobro();
     // Presupuestos vigentes: el cobro queda asociado (sirve para saber cuánto falta pagar y para facturar).
     const press = !cuota && puede('presupuestos.view') ? (await DOVA.get(`/presupuestos/paciente/${pid}`).catch(() => [])).filter((p) => ['aceptado', 'enviado'].includes(p.estado)) : [];
+    // Lo que debe hoy (sin las cuotas que todavía no vencen): se ofrece como monto y se puede cambiar.
+    const deuda = cuota ? {} : await DOVA.get(`/pagos/paciente/${pid}/resumen`).catch(() => ({}));
+    const debe = Math.max(0, Math.round(Number(deuda.saldoVencido) || 0)); const aVencer = Math.max(0, Math.round(Number(deuda.saldoAVencer) || 0));
     const campos = [
-      { k: 'monto', label: 'Monto (Gs.)', tipo: 'numero', req: true, min: 1 },
+      { k: 'monto', label: 'Monto (Gs.)', tipo: 'numero', req: true, min: 1, ayuda: debe ? `Debe hoy ${fmtGs(debe)}${aVencer ? ` y ${fmtGs(aVencer)} a vencer` : ''}. Podés cobrar otro monto.` : (aVencer ? `No debe nada vencido. A vencer: ${fmtGs(aVencer)}.` : '') },
       { k: 'metodo', label: 'Medio de pago', tipo: 'select', req: true, opciones: mets },
       ...(press.length ? [{ k: 'presupuestoId', label: 'Presupuesto', tipo: 'select', opciones: press.map((p) => [p.id, `N.º ${p.id} · ${fmtFecha(p.fecha)} · ${fmtGs(p.total)}`]), ayuda: 'Opcional. Asocia el cobro a ese presupuesto.' }] : []),
       ...(cuota ? [] : [{ k: 'cuotaId', label: 'Aplicar a una cuota', tipo: 'select', opciones: cuotas.map((q) => [q.id, `Plan #${q.plan} — cuota ${q.numero} · ${fmtGs(q.monto)} · vence ${fmtFecha(q.vencimiento)}`]), ayuda: cuotas.length ? 'Opcional. Si elegís una cuota, el monto se completa solo.' : 'El paciente no tiene cuotas pendientes.' }]),
       { k: 'concepto', label: 'Concepto', ancho: 'completo', max: 200 },
     ];
-    const form = X.modalForm(cuota ? `Cobrar cuota ${cuota.numero}` : 'Registrar cobro', campos, cuota ? { monto: num(cuota.monto), metodo: 'efectivo', concepto: `Cuota ${cuota.numero}` } : { metodo: 'efectivo' }, async (d, formEl) => {
+    const form = X.modalForm(cuota ? `Cobrar cuota ${cuota.numero}` : 'Registrar cobro', campos, cuota ? { monto: num(cuota.monto), metodo: 'efectivo', concepto: `Cuota ${cuota.numero}` } : { metodo: 'efectivo', ...(debe ? { monto: debe } : {}) }, async (d, formEl) => {
       const datos = { ...d, pacienteId: pid, monto: Number(d.monto) };
       if (cuota) datos.cuotaId = cuota.id; else if (d.cuotaId) datos.cuotaId = Number(d.cuotaId); else delete datos.cuotaId;
       if (d.presupuestoId) datos.presupuestoId = Number(d.presupuestoId); else delete datos.presupuestoId;

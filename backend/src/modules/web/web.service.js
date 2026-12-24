@@ -36,11 +36,17 @@ function minutosHasta(fecha, hora) {
   return dias * 1440 + aMin(hora) - a.minutos;
 }
 
-// La clínica que atiende la página (una instalación = una clínica).
-async function clinicaPublica() {
-  const id = Number(process.env.WEB_CLINICA_ID) || null;
-  const r = await query(id ? 'SELECT * FROM clinicas WHERE id=$1' : 'SELECT * FROM clinicas WHERE activa IS NOT FALSE ORDER BY id LIMIT 1', id ? [id] : []);
-  if (!r.rowCount) throw new ApiError(503, 'La página todavía no está configurada');
+// La clínica que atiende la página. `ref` = { slug } (dirección /c/<código>/) o { id } (enlaces privados y cuentas).
+// Sin `ref` (dirección vieja /web/): la de WEB_CLINICA_ID o, si hay una sola clínica, esa. Con varias no se adivina.
+async function clinicaPublica(ref = {}) {
+  const slug = typeof ref.slug === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(ref.slug) ? ref.slug : null;
+  if (ref.slug && !slug) throw new ApiError(404, 'No encontramos esa clínica. Revisá la dirección.');
+  const id = ref.id || (slug ? null : Number(process.env.WEB_CLINICA_ID) || null);
+  const base = 'SELECT * FROM clinicas WHERE activa IS NOT FALSE';
+  const r = id ? await query(`${base} AND id=$1`, [id])
+    : slug ? await query(`${base} AND NOT es_plataforma AND slug=$1`, [slug]) : await query(`${base} AND NOT es_plataforma ORDER BY id LIMIT 2`);
+  if (!r.rowCount) throw slug ? new ApiError(404, 'No encontramos esa clínica. Revisá la dirección.') : new ApiError(503, 'La página todavía no está configurada');
+  if (r.rowCount > 1) throw new ApiError(404, 'Abrí la página con la dirección de tu clínica. Si no la tenés, pedísela en recepción.');
   // El plan de la clínica puede no incluir la página web y el portal.
   if (!require('../../config/planes').modulosHabilitados(r.rows[0]).has('web_portal')) throw new ApiError(503, 'La página no está disponible');
   return r.rows[0];
@@ -136,8 +142,8 @@ async function odontologosPublicos(clinicaId, cfg) {
   return r.rows.map((o) => ({ id: o.id, nombre: o.nombre, especialidad: o.especialidad, color: o.color_agenda }));
 }
 
-async function infoPublica() {
-  const c = await clinicaPublica();
+async function infoPublica(ref) {
+  const c = await clinicaPublica(ref);
   const cfg = await obtenerConfig(c.id);
   const [tratamientos, odontologos] = await Promise.all([tratamientosPublicos(c.id, cfg), odontologosPublicos(c.id, cfg)]);
   return {
@@ -218,8 +224,8 @@ async function calcularLibres(clinicaId, cfg, { desde, hasta, duracion, odontolo
   return out; // { fecha: { "HH:MM": [odontologoIds libres] } }
 }
 
-async function contexto(tratamientoId, odontologoId) {
-  const c = await clinicaPublica();
+async function contexto(tratamientoId, odontologoId, ref) {
+  const c = await clinicaPublica(ref);
   const cfg = await obtenerConfig(c.id);
   if (!cfg.reservas_activas) throw new ApiError(409, 'Las reservas online están pausadas. Comunicate con la clínica por teléfono o WhatsApp.');
   const trats = await tratamientosPublicos(c.id, cfg);
@@ -232,8 +238,8 @@ async function contexto(tratamientoId, odontologoId) {
 }
 
 // Días con lugar (para el calendario) y horarios de un día.
-async function disponibilidad({ tratamientoId, odontologoId, fecha }) {
-  const k = await contexto(tratamientoId, odontologoId);
+async function disponibilidad({ tratamientoId, odontologoId, fecha }, ref) {
+  const k = await contexto(tratamientoId, odontologoId, ref);
   const hoy = hoyIso(); const ultimo = sumarDias(hoy, k.cfg.dias_adelante);
   if (fecha) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha < hoy || fecha > ultimo) return { fecha, horarios: [] };
@@ -331,13 +337,13 @@ async function ocuparHorario(k, pac, { fecha, hora, comentario, tokenHash }) {
   throw new ApiError(409, 'Ese horario se acaba de ocupar. Elegí otro, por favor.');
 }
 
-async function reservar(d, ip) {
+async function reservar(d, ip, ref) {
   if (d.sitio) throw new ApiError(400, 'No se pudo enviar'); // campo trampa para robots
   limitar(ip, 'reservar', 6, 30);
   const persona = validarPersona(d);
   const fecha = txt(d.fecha, 10); const hora = txt(d.hora, 5);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora || '')) throw new ApiError(400, 'Elegí un día y un horario');
-  const k = await contexto(d.tratamientoId, d.odontologoId);
+  const k = await contexto(d.tratamientoId, d.odontologoId, ref);
   const hoy = hoyIso();
   if (fecha < hoy || fecha > sumarDias(hoy, k.cfg.dias_adelante)) throw new ApiError(400, 'Ese día no está disponible para reservar online');
   const comentario = txt(d.comentario, 500);
@@ -409,10 +415,10 @@ async function accionTurno(token, accion, ip) {
 
 // ---------------------------------------------------------------- registro y consulta
 const PREGUNTAS_SALUD = ['alergias', 'medicacion', 'enfermedades', 'embarazo', 'anticoagulantes', 'corazon', 'diabetes'];
-async function registrar(d, ip) {
+async function registrar(d, ip, ref) {
   if (d.sitio) throw new ApiError(400, 'No se pudo enviar');
   limitar(ip, 'registro', 5, 30);
-  const c = await clinicaPublica();
+  const c = await clinicaPublica(ref);
   const persona = validarPersona(d);
   const extra = { direccion: txt(d.direccion, 300), ciudad: txt(d.ciudad, 100), sexo: ['F', 'M', 'X'].includes(d.sexo) ? d.sexo : null, comoNosConocio: txt(d.comoNosConocio, 60), contactoEmergencia: txt(d.contactoEmergencia, 200) };
   const salud = {};
@@ -437,10 +443,10 @@ async function registrar(d, ip) {
   return { ok: true, nuevo: pac.nuevo };
 }
 
-async function consultar(d, ip) {
+async function consultar(d, ip, ref) {
   if (d.sitio) throw new ApiError(400, 'No se pudo enviar');
   limitar(ip, 'consulta', 5, 30);
-  const c = await clinicaPublica();
+  const c = await clinicaPublica(ref);
   const nombre = txt(d.nombre, 200); const mensaje = txt(d.mensaje, 2000); const telefono = txt(d.telefono, 60); const email = txt(d.email, 150);
   if (!nombre) throw new ApiError(400, 'Escribí tu nombre');
   if (!mensaje || mensaje.length < 5) throw new ApiError(400, 'Escribí tu consulta');

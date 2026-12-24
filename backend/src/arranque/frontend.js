@@ -18,6 +18,12 @@ function servirFrontend(app) {
       if (req.query.app !== undefined) return res.redirect(302, '/mecanico/');
       return res.redirect(302, process.env.WEB_EN_INICIO === 'true' ? '/web/' : '/dova/');
     });
+    // Página propia de cada clínica: /c/<código>/ son los mismos archivos de /web/ (web.js toma el código de la dirección).
+    app.get(/^\/c\/([a-z0-9][a-z0-9-]*)$/i, (req, res) => res.redirect(301, `/c/${req.params[0].toLowerCase()}/`));
+    app.use(/^\/c\/[a-z0-9][a-z0-9-]*(?=\/)/, express.static(path.join(carpetaFrontend, 'web'), {
+      index: 'index.html', redirect: false,
+      setHeaders: (res, archivo) => res.setHeader('Cache-Control', archivo.endsWith('.html') ? 'no-cache' : 'public, max-age=300'),
+    }));
     app.get(/^\/dova$/, (req, res) => res.redirect(301, '/dova/'));
     app.get(/^\/web$/, (req, res) => res.redirect(301, '/web/'));
     // DOVA tiene un solo diseño: los enlaces viejos a los otros diseños llevan al actual (el # se conserva en el navegador).

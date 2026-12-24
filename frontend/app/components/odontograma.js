@@ -652,7 +652,7 @@ const DovaOdontograma = (() => {
 
       // Historial: fechas con cambios; elegir una muestra cómo estaba y qué cambió hasta hoy.
       const cargarFechas = async () => {
-        if (!selFecha || !inst.pacienteId) return;
+        if (!selFecha || !inst.pacienteId || !DOVA.tienePermiso('odontograma.view')) return;
         try { inst.historial = await DOVA.get(`/odontograma/paciente/${inst.pacienteId}/historial`); } catch (_e) { inst.historial = []; }
         const hoy = new Date().toLocaleDateString('sv-SE');
         const dias = [...new Set(inst.historial.map((h) => diaLocal(h.fecha)))].filter((d) => d < hoy).sort().reverse();

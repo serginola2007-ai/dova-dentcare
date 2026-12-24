@@ -7,7 +7,8 @@ const DovaWeb = (() => {
   const ESTADO = { pendiente: ['Pendiente', 'atencion'], resuelta: ['Atendida', 'ok'], descartada: ['Descartada', 'critica'] };
   const DIAS = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
   const SALUD = { alergias: 'Alergias', medicacion: 'Medicación', anticoagulantes: 'Anticoagulantes o aspirina', corazon: 'Corazón o presión', diabetes: 'Diabetes', enfermedades: 'Otras enfermedades', embarazo: 'Embarazo' };
-  const urlWeb = () => `${location.origin}/web/`;
+  const codigo = () => (DOVA.clinicaActual() || {}).slug || '';
+  const urlWeb = () => (codigo() ? `${location.origin}/c/${codigo()}/` : `${location.origin}/web/`);
 
   let buscarAcceso = '';
   async function seccion(root, navegar, params) {
@@ -295,7 +296,7 @@ const DovaWeb = (() => {
         <div class="dova-fac-form-pie"><a class="dova-btn-secundario" href="${urlWeb()}" target="_blank" rel="noopener">Ver la página</a><button class="dova-btn-primary">Guardar cambios</button></div>
       </form>`;
     const f = c.querySelector('[data-cfg]');
-    if (cfg.qr_mime) { try { const rq = await fetch('/api/web/publico/qr'); if (rq.ok) c.querySelector('[data-qr]').src = URL.createObjectURL(await rq.blob()); } catch (_e) { /* */ } }
+    if (cfg.qr_mime) { try { const rq = await fetch(`/api/web/publico/qr?clinica=${encodeURIComponent(codigo())}`); if (rq.ok) c.querySelector('[data-qr]').src = URL.createObjectURL(await rq.blob()); } catch (_e) { /* */ } }
     c.querySelector('[data-subir-qr]').addEventListener('click', async () => {
       const a = c.querySelector('[data-qr-archivo]').files[0];
       if (!a) { toast('Elegí la imagen del QR', 'error'); return; }

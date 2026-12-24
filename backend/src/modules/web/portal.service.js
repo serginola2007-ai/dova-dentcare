@@ -32,8 +32,8 @@ const HASH_FALSO = bcrypt.hashSync('no-existe-esta-cuenta', 10); // para que no 
 
 const SIN_VERIFICAR = () => new ApiError(403, 'Para ver tus pagos y comprobantes, la clínica tiene que confirmar tu identidad: mostrá tu cédula en recepción en tu próxima visita.');
 
-async function contextoClinica() {
-  const c = await w.clinicaPublica();
+async function contextoClinica(ref) {
+  const c = await w.clinicaPublica(ref);
   const cfg = await w.obtenerConfig(c.id);
   return { c, cfg };
 }
@@ -41,8 +41,8 @@ async function contextoClinica() {
 // ---------------------------------------------------------------- código por email
 const fichaPorCi = async (clinicaId, doc) => (await query('SELECT id, nombre, apellido, email, activo, web_verificado FROM pacientes WHERE clinica_id=$1 AND ci=$2 ORDER BY activo DESC, id LIMIT 1', [clinicaId, doc])).rows[0];
 
-async function clinicaConCuentas() {
-  const { c, cfg } = await contextoClinica();
+async function clinicaConCuentas(ref) {
+  const { c, cfg } = await contextoClinica(ref);
   if (!cfg.cuentas_activas) throw new ApiError(409, 'Las cuentas online no están activas. Consultá en recepción.');
   return { c, cfg };
 }
@@ -77,10 +77,10 @@ async function avisarCuentaNueva(c, p, { ci, telefono, email, nuevo, fechaNacimi
 // Si la cédula ya es paciente, no se puede tomar su ficha desde la web: tiene
 // que pedir un código a la clínica.
 const REGISTRO_PENDIENTE = 'Recibimos tus datos. Para terminar, la clínica te manda un código por WhatsApp a ese número (en horario de atención). Con ese código entrás en "Ya tengo el código".';
-async function registrarse(d, ip) {
+async function registrarse(d, ip, ref) {
   if (d.sitio) throw new ApiError(400, 'No se pudo enviar');
   w.limitar(ip, 'portal-registro', 5, 30);
-  const { c } = await clinicaConCuentas();
+  const { c } = await clinicaConCuentas(ref);
   const persona = w.validarPersona(d);
   const clave = validarClave(d.clave);
   const res = await conCandado([`web:ci:${c.id}:${persona.ci}`], async () => {
@@ -94,7 +94,7 @@ async function registrarse(d, ip) {
     // La cédula ya tiene ficha: no se toma la ficha desde la web ni se confirma
     // que exista. Se le pide el código a recepción (igual que "Pedir mi código")
     // y la respuesta no menciona la ficha (anti-enumeración de pacientes).
-    try { await pedirCodigoClinica({ ci: persona.ci, telefono: persona.telefono }, ip); } catch (_e) { /* misma respuesta aunque el aviso no salga (límite de pedidos) */ }
+    try { await pedirCodigoClinica({ ci: persona.ci, telefono: persona.telefono }, ip, ref); } catch (_e) { /* misma respuesta aunque el aviso no salga (límite de pedidos) */ }
     return { pendiente: true, mensaje: REGISTRO_PENDIENTE };
   }
   await auditoria.registrar({ clinicaId: c.id, usuarioId: null, usuarioNombre: 'Página web', accion: 'crear_cuenta_paciente', modulo: 'web', entidadId: res.p.id, detalle: { ip, pacienteNuevo: true } });
@@ -104,9 +104,9 @@ async function registrarse(d, ip) {
 
 // Pacientes de la clínica (o quien se olvidó la contraseña): entran con el
 // código que les da recepción desde DOVA.
-async function activar({ ci, codigo, clave }, ip) {
+async function activar({ ci, codigo, clave }, ip, ref) {
   w.limitar(ip, 'portal-activar', 10, 30);
-  const { c } = await clinicaConCuentas();
+  const { c } = await clinicaConCuentas(ref);
   const doc = ciLimpia(ci); const cod = String(codigo || '').replace(/\D/g, '');
   const nueva = validarClave(clave);
   const error = new ApiError(400, 'El código no es correcto o ya venció. Pedí uno nuevo a la clínica.');
@@ -130,10 +130,10 @@ async function activar({ ci, codigo, clave }, ip) {
 
 // "Pedir mi código": el pedido llega a recepción al instante (Lo que llegó +
 // aviso). La respuesta es siempre la misma (no revela si la cédula existe).
-async function pedirCodigoClinica(d, ip) {
+async function pedirCodigoClinica(d, ip, ref) {
   if (d.sitio) throw new ApiError(400, 'No se pudo enviar');
   w.limitar(ip, 'portal-pedido', 4, 30);
-  const { c } = await clinicaConCuentas();
+  const { c } = await clinicaConCuentas(ref);
   const doc = ciLimpia(d.ci); const tel = txt(d.telefono, 60);
   if (!/^[0-9A-Za-z-]{4,20}$/.test(doc)) throw new ApiError(400, 'Escribí tu número de cédula');
   if (!tel || tel.replace(/\D/g, '').length < 6) throw new ApiError(400, 'Escribí tu celular o WhatsApp: ahí te mandamos el código');
@@ -189,9 +189,9 @@ function sesion(cuenta, p) {
   return { token, paciente: { nombre: p.nombre, apellido: p.apellido } };
 }
 
-async function ingresar({ usuario, clave }, ip) {
+async function ingresar({ usuario, clave }, ip, ref) {
   w.limitar(ip, 'portal-ingresar', 15, 15);
-  const { c } = await contextoClinica();
+  const { c } = await contextoClinica(ref);
   const error = new ApiError(401, 'Cédula/email o contraseña incorrectos');
   // Solo texto plano (nada de listas u objetos) y sin caracteres de control.
   // eslint-disable-next-line no-control-regex
@@ -265,7 +265,7 @@ async function yo(pt) {
 }
 
 async function turnos(pt) {
-  const { cfg } = await contextoClinica();
+  const { cfg } = await contextoClinica({ id: pt.clinicaId });
   const r = await query(`SELECT t.id, t.fecha::text AS fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.duracion_minutos, t.estado, t.confirmacion, t.motivo,
                                 o.nombre AS odontologo, tr.nombre AS tratamiento
                            FROM turnos t JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
@@ -300,7 +300,7 @@ async function accionTurno(pt, id, accion) {
 async function reservar(pt, d) {
   const fecha = txt(d.fecha, 10); const hora = txt(d.hora, 5);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora || '')) throw new ApiError(400, 'Elegí un día y un horario');
-  const k = await w.contexto(d.tratamientoId, d.odontologoId);
+  const k = await w.contexto(d.tratamientoId, d.odontologoId, { id: pt.clinicaId });
   const hoy = hoyIso();
   const lim = new Date(`${hoy}T12:00:00Z`); lim.setUTCDate(lim.getUTCDate() + k.cfg.dias_adelante);
   if (fecha < hoy || fecha > lim.toISOString().slice(0, 10)) throw new ApiError(400, 'Ese día no está disponible para reservar online');
@@ -317,7 +317,7 @@ async function reservar(pt, d) {
 
 // ---------------------------------------------------------------- estado de cuenta
 async function cuenta(pt) {
-  const { cfg } = await contextoClinica();
+  const { cfg } = await contextoClinica({ id: pt.clinicaId });
   // Identidad sin confirmar (se registró solo en la web): todavía no ve datos de pagos.
   if (pt.verificado === false) {
     return { sinVerificar: true, resumen: { pendiente: 0, cuotasVencidas: 0, enRevision: 0 }, presupuestos: [], cuotas: [], pagos: [], facturas: [], enviados: [], pagosActivos: false, datosPago: null };
@@ -390,7 +390,7 @@ function tipoArchivo(buf) {
 
 async function informarPago(pt, d, archivo) {
   if (pt.verificado === false) throw SIN_VERIFICAR();
-  const { cfg } = await contextoClinica();
+  const { cfg } = await contextoClinica({ id: pt.clinicaId });
   if (!cfg.pagos_activos) throw new ApiError(409, 'Los pagos online no están activos. Consultá en recepción.');
   const metodo = ['transferencia', 'qr'].includes(d.metodo) ? d.metodo : null;
   if (!metodo) throw new ApiError(400, 'Elegí cómo pagaste (transferencia o QR)');
@@ -442,7 +442,7 @@ async function avisarPaciente(pacienteId, clinicaId, asunto, parrafos) {
   try {
     const p = (await query('SELECT p.nombre, wc.email FROM pacientes p LEFT JOIN web_cuentas wc ON wc.paciente_id=p.id WHERE p.id=$1', [pacienteId])).rows[0];
     if (!p || !p.email) return;
-    const { c, cfg } = await contextoClinica(); void clinicaId;
+    const { c, cfg } = await contextoClinica({ id: clinicaId });
     await correo.enviar({ para: p.email, asunto, texto: parrafos.map((x) => x.replace(/<[^>]+>/g, '')).join('\n'), htmlCuerpo: correo.html(asunto, parrafos.map((x) => `<p>${x}</p>`), cfg.titulo || c.nombre) });
   } catch (e) { console.error('[portal] aviso por email:', e.message); }
 }

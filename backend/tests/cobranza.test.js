@@ -75,7 +75,7 @@ const meta = http.createServer((rq, rs) => {
     const msg = recibidos[ant] && recibidos[ant].cuerpo;
     P('Enviar: sale con la plantilla de pago y sus 4 datos', r.s === 200 && msg && msg.template.name === 'aviso_pago' && msg.template.components[0].parameters.length === 4 && /cuota 1 de 3 por Gs\. 300\.000 venció/.test(msg.template.components[0].parameters[2].text), msg || r.j);
     const enlace = msg.template.components[0].parameters[3].text;
-    P('…con el enlace privado a "Mi pago"', /\/web\/mi-pago\.html#t=[\w-]{30,}/.test(enlace), enlace);
+    P('…con el enlace privado a "Mi pago"', /\/c\/[a-z0-9-]+\/mi-pago\.html#t=[\w-]{30,}/.test(enlace), enlace);
     P('…queda registrado (etapa 1) y en las comunicaciones del paciente', !!(await q1("SELECT 1 x FROM cobranza_envios WHERE tipo='cuota' AND referencia_id=$1 AND etapa=1 AND estado='enviado' AND proveedor_id IS NOT NULL", [c1])) && !!(await q1("SELECT 1 x FROM comunicaciones WHERE paciente_id=$1 AND motivo='cobranza'", [p1])));
     P('Mandarlo otra vez el mismo día: 409', (await req('POST', `/cobranza/cuota/${c1}/enviar`, null, R)).s === 409);
     P('A quien no acepta WhatsApp: 409', (await req('POST', `/cobranza/cuota/${c4}/enviar`, null, R)).s === 409);

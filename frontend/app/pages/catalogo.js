@@ -25,6 +25,7 @@ const DovaCatalogo = (() => {
       botonesExtra: [
         ...(window.DovaPrecios ? [{ texto: 'Actualizar precios', fn: () => window.DovaPrecios.abrir({}, () => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) },
           { texto: 'Historial de precios', fn: () => window.DovaPrecios.historial(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : []),
+        ...(window.DovaTratamientosSugeridos ? [{ texto: 'Lista sugerida', fn: () => window.DovaTratamientosSugeridos.abrir(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : []),
         ...(window.DovaImportarTratamientos ? [{ texto: 'Importar desde Excel', fn: () => window.DovaImportarTratamientos.abrir(() => { X.olvidarCatalogo('tratamientos'); tratamientos(c); }) }] : []),
       ],
       descripcion: 'Lo que se elige al dar turnos y armar presupuestos. El control periódico hace que DOVA agende solo el próximo control cuando se termina el tratamiento.',

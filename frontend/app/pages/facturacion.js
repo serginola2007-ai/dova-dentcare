@@ -648,7 +648,6 @@ const DovaFacturacion = (() => {
     let mets = (cfg.metodos_pago || []).map((m) => ({ ...m }));
     c.innerHTML = `
       ${cfg.modo === 'electronico' ? '' : '<div class="dova-fac-aviso-box"><strong>Comprobante interno vs. factura electrónica.</strong> Mientras la factura electrónica (SIFEN) no esté activada, DOVA emite comprobantes internos para el paciente y el control de la clínica, sin valor fiscal. Para activarla, completá la sección «Factura electrónica (SIFEN)».</div>'}
-      <div class="dova-ext-caja" data-sifen-caja></div>
       <form data-datos class="dova-ext-caja"><h4>Datos del consultorio</h4>
         ${X.formHtml([
           { k: 'nombreComercial', label: 'Nombre comercial', max: 150 }, { k: 'razonSocial', label: 'Razón social', max: 200 }, { k: 'ruc', label: 'RUC', max: 40 },
@@ -676,7 +675,8 @@ const DovaFacturacion = (() => {
           <div class="dova-fac-f-botones"><button class="dova-btn-secundario">Guardar</button></div></div>
         <p class="dova-nota">Para que imprima sin mostrar el cuadro de impresión en la compu de recepción, abrí Chrome con la opción <code>--kiosk-printing</code> (usa la impresora predeterminada).</p></form>
       <div class="dova-ext-caja"><h4>Métodos de pago</h4><p class="dova-nota">Los que se ofrecen al cobrar y al facturar. "Efectivo" no se puede quitar porque la caja lo usa (sí desactivar).</p>
-        <div data-mets></div><button type="button" class="dova-btn-link" data-agregar-met>+ Agregar método</button><br><button type="button" class="dova-btn-secundario" data-guardar-mets>Guardar métodos de pago</button></div>`;
+        <div data-mets></div><button type="button" class="dova-btn-link" data-agregar-met>+ Agregar método</button><br><button type="button" class="dova-btn-secundario" data-guardar-mets>Guardar métodos de pago</button></div>
+      <div class="dova-ext-caja" data-sifen-caja></div>`;
     if (window.DovaSifen) window.DovaSifen.config(c.querySelector('[data-sifen-caja]'), () => configuracion(c)); else c.querySelector('[data-sifen-caja]').remove();
     if (cfg.tiene_logo) {
       try { const r = await DOVA.request('/facturacion/config/logo', { raw: true }); if (r.ok) c.querySelector('[data-logo]').src = URL.createObjectURL(await r.blob()); } catch (_e) { /* */ }

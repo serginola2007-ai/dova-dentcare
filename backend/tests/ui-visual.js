@@ -18,7 +18,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage();
     const err = []; p.on('pageerror', (x) => err.push(x.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4|Failed to load resource/.test(m.text())) err.push(m.text()); });
-    await p.goto(`${URL0}/mecanico/index.html?modo=clinica`);
+    await p.goto(`${URL0}/mecanico/index.html?modo=clinica&clinica=dova`);
     return { ctx, p, err };
   };
   const login = async (p) => {
@@ -28,7 +28,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
   try {
     // ---------- Escritorio ----------
     const { ctx, p, err } = await entrar({ width: 1366, height: 860 });
-    await p.waitForSelector('[data-login-clinica]');
+    await p.waitForSelector('[data-login-clinica]', { state: 'attached' });
     await p.waitForFunction(() => document.querySelector('[data-login-clinica]').textContent.trim().length > 0, null, { timeout: 5000 }).catch(() => {});
     P('Ingreso: logo de DOVA (la palabra «dova») con el nombre de la clínica', await p.locator('.dova-login-marca img.dova-login-palabra[alt="DOVA"]').count() === 1 && (await p.textContent('[data-login-clinica]')).trim().length > 0);
     const anchos = await p.evaluate(() => [document.querySelector('.dova-login-ingresar').getBoundingClientRect().width, document.querySelector('#login-username').getBoundingClientRect().width]);

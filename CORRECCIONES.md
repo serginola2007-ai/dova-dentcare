@@ -14,6 +14,17 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Página propia para cada clínica y primer día (24/12/2026)
+- **Cada clínica tiene su página web y su portal** en `/c/<código>/`. Antes una instalación atendía una sola: con dos clínicas, los datos para transferir, el QR de pago, el correo de «Recibimos tu pago» y la reserva de controles salían de la primera. Ahora todo sale de la clínica del paciente, y una cuenta de una clínica no sirve en otra.
+- Los mensajes a pacientes (turno, pago, control, encuesta, indicaciones) llevan la dirección de su clínica. `/web/` sin código solo funciona si hay una única clínica o `WEB_CLINICA_ID`.
+- **Cuadros:** en computadora no tenían límite de alto y en una notebook «Guardar» podía quedar fuera de la vista. Ahora se desplaza el contenido y los botones quedan siempre visibles; con muchas acciones (detalle del turno) pasan a dos renglones.
+- **Alta de una clínica:** código y mensualidad se completan solos, se elige la prueba sin costo (2 meses por defecto) y se copian el enlace, el usuario y la clave.
+- **Tratamientos → Lista sugerida:** 38 tratamientos comunes; se escribe el precio de los que hacen y se cargan juntos.
+- **Cobros:** al registrar un cobro se propone lo que el paciente debe hoy.
+- Nuevo usuario: el rol ya no viene elegido en «Administrador». Colores de la agenda: violeta, fucsia, naranja y marrón muestran su color (los cuatro salían grises o verdes). Facturación → Configuración empieza por los datos del consultorio. Puesta en marcha suma «Página web y horario de reservas».
+- Página de DOVA: el plan Completo dice «Recomendado» (todavía no hay clínicas que lo hayan elegido) y se aclara qué necesita el WhatsApp automático.
+- Pruebas: `tests/web-clinicas.test.js` (25), `tests/ui-web-clinicas.js` (23), `tests/ui-primer-dia.js` (20). Se actualizaron cuatro pruebas viejas.
+
 ## Página de DOVA al día (24/12/2026)
 - Capturas nuevas con el diseño actual (Inicio, Agenda, Pacientes en modo oscuro, celular y página de turnos).
 - Se quitó la promesa de copias de seguridad diarias de la página y del aviso para pacientes: todavía no están activadas. En la política de privacidad y los términos rige desde que la clínica trabaja con datos reales. Al activar las copias (`docs/PASOS-PENDIENTES.md`, paso 1) se puede volver a poner.

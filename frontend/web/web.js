@@ -2,6 +2,10 @@
    consultas directamente en DOVA (API /api/web/publico). */
 (() => {
   const API = '/api/web/publico';
+  // Clínica de esta página: sale de la dirección /c/<código>/… y viaja en cada pedido.
+  const CLINICA = (location.pathname.match(/^\/c\/([a-z0-9][a-z0-9-]*)\//) || [])[1] || '';
+  const CAB = CLINICA ? { 'X-DOVA-Clinica': CLINICA } : {};
+  const deClinica = (ruta, c = CLINICA) => (c ? `${ruta}?clinica=${encodeURIComponent(c)}` : ruta); // para imágenes, que no llevan cabeceras
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +18,7 @@
 
   async function api(ruta, { method = 'GET', body } = {}) {
     let r;
-    try { r = await fetch(API + ruta, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); }
+    try { r = await fetch(API + ruta, { method, headers: body ? { ...CAB, 'Content-Type': 'application/json' } : CAB, body: body ? JSON.stringify(body) : undefined }); }
     catch (_e) { throw new Error('No hay conexión. Revisá tu internet y probá de nuevo.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || 'No se pudo completar. Probá de nuevo en unos minutos.');
@@ -24,14 +28,14 @@
   function aviso(msg) { const a = $('[data-aviso]'); a.textContent = msg; a.hidden = false; clearTimeout(avisoTmr); avisoTmr = setTimeout(() => { a.hidden = true; }, 4500); }
 
   // Turnos reservados en este dispositivo (para volver a verlos).
-  const MIS = 'dova-mis-turnos';
+  const MIS = `dova-mis-turnos${CLINICA ? `:${CLINICA}` : ''}`;
   const misTurnos = () => { try { return JSON.parse(localStorage.getItem(MIS) || '[]'); } catch (_e) { return []; } };
   const guardarTurno = (t) => { try { const l = misTurnos().filter((x) => x.token !== t.token); l.unshift(t); localStorage.setItem(MIS, JSON.stringify(l.slice(0, 10))); } catch (_e) { /* modo privado */ } };
 
   // ---- Sesión del paciente (cuenta en la web) ----
   // La sesión viaja en una cookie HttpOnly que esta página no puede leer: acá
   // solo se recuerda el nombre para saludar y saber si hay una cuenta abierta.
-  const SES = 'dova-web-sesion';
+  const SES = `dova-web-sesion${CLINICA ? `:${CLINICA}` : ''}`;
   const sesion = () => { try { return JSON.parse(localStorage.getItem(SES) || 'null'); } catch (_e) { return null; } };
   const guardarSesion = (x) => { try { localStorage.setItem(SES, JSON.stringify({ nombre: x.nombre, apellido: x.apellido })); } catch (_e) { /* modo privado */ } };
   const cerrarSesion = () => { try { localStorage.removeItem(SES); } catch (_e) { /* */ } };
@@ -44,7 +48,7 @@
         .then(() => guardarSesion(s)).catch(() => {});
     }
     if (migrando) await migrando;
-    const h = { 'X-DOVA-CSRF': '1' };
+    const h = { ...CAB, 'X-DOVA-CSRF': '1' };
     if (body) h['Content-Type'] = 'application/json';
     let r;
     try { r = await fetch(`/api/web/cuenta${ruta}`, { method, headers: h, credentials: 'same-origin', body: form || (body ? JSON.stringify(body) : undefined) }); }
@@ -162,7 +166,7 @@
     if (info.eslogan && hay('[data-eslogan]')) $('[data-eslogan]').textContent = info.eslogan;
     if (info.presentacion && hay('[data-presentacion]')) $('[data-presentacion]').textContent = info.presentacion;
     // Logo cargado en DOVA (Facturación → Configuración); si no hay, el diente de la marca.
-    if (info.tieneLogo) { const l = $('[data-logo]'); l.src = `${API}/logo`; l.hidden = false; l.alt = ''; $('[data-diente]').hidden = true; }
+    if (info.tieneLogo) { const l = $('[data-logo]'); l.src = deClinica(`${API}/logo`); l.hidden = false; l.alt = ''; $('[data-diente]').hidden = true; }
     const wa = linkWa('Hola, quería hacer una consulta.');
     $$('[data-wa]').forEach((b) => { if (wa) { b.href = wa; b.hidden = false; } });
 
@@ -796,7 +800,7 @@
         <ol class="pago-pasos">
           <li><strong>Pagá</strong> por transferencia o con el QR.
             <div class="datos-banco"><dl>${dato('Banco', d.banco)}${dato('Titular', d.titular)}${dato('Cuenta', d.cuenta)}${dato('RUC / C.I.', d.documento)}${dato('Alias', d.alias)}</dl>
-              ${d.tieneQr ? '<img class="qr" src="/api/web/publico/qr" alt="QR para pagar" />' : ''}</div>
+              ${d.tieneQr ? `<img class="qr" src="${deClinica(`${API}/qr`, d.clinica || CLINICA)}" alt="QR para pagar" />` : ''}</div>
             ${d.instrucciones ? `<p class="ayuda">${esc(d.instrucciones)}</p>` : ''}</li>
           <li><strong>Mandanos el comprobante</strong> (captura o PDF).</li>
         </ol>
@@ -839,7 +843,7 @@
   // ---- Enlaces de los mensajes automáticos (turno liberado, control, encuesta) ----
   async function apiAviso(ruta, { method = 'GET', body } = {}) {
     let r;
-    try { r = await fetch(`${API}/aviso/${ruta}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); }
+    try { r = await fetch(`${API}/aviso/${ruta}`, { method, headers: body ? { ...CAB, 'Content-Type': 'application/json' } : CAB, body: body ? JSON.stringify(body) : undefined }); }
     catch (_e) { throw new Error('No hay conexión. Revisá tu internet y probá de nuevo.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || 'No se pudo completar. Probá de nuevo en unos minutos.');
@@ -934,7 +938,7 @@
   // ---- Mi pago: enlace privado que llega en el aviso de cobro (sin cuenta) ----
   async function apiPago(ruta, { method = 'GET', body, form } = {}) {
     let r;
-    try { r = await fetch(`${API}/pago/${ruta}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: form || (body ? JSON.stringify(body) : undefined) }); }
+    try { r = await fetch(`${API}/pago/${ruta}`, { method, headers: body ? { ...CAB, 'Content-Type': 'application/json' } : CAB, body: form || (body ? JSON.stringify(body) : undefined) }); }
     catch (_e) { throw new Error('No hay conexión. Revisá tu internet y probá de nuevo.'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || 'No se pudo completar. Probá de nuevo en unos minutos.');

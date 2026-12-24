@@ -37,7 +37,7 @@ const modulosValidos = (v, campo) => {
 
 function catalogo() {
   return {
-    planes: planes.PLANES.map((p) => ({ clave: p, nombre: planes.NOMBRE_PLAN[p] })),
+    planes: planes.PLANES.map((p) => ({ clave: p, nombre: planes.NOMBRE_PLAN[p], precio: planes.PRECIO_PLAN[p] })),
     modulos: Object.entries(planes.MODULOS).map(([clave, m]) => ({ clave, nombre: m.nombre, desde: m.desde })),
   };
 }
@@ -65,7 +65,7 @@ async function listar() {
     }
     return {
       id: c.id, nombre: c.nombre, slug: c.slug, plan: c.plan, nombrePlan: planes.NOMBRE_PLAN[c.plan],
-      modulosExtra: c.modulos_extra || [], modulosQuitar: c.modulos_quitar || [],
+      modulosExtra: c.modulos_extra || [], modulosQuitar: c.modulos_quitar || [], tienePagina: planes.modulosHabilitados(c).has('web_portal'),
       vacia: c.vacia, demo: c.demo, ficticia: c.ficticia,
       activa: c.activa, motivoSuspension: c.suspendida_motivo, mensualidad: Number(c.mensualidad), usuarios: c.usuarios,
       ultimoPeriodoPagado: c.ultimo_periodo ? new Date(c.ultimo_periodo).toISOString().slice(0, 7) : null, mesesAtraso,
@@ -99,13 +99,16 @@ async function crear(d, actor) {
   if (!planes.PLANES.includes(plan)) throw new ApiError(400, 'Plan inválido');
   const mensualidad = d.mensualidad === undefined || d.mensualidad === '' ? 0 : monto(d.mensualidad);
   const adminNombre = str(d.adminNombre || 'Administrador').trim().slice(0, 120) || 'Administrador';
+  // Prueba sin costo: mientras dura, la clínica no genera deuda.
+  const meses = d.pruebaMeses === undefined || d.pruebaMeses === '' ? 0 : Number(d.pruebaMeses);
+  if (!Number.isInteger(meses) || meses < 0 || meses > 6) throw new ApiError(400, 'La prueba sin costo puede ser de 0 a 6 meses');
   const clave = `Dova-${crypto.randomBytes(9).toString('base64url')}`;
   const cli = await pool.connect();
   try {
     await cli.query('BEGIN');
     const dup = await cli.query('SELECT 1 FROM clinicas WHERE slug=$1', [slug]);
     if (dup.rowCount) throw new ApiError(409, 'Ya existe una clínica con ese código');
-    const c = await cli.query('INSERT INTO clinicas (nombre, slug, plan, mensualidad, plan_actualizado_en) VALUES ($1,$2,$3,$4,now()) RETURNING id', [nombre, slug, plan, mensualidad]);
+    const c = await cli.query('INSERT INTO clinicas (nombre, slug, plan, mensualidad, plan_actualizado_en, prueba_hasta) VALUES ($1,$2,$3,$4,now(), CASE WHEN $5::int > 0 THEN ($6::date + ($5::int * interval \'1 month\'))::date END) RETURNING id', [nombre, slug, plan, mensualidad, meses, fechaISO(new Date())]);
     const cid = c.rows[0].id;
     const permisos = Object.fromEntries((await cli.query('SELECT id, codigo FROM permisos')).rows.map((p) => [p.codigo, p.id]));
     const roles = { admin: 'Administrador', gerente: 'Gerente', odontologo: 'Odontólogo', recepcion: 'Recepción', asistente: 'Asistente', helpdesk: 'Soporte técnico' };
@@ -121,7 +124,7 @@ async function crear(d, actor) {
     await cli.query(`INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, activo, es_admin_protegido, debe_cambiar_clave)
       VALUES ($1,$2,$3,'admin',$4,true,true,true)`, [cid, rolId.admin, adminNombre, await bcrypt.hash(clave, 12)]);
     await cli.query('COMMIT');
-    await auditar(actor, cid, 'clinica_creada', { nombre, slug, plan, mensualidad });
+    await auditar(actor, cid, 'clinica_creada', { nombre, slug, plan, mensualidad, pruebaMeses: meses });
     return { id: cid, slug, usuario: 'admin', claveTemporal: clave, aviso: 'Anotá la clave ahora: no se vuelve a mostrar. Se pide cambiarla al ingresar.' };
   } catch (e) { await cli.query('ROLLBACK'); throw e; } finally { cli.release(); }
 }

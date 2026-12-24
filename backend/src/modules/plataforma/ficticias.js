@@ -10,7 +10,7 @@ const { ApiError } = require('../../middlewares/error.middleware');
 const demo = require('./demo');
 const plataforma = require('./plataforma.service');
 
-const PRECIO = { esencial: 190000, base: 290000, completo: 450000, premium: 690000 };
+const PRECIO = require('../../config/planes').PRECIO_PLAN;
 
 /* pagos: 'al_dia' | número de meses que debe. desdeMeses: hace cuánto es cliente. */
 const PERFILES = [

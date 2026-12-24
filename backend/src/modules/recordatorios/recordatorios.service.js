@@ -22,9 +22,7 @@ const TZ = () => process.env.DOVA_TZ || 'America/Asuncion';
 const horaLocal = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
 
 // Dirección pública de DOVA para los enlaces (Render la da sola en RENDER_EXTERNAL_URL).
-function urlPublica() {
-  return (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 4000}`).replace(/\/$/, '');
-}
+const { urlWeb } = require('../../utils/enlaces');
 
 /* ------------------------------------------------------------ configuración */
 async function configuracion(clinicaId) {
@@ -35,7 +33,7 @@ async function configuracion(clinicaId) {
     whatsappConectado: whatsapp.configurado(clinicaId),
     plantilla: whatsapp.cfg().plantilla,
     automatico: c.recordatorio_auto, hora: c.recordatorio_hora, dias: c.recordatorio_dias,
-    ejemplo: textoRecordatorio({ nombre: 'Ana', clinica: c.nombre, fecha: sumarDias(hoyIso(), c.recordatorio_dias), hora: '09:30', odontologo: 'Dra. Pérez', enlace: `${urlPublica()}/web/mi-turno.html#t=…` }),
+    ejemplo: textoRecordatorio({ nombre: 'Ana', clinica: c.nombre, fecha: sumarDias(hoyIso(), c.recordatorio_dias), hora: '09:30', odontologo: 'Dra. Pérez', enlace: await urlWeb(clinicaId, 'mi-turno.html#t=…') }),
   };
 }
 async function guardarConfiguracion(clinicaId, d, actor) {
@@ -60,7 +58,7 @@ function textoRecordatorio({ nombre, clinica, fecha, hora, odontologo, enlace })
 async function crearEnlace(turno) {
   const token = crypto.randomBytes(24).toString('base64url');
   await query("INSERT INTO turno_enlaces (turno_id, token_hash, expira_en) VALUES ($1,$2,($3::date + 2)::timestamptz)", [turno.id, hash(token), turno.fecha]);
-  return `${urlPublica()}/web/mi-turno.html#t=${token}`;
+  return urlWeb(turno.clinica_id, `mi-turno.html#t=${token}`);
 }
 
 const SELECT_TURNO = `SELECT t.id, t.clinica_id, t.odontologo_id, o.whatsapp_numero AS odo_wa_numero, o.whatsapp_phone_id AS odo_wa_phone, o.whatsapp_envia AS odo_wa_envia, t.fecha::text AS fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.estado, t.confirmacion, t.paciente_id,
@@ -338,4 +336,4 @@ async function procesarWebhook(cuerpo) {
   return { procesados };
 }
 
-module.exports = { remitentes, guardarRemitente, miWhatsapp, guardarMiWhatsapp, configuracion, guardarConfiguracion, listar, enviarAhora, enlaceManual, ejecutarAutomaticos, procesarWebhook, textoRecordatorio, hash, urlPublica };
+module.exports = { remitentes, guardarRemitente, miWhatsapp, guardarMiWhatsapp, configuracion, guardarConfiguracion, listar, enviarAhora, enlaceManual, ejecutarAutomaticos, procesarWebhook, textoRecordatorio, hash };

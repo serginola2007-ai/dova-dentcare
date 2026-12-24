@@ -62,8 +62,8 @@ const DovaExt = (() => {
     }
   }
   // Colores para elegir con un toque (agenda de odontólogos, etc.).
-  const COLORES = [['#2E7D32', 'Verde'], ['#1565C0', 'Azul'], ['#00838F', 'Turquesa'], ['#545D61', 'Violeta'], ['#5A6367', 'Fucsia'],
-    ['#C62828', 'Rojo'], ['#398666', 'Naranja'], ['#F9A825', 'Amarillo'], ['#454C4F', 'Marrón'], ['#455A64', 'Gris azulado']];
+  const COLORES = [['#2E7D32', 'Verde'], ['#1565C0', 'Azul'], ['#00838F', 'Turquesa'], ['#6A1B9A', 'Violeta'], ['#AD1457', 'Fucsia'],
+    ['#C62828', 'Rojo'], ['#EF6C00', 'Naranja'], ['#F9A825', 'Amarillo'], ['#6D4C41', 'Marrón'], ['#455A64', 'Gris azulado']];
   // El selector "Otro" copia el color elegido a su opción.
   document.addEventListener('input', (e) => {
     if (!e.target.matches || !e.target.matches('[data-color-input]')) return;

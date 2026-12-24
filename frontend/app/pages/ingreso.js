@@ -44,7 +44,8 @@ const DovaIngreso = (() => {
   function initLogin(onSuccess) {
     const form = document.getElementById('form-login');
     // Nombre de la clínica debajo de la marca (público; si no está disponible, no se muestra).
-    DOVA.get('/web/publico/info').then((i) => { const el = document.querySelector('[data-login-clinica]'); if (el && i && i.nombre) el.textContent = ` · ${i.nombre}`; }).catch(() => {});
+    const cod = codigoClinicaGuardado();
+    if (cod) DOVA.get(`/clinica/branding-publico?slug=${encodeURIComponent(cod)}`).then((i) => { const el = document.querySelector('[data-login-clinica]'); if (el && i && i.nombre) el.textContent = ` · ${i.nombre}`; }).catch(() => {});
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -390,7 +390,8 @@ const DovaUsuarios = (() => {
             <label>Usuario</label><input id="nu-username" required />
             <label>Contraseña</label><input id="nu-password" type="password" required minlength="8" />
             <label>Rol</label>
-            <select id="nu-rol">
+            <select id="nu-rol" required>
+              <option value="">Elegí el rol</option>
               ${roles.map((r) => `<option value="${r.id}" data-codigo="${esc(r.codigo)}">${esc(r.nombre)}</option>`).join('')}
             </select>
             <p class="dova-nota" data-nota-gerente hidden>Gestiona todo en esta clínica: pacientes, agenda, caja, finanzas, facturación, usuarios y configuración. Si además atiende, vinculalo abajo a su odontólogo.</p>

@@ -23,7 +23,7 @@ const item = (r, id) => r.j.items.find((i) => i.id === id);
   try {
     P('Sin permiso de configurar la clínica: 403', (await req('GET', '/clinica/puesta-en-marcha', undefined, R)).s === 403 && (await req('PUT', '/clinica/puesta-en-marcha', { oculta: true }, R)).s === 403);
     let r = await req('GET', '/clinica/puesta-en-marcha', undefined, AB);
-    P('Lista con 7 pasos obligatorios y WhatsApp opcional', r.s === 200 && r.j.total === 7 && r.j.items.length === 8 && item(r, 'whatsapp').opcional === true, r.j);
+    P('Lista con 8 pasos obligatorios y los opcionales (comisiones, página web, WhatsApp)', r.s === 200 && r.j.total === 8 && r.j.items.filter((i) => i.opcional).length >= 2 && item(r, 'web').opcional === true && item(r, 'whatsapp').opcional === true, r.j);
     P('Datos de la clínica: dice qué falta', item(r, 'datos').ok === false && /dirección, teléfono, horario/.test(item(r, 'datos').detalle), item(r, 'datos'));
     const sill = Number((await q1('SELECT count(*) n FROM sillones WHERE clinica_id=$1 AND activo', [cb])).n);
     P('Sillones: se calcula con los datos reales', item(r, 'sillones').ok === sill > 0, item(r, 'sillones'));
@@ -49,7 +49,7 @@ const item = (r, id) => r.j.items.find((i) => i.id === id);
     await db.query("UPDATE clinicas SET horario_atencion=NULL WHERE id=$1", [cb]);
     await db.query('DELETE FROM login_intentos');
     const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-    for (const [nombre, vp] of [['escritorio', { width: 1366, height: 900 }], ['celular', { width: 390, height: 844 }]]) {
+    for (const [nombre, vp] of [['escritorio', { width: 1366, height: 900 }], ['notebook chica', { width: 1280, height: 640 }]]) {
       const ctx = await b.newContext({ viewport: vp }); const p = await ctx.newPage(); const err = [];
       p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4/.test(m.text())) err.push(m.text()); });
       await p.goto(`${URL0}/mecanico/index.html`);
@@ -58,7 +58,7 @@ const item = (r, id) => r.j.items.find((i) => i.id === id);
       await p.click('#form-login button[type=submit]');
       await p.waitForSelector('#shell-root:not([style*="display: none"])'); await p.waitForSelector('.dova-puesta', { timeout: 10000 });
       const t = await p.textContent('.dova-puesta');
-      P(`[${nombre}] Inicio muestra la puesta en marcha con lo que falta`, /Puesta en marcha: \d de 7 listos/.test(t) && /Falta: horario/.test(t), t.slice(0, 200));
+      P(`[${nombre}] Inicio muestra la puesta en marcha con lo que falta`, /Puesta en marcha: \d de 8 listos/.test(t) && /Falta: horario/.test(t), t.slice(0, 200));
       P(`[${nombre}] Sin desborde`, await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0);
       await p.screenshot({ path: `${DIR}/puesta-${nombre}.png` });
       if (nombre === 'escritorio') {

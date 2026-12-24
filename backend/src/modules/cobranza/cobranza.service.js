@@ -29,7 +29,7 @@ const diasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.pars
 const gs = (n) => `Gs. ${Math.round(Number(n) || 0).toLocaleString('es-PY')}`;
 const TZ = () => process.env.DOVA_TZ || 'America/Asuncion';
 const horaLocal = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ(), hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-const urlPublica = () => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 4000}`).replace(/\/$/, '');
+const { urlWeb } = require('../../utils/enlaces');
 const PRESUPUESTO_SEGUNDO = 7; // el segundo aviso de un presupuesto, una semana después del primero
 const ATENCION_PLAZO = 7; // días que se dan para pagar una atención antes del primer aviso
 const TIPOS = ['cuota', 'presupuesto', 'atencion'];
@@ -43,15 +43,16 @@ async function cfgClinica(clinicaId) {
 }
 async function configuracion(clinicaId) {
   const c = await cfgClinica(clinicaId);
+  const ejEnlace = await urlWeb(clinicaId, 'mi-pago.html#t=…');
   return {
     whatsappConectado: whatsapp.configurado(clinicaId),
     plantillas: { pago: whatsapp.cfg().plantillaPago, presupuesto: whatsapp.cfg().plantillaPresupuesto },
     automatico: c.cobranza_auto, hora: c.cobranza_hora, diasAntes: c.cobranza_dias_antes, repetirDias: c.cobranza_repetir_dias,
     maxAvisos: c.cobranza_max_avisos, presupuestos: c.presupuesto_seguimiento, presupuestoDias: c.presupuesto_dias,
     ejemplos: {
-      cuota: textoCuota({ nombre: 'Ana', clinica: c.nombre, numero: 2, de: 6, monto: 350000, vencimiento: sumarDias(hoyIso(), -3), vencida: true, enlace: `${urlPublica()}/web/mi-pago.html#t=…` }),
-      presupuesto: textoPresupuesto({ nombre: 'Ana', clinica: c.nombre, total: 2500000, enlace: `${urlPublica()}/web/mi-pago.html#t=…` }),
-      atencion: textoAtencion({ nombre: 'Ana', clinica: c.nombre, monto: 150000, cantidad: 1, fecha: sumarDias(hoyIso(), -8), enlace: `${urlPublica()}/web/mi-pago.html#t=…` }),
+      cuota: textoCuota({ nombre: 'Ana', clinica: c.nombre, numero: 2, de: 6, monto: 350000, vencimiento: sumarDias(hoyIso(), -3), vencida: true, enlace: ejEnlace }),
+      presupuesto: textoPresupuesto({ nombre: 'Ana', clinica: c.nombre, total: 2500000, enlace: ejEnlace }),
+      atencion: textoAtencion({ nombre: 'Ana', clinica: c.nombre, monto: 150000, cantidad: 1, fecha: sumarDias(hoyIso(), -8), enlace: ejEnlace }),
     },
   };
 }
@@ -203,7 +204,7 @@ async function listar(clinicaId, { soloHoy } = {}) {
 async function crearEnlace(clinicaId, pacienteId) {
   const token = crypto.randomBytes(24).toString('base64url');
   await query("INSERT INTO cobranza_enlaces (clinica_id, paciente_id, token_hash, expira_en) VALUES ($1,$2,$3, now() + interval '30 days')", [clinicaId, pacienteId, hash(token)]);
-  return `${urlPublica()}/web/mi-pago.html#t=${token}`;
+  return urlWeb(clinicaId, `mi-pago.html#t=${token}`);
 }
 
 /* ------------------------------------------------------------ envío */
@@ -363,7 +364,7 @@ async function miPago(token) {
   await query('UPDATE cobranza_enlaces SET abierto_en=COALESCE(abierto_en, now()) WHERE id=$1', [pt.enlace_id]);
   const web = require('../web/web.service');
   const cfg = await web.obtenerConfig(pt.clinica_id);
-  const clin = (await query('SELECT nombre, whatsapp, telefono FROM clinicas WHERE id=$1', [pt.clinica_id])).rows[0];
+  const clin = (await query('SELECT nombre, slug, whatsapp, telefono FROM clinicas WHERE id=$1', [pt.clinica_id])).rows[0];
   const hoy = hoyIso();
   const [cuotas, press] = await Promise.all([
     query(`SELECT c.id, c.numero, c.monto, c.vencimiento::text AS vencimiento, pp.cantidad_cuotas,
@@ -382,7 +383,7 @@ async function miPago(token) {
     presupuestos: press.rows.map((p) => ({ id: p.id, fecha: p.fecha, total: Number(p.total), items: items.filter((i) => i.presupuesto_id === p.id).map((i) => ({ descripcion: i.descripcion, pieza: i.pieza, cantidad: Number(i.cantidad), subtotal: Number(i.cantidad) * Number(i.precio_unitario) })) })),
     pagoOnline: await require('../cobro-online/cobro-online.service').disponible(pt.clinica_id),
     puedeInformar: !!cfg.pagos_activos && pt.web_verificado !== false,
-    datosPago: cfg.pagos_activos ? { banco: cfg.banco, titular: cfg.titular, cuenta: cfg.numero_cuenta, documento: cfg.documento_titular, alias: cfg.alias_pago, instrucciones: cfg.instrucciones_pago, tieneQr: !!cfg.qr_mime } : null,
+    datosPago: cfg.pagos_activos ? { banco: cfg.banco, titular: cfg.titular, cuenta: cfg.numero_cuenta, documento: cfg.documento_titular, alias: cfg.alias_pago, instrucciones: cfg.instrucciones_pago, tieneQr: !!cfg.qr_mime, clinica: clin.slug } : null,
   };
 }
 async function informarPagoConEnlace(token, d, archivo) {
