@@ -31,7 +31,7 @@ const DovaUsuarios = (() => {
                 <td>${esc(u.nombre)}</td><td>${esc(u.username)}</td><td>${esc(u.rol_nombre)}</td>
                 <td>${u.odontologo_nombre ? esc(u.odontologo_nombre) : '<span class="dova-nota">Sin vincular</span>'}</td>
                 <td>${u.activo ? 'Activo' : 'Inactivo'}${u.es_admin_protegido ? ' · Admin protegido' : ''}</td>
-                <td class="dova-usuario-acciones"><button class="dova-btn-link" data-ver-usuario="${u.id}">Permisos</button>${DOVA.tienePermiso('usuarios.manage') ? ` <button class="dova-btn-link" data-vincular-odo="${u.id}">${u.odontologo_id ? 'Cambiar odontólogo' : 'Vincular odontólogo'}</button>` : ''}${DOVA.tienePermiso('usuarios.manage') && !u.es_admin_protegido && Number(u.id) !== Number((DOVA.usuarioActual() || {}).id) ? ` <button class="dova-btn-link dova-link-peligro" data-eliminar-usuario="${u.id}" data-nombre="${esc(u.nombre)}">Eliminar</button>` : ''}</td>
+                <td class="dova-usuario-acciones"><button class="dova-btn-link" data-ver-usuario="${u.id}">Permisos</button>${DOVA.tienePermiso('usuarios.manage') ? ` <button class="dova-btn-link" data-vincular-odo="${u.id}">${u.odontologo_id ? 'Cambiar odontólogo' : 'Vincular odontólogo'}</button>` : ''}${DOVA.tienePermiso('usuarios.manage') && Number(u.id) !== Number((DOVA.usuarioActual() || {}).id) && (u.rol_codigo !== 'admin' || (DOVA.usuarioActual() || {}).rol === 'admin') ? ` <button class="dova-btn-link" data-clave-usuario="${u.id}" data-nombre="${esc(u.nombre)}">Nueva contraseña</button>` : ''}${DOVA.tienePermiso('usuarios.manage') && !u.es_admin_protegido && Number(u.id) !== Number((DOVA.usuarioActual() || {}).id) ? ` <button class="dova-btn-link dova-link-peligro" data-eliminar-usuario="${u.id}" data-nombre="${esc(u.nombre)}">Eliminar</button>` : ''}</td>
               </tr>
             `).join('') || '<tr><td colspan="6">Sin usuarios.</td></tr>'}
           </tbody>
@@ -191,6 +191,24 @@ const DovaUsuarios = (() => {
   }
 
   function initUsuariosAdmin(recargar) {
+    document.querySelectorAll('[data-clave-usuario]').forEach((btn) => btn.addEventListener('click', () => {
+      abrirModal(`
+        <h3>Nueva contraseña para ${esc(btn.dataset.nombre)}</h3>
+        <p class="dova-nota">Es temporal: DOVA le pide cambiarla al entrar. Se cierran las sesiones que tenga abiertas.</p>
+        <form id="form-clave-usuario">
+          <label for="cu-clave">Contraseña temporal (8 caracteres o más)</label><input id="cu-clave" type="text" required minlength="8" autocomplete="off" />
+          <div class="dova-modal-actions">
+            <button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button>
+            <button type="submit" class="dova-btn-primary">Guardar</button>
+          </div>
+        </form>`);
+      document.getElementById('form-clave-usuario').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { await DOVA.post(`/usuarios/${btn.dataset.claveUsuario}/password`, { password: document.getElementById('cu-clave').value }); } catch (err) { toast(err.message, 'error'); return; }
+        document.getElementById('modal-root').innerHTML = '';
+        toast('Contraseña temporal guardada', 'ok');
+      });
+    }));
     document.querySelectorAll('[data-eliminar-usuario]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.eliminarUsuario;
@@ -370,7 +388,7 @@ const DovaUsuarios = (() => {
           <form id="form-nuevo-usuario">
             <label>Nombre completo</label><input id="nu-nombre" required />
             <label>Usuario</label><input id="nu-username" required />
-            <label>Contraseña</label><input id="nu-password" type="password" required minlength="6" />
+            <label>Contraseña</label><input id="nu-password" type="password" required minlength="8" />
             <label>Rol</label>
             <select id="nu-rol">
               ${roles.map((r) => `<option value="${r.id}" data-codigo="${esc(r.codigo)}">${esc(r.nombre)}</option>`).join('')}

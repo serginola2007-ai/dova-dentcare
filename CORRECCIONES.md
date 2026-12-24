@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Manuales por rol (24/12/2026)
+- Seis manuales en PDF con capturas reales: Administrador, Gerente, Odontólogo, Recepción, Asistente y Soporte técnico. Se descargan en Configuración → Manuales, con el propio primero. Reemplazan a las tres guías de una página, que habían quedado viejas.
+- Ayuda técnica: ahora se abre cada pedido para ver la descripción, tomarlo, responder y cambiar su estado (el servidor ya lo permitía, faltaba la pantalla). Los avisos abren el pedido directo.
+- Usuarios: «Nueva contraseña» para quien la olvidó. Es temporal, se cambia al entrar y cierra las sesiones abiertas. El gerente no puede hacerlo con un administrador.
+- Servidor: un pedido de ayuda solo se asigna a alguien activo de la misma clínica.
+- Facturación: se corrigió el aviso que decía que DOVA no estaba integrado con la SET.
+- Prueba: `tests/ui-ayuda-usuarios.js` (13).
+
 ## Rol Gerente y nota de crédito electrónica (24/12/2026)
 - **Rol Gerente**, en todas las clínicas: gestiona todo en su clínica (agenda, pacientes, caja, finanzas, facturación, inventario, usuarios y configuración). Si además es odontólogo, se lo vincula y en Inicio elige entre «La clínica» y «Mi día». No ve el panel de DOVA ni otras clínicas, y no puede modificar ni crear administradores.
 - **Nota de crédito electrónica** sobre facturas aprobadas por el SIFEN: total o parcial, con su PDF, reintento sin conexión y anulación automática si la rechazan. Sirve también pasadas las 48 h.

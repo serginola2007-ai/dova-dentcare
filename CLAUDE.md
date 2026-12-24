@@ -131,7 +131,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Pruebas: `tests/cobranza.test.js`, `tests/ui-cobranza.js`, `tests/reserva-horarios.test.js`.
 - Mensajes automáticos (`backend/src/modules/mensajes/`): turno liberado (`ofertas_turno`, lo llama la cancelación en agenda/web/portal), controles con enlace `reservar.html#c=`, encuesta `encuesta.html#t=`. Envíos en `avisos_envios` (clave única), enlaces en `avisos_enlaces`. Pruebas: `tests/mensajes.test.js`, `tests/ui-mensajes.js`.
 - Visor de radiografías: `app/components/visor.js` (`DovaVisor.abrir`). Presupuesto desde el odontograma: `presupuestoDesdeOdontograma` en `app/pages/ficha-operativa.js`.
-- Guías por rol: `docs/generar-guias.py` → `frontend/docs/guias/*.pdf`.
+- Manuales por rol (administrador, gerente, odontologo, recepcion, asistente, soporte): texto en `docs/manuales/contenido.js`, imágenes en `docs/manuales/img` (`capturas.js` + `imagenes.py`), PDF con `node docs/manuales/generar.js [rol]` → `frontend/docs/guias/manual-<rol>.pdf`. Se descargan en Configuración → Manuales (el propio primero). Si cambia un botón o una pantalla, actualizar el texto y regenerar. Prueba: `tests/ui-ayuda-usuarios.js` (también cubre el detalle de Ayuda técnica y «Nueva contraseña» en Usuarios).
 - Mi día del odontólogo: `GET /api/pendientes/mi-dia` (`modules/pendientes/pendientes.midia.js`) + `app/components/mi-dia.js`. Pruebas: `tests/mi-dia.test.js`, `tests/ui-mi-dia.js`.
 
 ## Escritorio con ventanas

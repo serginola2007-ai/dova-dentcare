@@ -77,6 +77,8 @@ async function cambiarEstado(clinicaId, id, estado, resolucion, usuario) {
 }
 
 async function asignar(clinicaId, id, asignadoId, usuario) {
+  const persona = await query('SELECT id FROM usuarios WHERE clinica_id=$1 AND id=$2 AND activo=true AND eliminado_en IS NULL', [clinicaId, Number(asignadoId) || 0]);
+  if (!persona.rowCount) throw new ApiError(400, 'La persona elegida no es de esta clínica');
   const ticket = await repo.asignar(clinicaId, id, asignadoId);
   if (!ticket) throw new ApiError(404, 'Pedido de ayuda no encontrado');
   await auditoria.registrar({

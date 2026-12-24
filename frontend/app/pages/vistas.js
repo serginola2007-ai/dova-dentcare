@@ -28,7 +28,10 @@ DovaPantallas.registrar('paciente', {
   },
 });
 DovaPantallas.registrar('helpdesk', {
-  dibujar: async (contenedor) => { contenedor.innerHTML = await Vistas.vistaHelpdesk(); Vistas.initHelpdesk(); },
+  dibujar: async (contenedor, { params: pedidoId }) => {
+    const pintar = async (id) => { contenedor.innerHTML = await Vistas.vistaHelpdesk(); Vistas.initHelpdesk(() => pintar(), id); };
+    await pintar(pedidoId);
+  },
 });
 DovaPantallas.registrar('usuarios', {
   dibujar: async (contenedor, { navegar }) => { contenedor.innerHTML = await Vistas.vistaUsuariosAdmin(); Vistas.initUsuariosAdmin(() => navegar('usuarios')); },

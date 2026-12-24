@@ -145,17 +145,17 @@ const DovaInicioExtras = (() => {
     elMain.appendChild(cont);
   }
 
-  // Guías rápidas (PDF de una página por rol); la del propio rol, primero.
+  // Manuales (un PDF por rol, ver docs/manuales); la del propio rol, primero.
   function tarjetaGuias(elMain) {
     const rol = (DOVA.usuarioActual() || {}).rol || '';
-    const guias = [['recepcion', 'Recepción', 'Agenda, pacientes, cobros, caja y mensajes'], ['odontologo', 'Odontólogo', 'Consulta, ficha, presupuesto desde el odontograma y radiografías'], ['administracion', 'Administración', 'Puesta en marcha, usuarios, precios, mensajes y control']];
-    const mia = rol === 'admin' || rol === 'gerente' ? 'administracion' : rol === 'odontologo' ? 'odontologo' : 'recepcion';
-    guias.sort((a, b) => (a[0] === mia ? -1 : b[0] === mia ? 1 : 0));
+    const guias = [['administrador', 'Administrador', 'Puesta en marcha, usuarios y todo el control de la clínica'], ['gerente', 'Gerente', 'Gestión completa del negocio y, si atiende, su día'], ['odontologo', 'Odontólogo', 'Consulta, ficha, odontograma, recetas y presupuestos'], ['recepcion', 'Recepción', 'Agenda, pacientes, cobros, caja y seguimiento'], ['asistente', 'Asistente', 'Sala de espera, esterilización, laboratorio, equipos e insumos'], ['soporte', 'Soporte técnico', 'Pedidos de ayuda del equipo']];
+    const mia = { admin: 'administrador', helpdesk: 'soporte' }[rol] || rol;
+    guias.sort((a, b) => (b[0] === mia) - (a[0] === mia));
     const cont = document.createElement('section');
     cont.className = 'dova-guias'; cont.id = 'cfg-guias';
-    cont.innerHTML = `<h2 class="dova-view-title" style="margin-top:32px">Guías rápidas</h2>
-      <p class="dova-nota">Una página por puesto, para imprimir o tener en el celular.</p>
-      <ul class="dova-guias-lista">${guias.map(([k, t, d]) => `<li><a class="dova-btn-link" href="/docs/guias/guia-${k}.pdf" target="_blank" rel="noopener" download>Guía de ${esc(t)} (PDF)</a> <span class="dova-nota">${esc(d)}${k === mia ? ' · la tuya' : ''}</span></li>`).join('')}</ul>`;
+    cont.innerHTML = `<h2 class="dova-view-title" style="margin-top:32px">Manuales</h2>
+      <p class="dova-nota">Un manual por puesto, con capturas de cada pantalla. Sirve para imprimir o tener en el celular.</p>
+      <ul class="dova-guias-lista">${guias.map(([k, t, d]) => `<li><a class="dova-btn-link" href="/docs/guias/manual-${k}.pdf" target="_blank" rel="noopener" download>Manual de ${esc(t)} (PDF)</a> <span class="dova-nota">${esc(d)}${k === mia ? ' · el tuyo' : ''}</span></li>`).join('')}</ul>`;
     elMain.appendChild(cont);
   }
 

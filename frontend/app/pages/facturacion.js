@@ -16,7 +16,7 @@ const DovaFacturacion = (() => {
     editada: 'Datos corregidos', anulada: 'Factura anulada', nota_credito: 'Nota de crédito interna', pdf_generado: 'PDF generado',
     pdf_descargado: 'PDF descargado', pdf_impreso: 'PDF impreso',
   };
-  const AVISO_INTERNO = 'Comprobante interno de DOVA: no es una factura fiscal (timbrada o electrónica). DOVA todavía no está integrado con la SET.';
+  const AVISO_INTERNO = 'Comprobante interno de DOVA: no es una factura fiscal. La factura electrónica se activa en Facturación → Configuración.';
   let metodosCache = null;
   async function metodos() {
     if (!metodosCache) metodosCache = DOVA.get('/facturacion/metodos-pago').catch(() => [{ codigo: 'efectivo', nombre: 'Efectivo' }]);
