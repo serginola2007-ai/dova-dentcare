@@ -14,6 +14,10 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Página de DOVA al día (24/12/2026)
+- Capturas nuevas con el diseño actual (Inicio, Agenda, Pacientes en modo oscuro, celular y página de turnos).
+- Se quitó la promesa de copias de seguridad diarias de la página y del aviso para pacientes: todavía no están activadas. En la política de privacidad y los términos rige desde que la clínica trabaja con datos reales. Al activar las copias (`docs/PASOS-PENDIENTES.md`, paso 1) se puede volver a poner.
+
 ## Manuales por rol (24/12/2026)
 - Seis manuales en PDF con capturas reales: Administrador, Gerente, Odontólogo, Recepción, Asistente y Soporte técnico. Se descargan en Configuración → Manuales, con el propio primero. Reemplazan a las tres guías de una página, que habían quedado viejas.
 - Ayuda técnica: ahora se abre cada pedido para ver la descripción, tomarlo, responder y cambiar su estado (el servidor ya lo permitía, faltaba la pantalla). Los avisos abren el pedido directo.
