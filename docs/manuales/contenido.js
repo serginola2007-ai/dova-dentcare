@@ -17,6 +17,7 @@ const ingreso = (menu) => [
     ['Campana', 'Avisos nuevos. Al tocar uno, se abre lo que corresponde.'],
     ['Salir (abajo a la derecha)', 'Cierra tu sesión. Usalo siempre al terminar el turno.'],
   ], nota: 'Cada función se abre en una ventana: se puede mover, agrandar, minimizar o acoplar a un costado para ver dos a la vez.' },
+  { t: 'Aprender haciendo', p: 'En **Menú → Aprender DOVA** hay recorridos cortos sobre las pantallas de verdad, elegidos según tu puesto. Señalan cada botón, explican para qué sirve y terminan con una pregunta. No guardan nada: podés hacerlos las veces que quieras.' },
 ];
 const cierre = (quien, extra = [], esAdmin = false) => [
   { t: 'Tu cuenta y tu celular', p: 'En **Configuración** se elige el modo claro u oscuro, el tamaño de la letra y se cambia la contraseña. Desde ahí también se instala DOVA como aplicación y se activan los avisos en el celular.', pasos: [
@@ -59,6 +60,12 @@ const agendaRec = (r) => [
     'Tocá **Terminó** cuando sale. Si el odontólogo finaliza la consulta, esto se marca solo.',
   ] },
   { t: 'Lista de espera', img: `${r}-espera`, pie: 'Agenda → Lista de espera.', p: 'Son los pacientes que quieren un turno antes. Con **+ Agregar a la lista** se anotan con su odontólogo y preferencia de horario. Cuando se libera un lugar, llamalos y tocá **Dar turno**.' },
+  { t: 'Encontrar un buen horario', pasos: [
+    'En **Nuevo turno**, elegí paciente, odontólogo y tratamiento, y tocá **Sugerir horarios**.',
+    'DOVA propone los horarios libres que no dejan huecos, y explica por qué. Podés pedir solo mañana o solo tarde.',
+    'Tocá uno: la fecha y la hora se completan solas.',
+  ] },
+  { t: 'Llenar huecos y evitar faltas', p: 'En **Agenda → Llenar y confirmar** se ve quién podría faltar en los próximos días, con el motivo, y qué huecos quedaron. Llamá primero a los que figuran arriba. Es una estimación hecha con los turnos pasados de la clínica: sirve para decidir a quién confirmar, no para cancelar un turno.' },
 ];
 const pacientesRec = (r) => [
   { t: 'Registrar y buscar pacientes', img: `${r}-pacientes`, pie: 'Listado de pacientes.', pasos: [
@@ -110,6 +117,14 @@ const seguimientoRec = (r) => [
   { t: 'Quién debe y avisos de cobro', img: `${r}-deuda`, pie: 'Finanzas → Quién debe.', p: 'En **Finanzas → Quién debe** se ve lo vencido, por antigüedad. En **Avisos de cobro** están las cuotas y atenciones para avisar hoy, con el mensaje de WhatsApp listo.', nota: 'La columna «A vencer» todavía no es deuda: no corresponde reclamarla.' },
   { t: 'Lo que llega por la página web', img: `${r}-web`, pie: 'Página web → Lo que llegó.', p: 'Los turnos y consultas que los pacientes hacen por internet aparecen en **Página web → Lo que llegó**, con un aviso en la campana. En **Pagos para revisar** se controlan los comprobantes de transferencia que suben.' },
   { t: 'Bloquear días y horarios', img: `${r}-bloqueos`, pie: 'Clínica → Sillones y días bloqueados.', p: 'Para feriados, vacaciones o reuniones, cargá el bloqueo en **Clínica → Sillones y días bloqueados**. Se puede bloquear a un odontólogo o a toda la clínica: nadie podrá dar turnos en ese horario.' },
+  { t: 'Contestar WhatsApp', pasos: [
+    'Entrá en **WhatsApp** y empezá por **Sin contestar**.',
+    'Al abrir una conversación se ve todo lo que se habló, también los recordatorios automáticos.',
+    'Podés tomarla, pasarla a un compañero, vincularla con la ficha o guardarla como interesado.',
+  ], nota: 'Funciona cuando la clínica tiene conectado WhatsApp Business. Se puede escribir libremente hasta 24 horas después del último mensaje del paciente.' },
+  { t: 'Interesados', p: 'En **Interesados** queda quien preguntó y todavía no es paciente: por dónde llegó, qué busca y cuándo volver a llamarlo. Las consultas de la página web entran solas. Cuando decide venir, tocá el paso a paciente: se crea su ficha y queda de dónde vino.' },
+  { t: 'Cuando alguien promete pagar', p: 'En **Finanzas → Quién debe**, tocá **Compromiso** y anotá la fecha y el monto. Hasta ese día DOVA no le manda avisos de cobro. Si paga, el compromiso se da por cumplido solo; si no, aparece como vencido en **Compromisos de pago**.' },
+  { t: 'Cómo siguen los pacientes', p: 'Después de una cirugía o una extracción, el paciente puede contar cómo está desde su celular. Las respuestas llegan a **Seguimiento → Cómo siguen los pacientes**.', ojo: 'Si una dice **Llamar ya**, llamá en el momento y avisale al odontólogo. La decisión clínica es siempre del profesional.' },
 ];
 
 // ---------- Clínico (odontólogo) ----------
@@ -147,6 +162,13 @@ const clinico = (r) => [
   ], ojo: 'Una vez firmado queda protegido: nadie lo puede cambiar ni borrar.' },
   { t: 'Periodoncia y especialidades', img: 'odontologo-esp', pie: 'Pestaña Especialidades.', p: 'La pestaña **Periodoncia** guarda periodontogramas y exámenes básicos, y compara uno con otro. En **Especialidades** hay registros propios para implantes, endodoncia, ortodoncia, prevención, evaluaciones, biopsias, anestesia y laboratorio.' },
   { t: 'Controles y pacientes en seguimiento', img: 'odontologo-recordatorios', pie: 'Seguimiento → Recordatorios de turnos.', p: 'En **Seguimiento** están los controles periódicos, los controles después de un tratamiento, las piezas en observación, los tratamientos sin turno y las biopsias que esperan resultado.' },
+  { t: 'Dictar la consulta', pasos: [
+    'En la consulta, tocá **Dictar**. Si la clínica habilitó la voz, tocá **Hablar**; si no, escribí o usá el dictado de tu teclado.',
+    'Nombrá cada parte y contá lo que sigue: «motivo de consulta… diagnóstico… procedimiento… próximo paso…». Hacé una pausa antes de cada una.',
+    'Tocá **Organizar**. DOVA reparte lo que dijiste, avisa si falta algo y marca una medicación sin dosis o una pieza que no existe.',
+    'Corregí lo que haga falta y tocá **Sumar a la consulta**. Queda como borrador hasta que la firmes.',
+  ], ojo: 'DOVA no agrega diagnósticos ni medicamentos: solo ordena tus palabras. El aviso de alergia compara nombres; no reconoce medicamentos de la misma familia.' },
+  { t: 'Cómo siguen tus pacientes', p: 'En **Seguimiento → Cómo siguen los pacientes** están las respuestas después de una cirugía o una extracción. Las que necesitan atención van primero. Al revisar una, anotá qué se hizo.' },
 ];
 
 // ---------- Gestión (gerente y administrador) ----------
@@ -192,6 +214,30 @@ const gestion = (r) => [
   { t: 'Historial de cambios', img: `${r}-auditoria`, pie: 'Historial de cambios.', p: 'Registra quién hizo qué y cuándo: ingresos, cobros, anulaciones, cambios de precio y de permisos. No se puede borrar ni editar. Sirve para aclarar una diferencia o revisar un acceso.' },
   { t: 'Copia de tus datos', img: `${r}-cfg-datos`, pie: 'Configuración → Tus datos.', p: '**Descargar todos los datos (Excel)** baja la información de la clínica, con una hoja por tema. Contiene datos de salud: guardala en un lugar seguro y no la mandes por chat.' },
   { t: 'Dar acceso al soporte de DOVA', img: `${r}-cfg-soporte`, pie: 'Configuración → Acceso de soporte.', p: 'DOVA no puede entrar a tu clínica sin permiso. Si necesitás ayuda, elegí por cuánto tiempo habilitás el acceso. Podés cortarlo en cualquier momento y todo lo que haga el soporte queda en el historial.' },
+  { t: 'Panel del dueño y calidad clínica', p: '**Informes → Panel del dueño** muestra el mes hasta hoy comparado con los mismos días del anterior, y qué conviene mirar, con un botón que lleva a resolverlo. **Calidad clínica** cuenta historias sin escribir, consentimientos sin firmar y controles vencidos, con la lista de casos.' },
+  { t: 'Conciliar con el banco', pasos: [
+    'Descargá el extracto de tu banco en Excel o CSV.',
+    'En **Finanzas → Conciliación bancaria**, cargalo. DOVA muestra a qué cobro corresponde cada movimiento.',
+    'Confirmá los que están claros y resolvé el resto a mano. Si entró plata que no se había cargado, se registra el cobro desde ahí.',
+  ] },
+  { t: 'Pedir insumos', pasos: [
+    'En **Inventario → Qué comprar** se ve para cuántos días alcanza cada insumo, según lo que se usó y los turnos agendados.',
+    'Marcá lo que haga falta y armá la orden. Quien tiene permiso la aprueba en **Órdenes de compra**.',
+    'Cuando llega, tocá **Recibir** y cargá lo que vino de verdad, con lote y vencimiento. Recién ahí entra al stock; lo que falta queda pendiente.',
+  ] },
+  { t: 'Automatizaciones', pasos: [
+    'En **Automatizaciones**, elegí un modelo o tocá **+ Nueva regla**: cuándo pasa, solo si se cumple algo, y qué hacer (una tarea, un aviso al equipo o un correo al paciente).',
+    'Tocá **Probar** para ver cuántas veces se habría disparado en los últimos 30 días. No hace nada.',
+    'Guardala y tocá **Encender**. En **Qué hizo** queda cada acción, y se puede reintentar la que falló.',
+  ], nota: 'Una regla solo actúa sobre lo que pasa desde que se enciende.' },
+  { t: 'Sucursales', pasos: [
+    'Si la clínica abre otro local, agregalo en **Sucursales**. Todo lo cargado hasta ese día queda en el que ya funcionaba.',
+    'Indicá **Dónde atiende cada uno** y **Quién trabaja en cada una**, y cargá los sillones de la nueva.',
+    'Arriba se elige en cuál se está trabajando. La agenda, la caja y el stock son de cada una; los pacientes, de toda la clínica.',
+    'Con **Trasladar insumos** se pasa stock de una a otra. **Comparar** muestra los números de cada una y el total.',
+  ] },
+  { t: 'Pedidos sobre datos personales', p: 'Un paciente puede pedir una copia de sus datos, corregirlos, que se eliminen o no recibir mensajes. Los pedidos llegan a **Privacidad → Pedidos**, con la fecha límite para responder. En **Quién abrió cada ficha** se ve qué usuario la consultó y cuándo.', nota: 'DOVA no elimina a quien tiene historia clínica o cobros: hay que conservarlos.' },
+  { t: 'Conectar otros sistemas', p: 'En **Integraciones** se crea una clave para que otro programa lea o cargue datos, por ejemplo el del contador. Marcá solo los permisos que necesita y guardá la clave: se muestra una sola vez. Se puede dar de baja en cualquier momento. Los datos clínicos no se comparten por esta vía.' },
 ];
 
 const grupo = (titulo, secciones) => ({ grupo: titulo, secciones });
@@ -247,6 +293,7 @@ module.exports = {
         { t: 'Trabajos de laboratorio', img: 'asistente-lab', pie: 'Clínica → Laboratorio.', pasos: ['Cada trabajo muestra laboratorio, entrega estimada y el turno para colocarlo.', 'Cuando llega, tocá **Editar** y pasalo a recibido; una vez revisado, a controlado.', '**Orden** imprime la hoja para el laboratorio y **Archivos** guarda fotos o escaneos.'], nota: 'Los atrasados se marcan en rojo. Si el paciente tiene turno antes de que llegue, avisá a recepción.' },
         { t: 'Equipos y mantenimiento', img: 'asistente-equipos', pie: 'Clínica → Equipos.', p: 'Con **+ Nuevo** se carga cada equipo y cada cuánto se revisa. Después de un servicio, registralo en **Mantenimientos**: DOVA calcula la próxima fecha.' },
         { t: 'Alertas', img: 'asistente-alertas', pie: 'Clínica → Alertas.', p: 'Junta lo que hay que atender: mantenimientos y garantías por vencer, controles biológicos sin resultado, paquetes por vencer e insumos bajos o por vencer.' },
+        { t: 'Pedir lo que falta', p: 'En **Inventario → Órdenes de compra**, tocá **+ Pedir insumos** y anotá qué hace falta y cuánto. El pedido le llega a quien aprueba las compras.' },
         { t: 'Consultar el stock', img: 'asistente-inventario', pie: 'Inventario → Insumos.', p: 'En **Inventario** se ve cuánto hay de cada cosa. **Por vencer** ordena los lotes por fecha: usá primero los que vencen antes. Avisá al gerente o administrador lo que está bajo el mínimo.' },
       ]),
       grupo('Ayuda', cierre('tu administrador o gerente', [['Me olvidé de marcar la entrada o la salida', 'Avisá el mismo día al administrador o gerente, para que quede aclarado.'], ['No me deja usar un paquete', 'El aviso dice el motivo: vencido, ya usado o de un ciclo sin liberar. En cualquier caso, hay que reprocesarlo.']]))],

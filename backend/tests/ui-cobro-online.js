@@ -48,7 +48,7 @@ const mock = http.createServer((rq, rs) => {
     await a.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 }); await a.waitForTimeout(1000);
     await a.evaluate(() => DovaApp.navegar('finanzas'));
     const f = a.frameLocator('.dova-ventana[data-ventana-ruta="finanzas"] iframe');
-    await f.locator('text=Cobro online').first().click();
+    await f.locator('[data-subtab=online]').click();
     await f.locator('.dova-cobro-online').waitFor({ timeout: 10000 });
     const txt = await f.locator('.dova-cobro-online').innerText();
     P('Finanzas → Cobro online muestra el estado y la URL de aviso', /Pasarela conectada/.test(txt) && /Activado/.test(txt) && /api\/cobro-online\/aviso\/pagopar/.test(txt), txt.slice(0, 300));

@@ -412,7 +412,7 @@ html input:not([type="checkbox"]):not([type="radio"]):focus, html select:focus, 
 html select { appearance: none; -webkit-appearance: none; padding-right: 32px; background-image: var(--win-chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; cursor: pointer; }
 html select[multiple] { background-image: none; padding-right: 10px; }
 html input:disabled, html select:disabled, html textarea:disabled { opacity: .55; cursor: not-allowed; }
-html input::placeholder, html textarea::placeholder { color: var(--ink-soft); opacity: .85; }
+html input::placeholder, html textarea::placeholder { color: var(--ink-soft); opacity: 1; }
 html input[type="checkbox"], html input[type="radio"] { width: 18px; height: 18px; accent-color: var(--terracotta); cursor: pointer; }
 
 /* ---- Botones ---- */

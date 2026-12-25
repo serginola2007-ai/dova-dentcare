@@ -6,7 +6,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright'); con
 const U = process.env.DOVA_URL || 'http://localhost:4500'; const SLUG = process.env.SLUG || 'san-roque'; const PREFIJO = process.env.PREFIJO || 'm_'; const CLAVE = process.env.CLAVE || 'admin'; let fallas = 0;
 
 (async()=>{const db=new Pool({connectionString:process.env.DATABASE_URL});const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});let vistas=0;
-for(const [vn,vp,mob] of [['note',{width:1280,height:640},false],['cel',{width:360,height:740},true]])for(const r of ['admin','gerente','odontologo','recepcion','asistente','helpdesk']){
+for(const [vn,vp,mob] of [['note',{width:1280,height:640},false],['cel',{width:360,height:740},true]])for(const r of (process.env.ROLES||'admin,gerente,odontologo,recepcion,asistente,helpdesk').split(',')){
  await db.query('delete from login_intentos');const ctx=await b.newContext({viewport:vp,isMobile:mob,hasTouch:mob});const p=await ctx.newPage();let ruta='login';
  const ev=(t)=>{fallas++;console.log(`MAL ${vn} ${r} ${ruta}: ${t}`);};
  p.on('pageerror',e=>ev('ERROR '+e.message.slice(0,160)));p.on('response',x=>{if(x.status()>=400&&/\/api\//.test(x.url()))ev(x.status()+' '+x.url().replace(U,''))});

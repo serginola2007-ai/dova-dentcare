@@ -241,6 +241,11 @@ r.use('/', require('./bandeja').router);
 // Archivar los pendientes viejos (sin borrar).
 r.use('/', require('./archivo').router);
 
+// Los dos números que recorren todas las fichas: valen un minuto por clínica (Inicio los pide cada vez que alguien entra).
+const guardados = new Map();
+async function porMinuto(clave, fn) { const g = guardados.get(clave); if (g && g.vence > Date.now()) return g.v; const v = fn(); guardados.set(clave, { v, vence: Date.now() + 60000 }); try { return await v; } catch (e) { guardados.delete(clave); throw e; } }
+setInterval(() => { for (const [k, g] of guardados) if (g.vence < Date.now()) guardados.delete(k); }, 300000).unref();
+
 r.get('/panel', requirePermiso(...VER), h(async (req) => {
   const c = req.clinicaId;
   const uno = async (sql, params = [c]) => Number((await query(sql, params)).rows[0].n);
@@ -252,10 +257,10 @@ r.get('/panel', requirePermiso(...VER), h(async (req) => {
     uno("SELECT count(*) n FROM piezas_observacion WHERE clinica_id=$1 AND estado='en_observacion' AND fecha_reevaluacion <= current_date"),
     uno(`SELECT count(*) n FROM planes_tratamiento pt JOIN pacientes p ON p.id=pt.paciente_id AND p.activo WHERE pt.clinica_id=$1 AND pt.estado IN ('pendiente','aprobado','en_proceso')
           AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))`),
-    uno(`SELECT count(*) n FROM pacientes p WHERE p.clinica_id=$1 AND p.activo
+    porMinuto(`reactivar:${c}`, () => uno(`SELECT count(*) n FROM pacientes p WHERE p.clinica_id=$1 AND p.activo
           AND (SELECT max(t.fecha) FROM turnos t WHERE t.paciente_id=p.id AND t.estado='atendido') < current_date - 365
-          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))`),
-    uno("SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD')"),
+          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))`)),
+    porMinuto(`cumple:${c}`, () => uno("SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD')")),
     uno("SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha = current_date + 1 AND estado IN ('reservado','confirmado')"),
     uno("SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN current_date AND current_date + 1 AND estado='reservado' AND confirmacion <> 'confirmado'"),
     uno("SELECT count(*) n FROM laboratorio WHERE clinica_id=$1 AND estado NOT IN ('recibido','controlado','instalado','cancelado','entregado') AND fecha_estimada < current_date"),

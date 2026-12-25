@@ -23,8 +23,9 @@ async function buscar(clinicaId, q, permisos, usuario) {
   if (termino.length < 2) throw new ApiError(400, 'La búsqueda requiere al menos 2 caracteres');
   const categoriasPermitidas = CATEGORIAS.filter((c) => permisos.includes(c.permiso));
 
+  const ids = await repo.idsPorNombre(clinicaId, termino);
   const resultados = await Promise.all(
-    categoriasPermitidas.map((c) => c.fn(clinicaId, termino))
+    categoriasPermitidas.map((c) => c.fn(clinicaId, termino, ids))
   );
 
   const respuesta = {};

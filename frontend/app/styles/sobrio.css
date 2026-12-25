@@ -179,7 +179,7 @@ body.dova-ocupado::after {
 .dova-tabla tbody tr:only-child:hover > td[colspan]:only-child { background: var(--white); }
 .dova-fac-vacio { border: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; padding: 22px 16px; }
 .dova-fac-vacio h3 { font-size: 15px; }
-.dova-vacio-pista { display: block; margin: 4px 0 0 28px; font-size: 12px; color: var(--ink-soft); opacity: .85; }
+.dova-vacio-pista { display: block; margin: 4px 0 0 28px; font-size: 12px; color: var(--ink-soft); }
 
 /* Campos compactos, a la altura de los botones (aire más técnico) */
 /* Prioridad de un simple "input" (el :where no suma): le gana a base.css pero
@@ -386,3 +386,6 @@ body.dova-visor-abierto { overflow: hidden; }
 @media (min-width: 769px) { td.dova-vacio { display: table-cell; margin: 0; border: 0; } td.dova-vacio::before { margin-right: 10px; } }
 .dova-vacio:has(> p + p) { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .dova-vacio:has(> p + p) > p { margin: 0; grid-column: 2; }
+
+/* Un enlace dentro de un texto se distingue por el subrayado, no solo por el color. */
+.dova-main p > a, .dova-main .dova-nota a, .dova-main .dova-nota a[class], .dova-main p > a[class]:not(.dova-btn-primary):not(.dova-btn-secundario) { text-decoration: underline !important; text-underline-offset: 2px; }

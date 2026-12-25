@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Volumen, accesibilidad y manuales (25/12/2026)
+
+- **Medido con una clínica de 50.068 pacientes, 133.723 turnos, 116.647 cobros y 5.030 insumos:** 185 consultas, mediana 3 ms, una sola pasa de 1 segundo (Panel del dueño, 1,4 s).
+- **Corregido:** la búsqueda general recorría todas las fichas cinco veces por pedido. Con 10 personas trabajando a la vez, el 5 % más lento tardaba 2,4 s; ahora 0,3 s. Con 30, la mitad de los pedidos tardaba 1,2 s; ahora 0,03 s.
+- **Corregido:** pedir los cobros sin fechas traía todos los años (40 MB); ahora, los últimos 90 días.
+- **Corregido (accesibilidad):** contraste bajo en filas inactivas y textos de ayuda, enlaces que solo se distinguían por el color y botones cuyo nombre no coincidía con lo que se lee. Prueba nueva `ui-accesibilidad.js`: 213 pantallas en claro y oscuro, sin problemas graves.
+- Los manuales de cada rol incluyen las funciones nuevas. La página de DOVA lista automatizaciones, sucursales y API en su plan.
+
 ## Sucursales (0091, 25/12/2026)
 
 - **Nuevo:** una clínica puede tener varias sucursales en la misma cuenta (menú «Sucursales», plan Premium). **Cada una tiene** su agenda, sillones, caja y stock; **comparten** pacientes, historia, precios, profesionales e informes. Quien no agrega sucursales no nota ningún cambio.

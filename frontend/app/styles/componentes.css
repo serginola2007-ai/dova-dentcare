@@ -141,7 +141,7 @@ button.dova-ext-kpi, .dova-ext-kpi { display: flex; flex-direction: column; just
 .dova-op-toolbar { flex-wrap: wrap; gap: 10px; }
 .dova-op-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dova-op-nav input, .dova-op-nav select { width: auto; min-width: 0; }
-.dova-op-fila-apagada td { opacity: .82; }
+.dova-op-fila-apagada td { opacity: .94; }
 .dova-op-buscapac { position: relative; }
 .dova-op-resultados { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 2px; background: var(--white); max-height: 240px; overflow-y: auto; }
 .dova-op-resultados:empty { display: none; }

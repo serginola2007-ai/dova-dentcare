@@ -17,7 +17,7 @@ async function listarPorPaciente(clinicaId, pacienteId) {
 async function listar(clinicaId, { desde, hasta } = {}) {
   const cond = ['pg.clinica_id = $1'];
   const params = [clinicaId];
-  if (desde) { params.push(desde); cond.push(`pg.fecha >= $${params.length}`); }
+  if (desde) { params.push(desde); cond.push(`pg.fecha >= $${params.length}`); } else cond.push("pg.fecha >= now() - interval '90 days'"); // sin rango: no traer todos los años
   if (hasta) { params.push(hasta); cond.push(`pg.fecha <= $${params.length}`); }
   const res = await query(
     `SELECT pg.*, p.nombre AS paciente_nombre, p.apellido AS paciente_apellido

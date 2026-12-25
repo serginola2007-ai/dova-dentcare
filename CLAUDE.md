@@ -278,7 +278,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - `frontend/dova/index.html` + `dova.css` (sin JS) e imágenes en `dova/img/*.webp`. `/` → `/dova/`; el personal entra por "Ingresar" (`/mecanico/`). La app instalada NO pasa por la página: `start_url` es `/mecanico/?app=1` y `/?app=1` (instalaciones viejas) redirige a `/mecanico/`.
 - Precios mensuales: Esencial Gs. 190.000, Base 290.000, Completo 450.000, Premium 690.000 (referencia: Dentalink desde US$29). Sección "Todo lo que incluye" (#incluye): 39 funciones reales en 6 grupos; no agregar funciones que no existan. Lo que lista cada plan sale de `config/planes.js` (`MODULOS.desde`): si cambia un módulo de plan, actualizar la página.
 - DOVA emite comprobantes internos y, si la clínica la activa, factura electrónica (SIFEN), todavía sin probar con la DNIT real: en la página decir "comprobantes", nunca "facturas", hasta esa prueba. Toques de guaraní medidos y visibles (saludo "Mba'éichapa" en la portada, "Ñane retã", "Ñañomongeta" en el cierre, "Jajotopata", "Aguyje"); sin frases afectivas tipo "Rohayhu". Sección #paraguay: solo afirmaciones verificadas en el sistema.
-- Contacto: WhatsApp 0982 645 463 (wa.me/595982645463), s.dova.py@gmail.com (correo de DOVA). "Varias sedes" figura como "próximamente" (todavía no existe). No anunciar el cobro online hasta probarlo con Pagopar real. No anunciar copias de seguridad diarias hasta que `copias.yml` corra en verde.
+- Contacto: WhatsApp 0982 645 463 (wa.me/595982645463), s.dova.py@gmail.com (correo de DOVA). No anunciar el cobro online hasta probarlo con Pagopar real. No anunciar copias de seguridad diarias hasta que `copias.yml` corra en verde.
 
 ## Inicio, celular y apariencia
 - Inicio (recepción/admin): `seccionHoy`/`cargarHoy` en `app/pages/inicio.js` (`GET /api/agenda?desde=hoy&hasta=hoy`) y `filaAtender(..., nivel)` con `data-nivel` urgente/aviso; `DovaInicio.ordenarAtender` ordena después de que la extensión suma sus filas.
@@ -393,3 +393,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Stock por sucursal = lotes (`dova_stock(insumo, total, sede)`); `insumos.stock_actual` sigue siendo el total. Un traslado es tipo `traslado`, no salida. Todo lo que se le dice a un paciente sobre dónde ir usa `dova_lugar(sede)`.
 - Una prueba de sucursales crea su propia clínica con `tests/ayuda-sedes.js` (no se pueden deshacer en una compartida).
 - En la base, hora de caja con `clock_timestamp()`: `now()` es la del inicio de la transacción.
+
+## Volumen y accesibilidad (25/12/2026)
+- Buscar por nombre de paciente en otra tabla: una sola consulta de ids (`busqueda.idsPorNombre`) y `= ANY(ids)`, nunca repetir el LIKE sobre turnos o cobros. Lo que recorre todas las fichas y se pide en Inicio va con `porMinuto` (seguimiento).
+- `tests/ui-accesibilidad.js` (necesita `AXE`=ruta de axe-core) tiene que dar 0. Un enlace dentro de un texto va subrayado.

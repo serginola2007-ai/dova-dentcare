@@ -1,0 +1,18 @@
+/* global document, window, DovaApp, axe */
+/* Accesibilidad con axe-core (WCAG 2.1 A y AA) en todas las secciones del administrador y en las páginas públicas, modo claro y oscuro.
+   Necesita AXE = ruta de axe-core/axe.min.js. Falla con problemas graves o críticos. MODOS y RUTAS (separadas por coma) para acotar. */
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright'); const { Pool } = require('pg'); const fs = require('fs');
+const U = process.env.DOVA_URL || 'http://localhost:4500'; const SLUG = process.env.SLUG || 'san-roque'; const AXE = fs.readFileSync(process.env.AXE, 'utf8'); const db = new Pool({ connectionString: process.env.DATABASE_URL });
+(async () => {
+  await db.query('DELETE FROM login_intentos'); const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }); const total = new Map(); let vistas = 0;
+  const revisar = async (p, donde) => { vistas += 1; const v = await p.evaluate(async () => { const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], resultTypes: ['violations'] }); return r.violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => ({ id: x.id, n: x.nodes.length, ej: x.nodes.slice(0, 2).map((n) => `${n.target.join(' ')} ${(n.any[0] || n.all[0] || {}).message || ''}`.slice(0, 260)) })); }); for (const x of v) { const k = x.id; const t = total.get(k) || { veces: 0, donde: new Set(), ej: [] }; t.veces += x.n; t.donde.add(donde); if (t.ej.length < 8) t.ej.push(`${donde}: ${x.ej[0]}`); total.set(k, t); } };
+  for (const modo of (process.env.MODOS || 'claro,oscuro').split(',')) {
+    const c = await b.newContext({ viewport: { width: 1366, height: 768 }, bypassCSP: true }); await c.addInitScript(AXE); const p = await c.newPage(); await p.goto(`${U}/mecanico/index.html?clinica=${SLUG}`); await p.waitForTimeout(600); await revisar(p, `${modo} ingreso`);
+    await p.fill('#login-username', `${process.env.PREFIJO || 'm_'}admin`); await p.fill('#login-password', process.env.CLAVE || 'admin'); await p.click('#form-login button[type=submit]'); await p.waitForTimeout(2500); await p.evaluate((m) => DovaApp.aplicarModo(m), modo); await p.waitForTimeout(300); await revisar(p, `${modo} escritorio`);
+    let rutas = await p.evaluate(() => [...new Set([...document.querySelectorAll('#menu-root [data-ruta]')].map((e) => JSON.stringify([e.dataset.ruta, e.dataset.sub || ''])))].map((x) => JSON.parse(x))); if (process.env.RUTAS) rutas = rutas.filter(([r]) => process.env.RUTAS.split(',').includes(r));
+    await p.goto(`${U}/mecanico/index.html?ventana=1#configuracion`); await p.waitForTimeout(1200); await p.evaluate((m) => DovaApp.aplicarModo(m), modo);
+    for (const [r, s] of rutas) { await p.evaluate(([x, y]) => { window.DovaSubPendiente = y || undefined; return DovaApp.navegar(x); }, [r, s]).catch(() => {}); await p.waitForTimeout(700); await revisar(p, `${modo} ${r}${s ? `/${s}` : ''}`); } await c.close();
+  }
+  const w = await b.newContext({ viewport: { width: 390, height: 844 }, bypassCSP: true }); await w.addInitScript(AXE); const q = await w.newPage(); for (const u of [`/c/${SLUG}/`, `/c/${SLUG}/reservar.html`, `/c/${SLUG}/ingresar.html`, '/dova/', '/dova/api.html']) { await q.goto(U + u); await q.waitForTimeout(1200); await revisar(q, `web ${u}`); }
+  for (const [k, t] of total) { console.log(`MAL  ${k}: ${t.veces} en ${t.donde.size} pantallas`); t.ej.forEach((e) => console.log(`       ${e}`)); } console.log(`${vistas} pantallas revisadas, ${total.size} tipos de problema`); await b.close(); await db.end(); process.exit(total.size || !vistas ? 1 : 0);
+})();

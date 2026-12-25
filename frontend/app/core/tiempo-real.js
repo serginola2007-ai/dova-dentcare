@@ -202,7 +202,7 @@ const DovaVivo = (() => {
     // La campanita solo "grita" (en rojo) con lo nuevo desde la última vez que se abrió; lo ya visto queda en gris.
     let visto = 0; try { visto = Number(localStorage.getItem('dova-campana-vista') || 0); } catch (_e) { /* */ }
     if (visto > n) visto = n;
-    if (num) { num.hidden = !n; num.textContent = n > 99 ? '99+' : String(n); num.classList.toggle('vista', n <= visto); }
+    if (num) { num.hidden = !n; num.textContent = n > 99 ? '99+' : String(n); num.classList.toggle('vista', n <= visto); num.closest('button').setAttribute('aria-label', n ? `Avisos: ${n > 99 ? '99+' : n} sin leer` : 'Avisos'); }
     document.title = n ? `(${n}) ${tituloBase}` : tituloBase;
     if (avisarNuevas && antes !== null && n > antes) {
       try {
