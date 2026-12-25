@@ -35,10 +35,10 @@ async function post(ruta, cuerpo) {
   return j;
 }
 
-const fechaPagopar = (d) => {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
+// Pagopar toma la fecha en hora de Paraguay (el servidor está en UTC).
+const fechaPagopar = (d) => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+}).format(d);
 
 async function crearCobro({ pedidoComercio, monto, descripcion, vence, comprador, clinicaId }) {
   const c = cfg(clinicaId);

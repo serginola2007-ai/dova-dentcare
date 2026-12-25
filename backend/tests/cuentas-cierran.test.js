@@ -6,7 +6,7 @@ const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL }); const B = `${process.env.DOVA_URL || 'http://localhost:4500'}/api`;
 const SLUG = process.env.SLUG || 'san-roque'; const PASOS = Number(process.env.PASOS) || 600; const SEMILLA = Number(process.env.SEMILLA) || Date.now() % 1e6;
 const res = []; const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 700)); };
-let sem = SEMILLA; const azar = () => { sem = (sem * 1103515245 + 12345) % 2147483648; return sem / 2147483648; };
+let sem = SEMILLA; const azar = () => { sem = (sem + 0x6D2B79F5) | 0; let t = Math.imul(sem ^ (sem >>> 15), 1 | sem); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const uno = (l) => l[Math.floor(azar() * l.length)]; const ent = (a, b) => a + Math.floor(azar() * (b - a + 1));
 const filas = async (s, p) => (await db.query(s, p)).rows;
 

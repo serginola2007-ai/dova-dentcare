@@ -198,7 +198,7 @@ async function registrarPago(id, d, actor) {
   const nota = str(d.nota || '').trim().slice(0, 200) || null;
   let fecha = str(d.fechaPago || '').slice(0, 10);
   if (fecha && (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(`${fecha}T12:00:00Z`)))) throw new ApiError(400, 'Fecha de pago inválida');
-  fecha = fecha || new Date().toISOString().slice(0, 10);
+  fecha = fecha || require('../../utils/recurso').hoyIso();
   try {
     const r = await query('INSERT INTO suscripcion_pagos (clinica_id, periodo, monto, fecha_pago, nota, creado_por) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [Number(id), periodo, m, fecha, nota, actor.id]);
     await auditar(actor, id, 'clinica_pago_registrado', { clinica: c.nombre, periodo, monto: m });

@@ -117,14 +117,14 @@ async function anular(clinicaId, id, usuario, { motivo } = {}) {
   if (m.length < 5) throw new ApiError(400, 'Escribí el motivo de la anulación (queda registrado)');
   // Cierre contable: un pago de un período cerrado no se puede anular.
   const { query } = require('../../config/db');
-  const previo = await query('SELECT fecha FROM pagos WHERE clinica_id=$1 AND id=$2', [clinicaId, id]);
+  const previo = await query('SELECT fecha, cuota_id FROM pagos WHERE clinica_id=$1 AND id=$2', [clinicaId, id]);
   if (previo.rowCount) {
     const { verificarBloqueoContable } = require('../finanzas-ext/cuentas.service');
     const fechaLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date(previo.rows[0].fecha));
     await verificarBloqueoContable(clinicaId, fechaLocal);
   }
   // El pago y su cuota cambian juntos: la cuota vuelve a quedar pendiente (se reclama y se puede cobrar de nuevo).
-  const pago = await require('../../config/db').conCandado(`pago:${Number(id)}`, async () => {
+  const pago = await require('../../config/db').conCandado([`pago:${Number(id)}`, previo.rowCount && previo.rows[0].cuota_id ? `cuota:${previo.rows[0].cuota_id}` : null], async () => {
     const p = await repo.anular(clinicaId, id, m, usuario.id);
     if (p && p.cuota_id) p.cuotaReabierta = await planesPagoRepo.reabrirCuota(p.cuota_id);
     return p;

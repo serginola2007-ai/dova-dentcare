@@ -57,7 +57,7 @@ async function abrir(clinicaId, datos, usuario) {
 async function abrirSinCandado(clinicaId, datos, usuario) {
   const existente = await repo.obtenerAbierta(clinicaId);
   if (existente) {
-    const esDeOtroDia = new Date(existente.fecha).toDateString() !== new Date().toDateString();
+    const esDeOtroDia = String(existente.fecha).slice(0, 10) !== require('../../utils/recurso').hoyIso();
     throw new ApiError(
       409,
       esDeOtroDia

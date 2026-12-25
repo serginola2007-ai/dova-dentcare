@@ -81,7 +81,7 @@ async function exportar(clinicaId, usuario, res) {
   const cid = Number(clinicaId);
   const cli = (await query('SELECT nombre, slug FROM clinicas WHERE id=$1', [cid])).rows[0] || { nombre: 'Clínica', slug: 'clinica' };
   const { directas, hijas } = await tablasDeLaClinica();
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = require('../../utils/recurso').hoyIso();
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="dova-${String(cli.slug).replace(/[^a-z0-9-]/g, '')}-todos-los-datos-${fecha}.xlsx"`);
   res.setHeader('Cache-Control', 'no-store');
