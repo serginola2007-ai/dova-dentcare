@@ -155,9 +155,9 @@ const DovaInicioExtras = (() => {
     const cont = document.createElement('section');
     cont.className = 'dova-guias'; cont.id = 'cfg-guias';
     cont.innerHTML = `<h2 class="dova-view-title" style="margin-top:32px">Manuales</h2>
-      <p class="dova-nota">Un manual por puesto, con capturas de cada pantalla. Sirve para imprimir o tener en el celular.</p>
+      <p class="dova-nota">Un manual por puesto, con capturas de cada pantalla. Sirve para imprimir o tener en el celular. Si preferís aprender haciendo, están los <button type="button" class="dova-btn-link" data-ir-aprender>recorridos guiados</button>.</p>
       <ul class="dova-guias-lista">${guias.map(([k, t, d]) => `<li><a class="dova-btn-link" href="/docs/guias/manual-${k}.pdf" target="_blank" rel="noopener" download>Manual de ${esc(t)} (PDF)</a> <span class="dova-nota">${esc(d)}${k === mia ? ' · el tuyo' : ''}</span></li>`).join('')}</ul>`;
-    elMain.appendChild(cont);
+    elMain.appendChild(cont); cont.querySelector('[data-ir-aprender]').addEventListener('click', () => DovaApp.navegar('aprender'));
   }
 
   async function extenderConfiguracion(elMain) {

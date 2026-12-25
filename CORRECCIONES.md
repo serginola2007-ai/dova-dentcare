@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Aprender DOVA: recorridos guiados por rol (0087, 25/12/2026)
+
+- **Nuevo:** menú «Aprender DOVA». Doce recorridos cortos sobre las pantallas de verdad; cada persona ve los que corresponden a sus permisos. Señalan el botón, explican para qué sirve y cierran con una pregunta de repaso.
+- No guardan nada: mientras dura el recorrido la pantalla de atrás no se puede tocar. Solo queda anotado cuál se terminó.
+- Quien administra usuarios ve qué terminó cada uno (sin medir errores ni tiempos).
+- **Corregido:** un botón marcado como oculto se veía igual, porque su estilo pisaba el atributo `hidden`. Ahora vale para todo el sistema.
+- Migración 0087: tabla `capacitacion_avance`. Pruebas: `capacitacion.test.js` (11) y `ui-capacitacion.js` (16; seis roles, recepción en celular).
+
 ## Centro de privacidad (0086, 25/12/2026)
 - **Privacidad** (menú Administración; administrador y gerente): pedidos sobre datos personales con su plazo de 30 días (el que promete la página), aviso antes de que venza y respuesta guardada.
 - **Quién abrió cada ficha:** una fila por persona y por día, con el soporte de DOVA identificado.

@@ -402,3 +402,6 @@ body.dova-menu-abierto .dova-menu-overlay {
 }
 
 .dova-link-peligro { color: var(--rust) !important; }
+
+/* Lo marcado como oculto se oculta siempre, aunque su clase defina display. */
+[hidden] { display: none !important; }

@@ -940,3 +940,15 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-cal-medida { border-top: 1px solid var(--border); padding: 12px 0; }
 .dova-cal-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .dova-cal-cab h3 { margin: 0; font-size: 15px; }
+
+/* Aprender DOVA: recorrido sobre la pantalla */
+.dova-rec { position: fixed; inset: 0; z-index: 12000; }
+.dova-rec.sin-foco { background: rgba(0,0,0,.45); }
+.dova-rec-foco { position: fixed; border: 2px solid var(--terracotta); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); }
+.dova-rec-tarjeta { position: fixed; width: min(380px, calc(100vw - 24px)); padding: 16px 18px; background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.28); pointer-events: auto; outline: none; }
+.dova-rec-tarjeta h3 { margin: 4px 0 8px; font-size: 17px; }
+.dova-rec-tarjeta p { margin: 0 0 10px; }
+.dova-rec-botones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+.dova-rec-botones span { display: flex; gap: 8px; }
+.dova-rec-opciones { display: grid; gap: 8px; margin-bottom: 10px; }
+.dova-rec-opciones button { text-align: left; white-space: normal; height: auto; }
