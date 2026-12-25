@@ -310,6 +310,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Planes de pago: `POST /api/planes-pago/:id/anular {motivo}` (`planes_pago.manage`). Plan `cancelado`, cuotas sin pagar `anulada`. Toda consulta de cuotas por cobrar filtra las dos cosas. `pagos.anular` reabre la cuota (`reabrirCuota`). Un plan vigente por presupuesto.
 - Deshacer (0075): salir de `atendido` anula el cargo (`cargo-atencion.anularAtencion`) y devuelve insumos; toda acción nueva que genere plata o stock necesita su inversa y un control en `tests/cuentas-cierran.test.js` (simulación al azar; `PASOS` y `SEMILLA` por entorno). Correrla después de tocar cobros, agenda, caja, facturas o stock.
 - Orden de candados: `presupuesto:cuenta:<id>` → `planpago:<id>` / `cuota:<id>` → `caja:<clínica>`. Dentro de `conCandado` no usar `try/catch` que siga después de un error de SQL: la transacción ya está perdida.
+- Etiquetas: `<label>Texto</label><input>` se une solo (`DovaAyudantes`, observador). Lo pasado se atenúa con opacidad ≥ .82 y letra `--ink`, nunca gris claro.
 - Sin base: `error.middleware` responde 503 `SIN_BASE`. En `api.js`, solo un 401/403 real cierra la sesión.
 - Listas de toda la clínica: calcular en la base de una vez (nunca una consulta por paciente) y sin `LIMIT` silencioso. `atencionesPendientesDe(clinicaId, ids)`, `X.filasPorPartes(tbody, filas, fila, …)` para dibujar de a 100.
 - CSV: siempre `celdaCsv` (`utils/texto.js`) o `X.descargarCsv`. Conexiones con `jit=off`.

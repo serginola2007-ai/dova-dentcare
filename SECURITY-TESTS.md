@@ -73,7 +73,7 @@ Servidor local, base de prueba, después de dar página propia a cada clínica.
 
 | Prueba | Resultado |
 |---|---|
-| `barrido-rutas.js` | 657 rutas; 2 avisos esperados (`/api/soporte/estado` y `/salir`) |
+| `barrido-rutas.js` | 658 rutas (repetido el 25/12); 2 avisos esperados (`/api/soporte/estado` y `/salir`) |
 | `idor-clinicas.js` | ninguna tabla de la otra clínica cambió |
 | `inyeccion-fk.js` | terminó sin error |
 | `integridad-clinicas.js` | 222 relaciones; 3 cruzadas, todas acciones del dueño de DOVA sobre sus clientes |

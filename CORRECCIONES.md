@@ -14,6 +14,11 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Lectura y campos más cómodos (25/12/2026)
+- Tocar el nombre de un campo lo selecciona, en todas las pantallas (`unirEtiquetas` en `ayudantes.js`). También sirve para lectores de pantalla y gestores de contraseñas; los campos dentro de tablas toman el título de su columna.
+- Agenda e Inicio: los turnos atendidos, cancelados o de más temprano se leían en gris muy claro; ahora tienen buen contraste en modo claro y oscuro. Verde de la página web apenas más oscuro.
+- Revisión automática con axe (WCAG 2 A y AA) en 80 pantallas: de 335 observaciones a 6 menores.
+
 ## Deshacer sin dejar restos y caídas del servidor (25/12/2026)
 - **Turno marcado «Atendido» por error:** al cambiarlo se anula su cargo (antes el paciente quedaba debiendo). Corregir el tratamiento, el odontólogo o la fecha de un turno atendido corrige también el cargo, los insumos y la comisión. Con el mes contable cerrado no se puede. La migración 0075 anula los cargos que habían quedado sueltos.
 - **Caja:** un movimiento ya no puede entrar mientras se está cerrando. **Presupuestos:** no se cancelan mientras se los cobra.

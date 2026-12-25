@@ -76,6 +76,31 @@ const DovaAyudantes = (() => {
     }).observe(caja, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden'] });
   }
 
+  /* Cada etiqueta queda unida a su campo: tocar el nombre lo selecciona, y los lectores de pantalla y los
+     gestores de contraseñas saben qué es. Sirve para todo el HTML que escribe <label>Texto</label><input>. */
+  let nEtiqueta = 0;
+  function unirEtiquetas(raiz) {
+    raiz.querySelectorAll('label:not([for])').forEach((l) => {
+      if (l.querySelector('input, select, textarea')) return;
+      const sig = l.nextElementSibling;
+      const campo = sig && (sig.matches('input, select, textarea') ? sig : sig.querySelectorAll('input, select, textarea').length === 1 ? sig.querySelector('input, select, textarea') : null);
+      if (!campo || campo.type === 'hidden') return;
+      if (!campo.id) { nEtiqueta += 1; campo.id = `campo-${nEtiqueta}`; }
+      l.htmlFor = campo.id;
+    });
+    // Campo dentro de una tabla: su nombre es el título de la columna (y la fila, si empieza con un texto).
+    raiz.querySelectorAll('td input:not([aria-label]):not([type=hidden]), td select:not([aria-label]), td textarea:not([aria-label])').forEach((campo) => {
+      if (campo.labels && campo.labels.length) return;
+      const td = campo.closest('td'); const th = td.closest('table').querySelectorAll('thead th')[td.cellIndex]; const col = th ? th.textContent.trim() : '';
+      const primera = td.parentElement.cells[0]; const fila = primera !== td && !primera.querySelector('input, select') ? primera.textContent.trim().slice(0, 60) : '';
+      const nombre = [fila, col || campo.placeholder].filter(Boolean).join(': '); if (nombre) campo.setAttribute('aria-label', nombre);
+    });
+  }
+  let pendiente = false;
+  const programar = () => { if (pendiente) return; pendiente = true; requestAnimationFrame(() => { pendiente = false; unirEtiquetas(document); }); };
+  const observar = () => { unirEtiquetas(document); new MutationObserver((l) => { if (l.some((m) => m.addedNodes.length)) programar(); }).observe(document.body, { subtree: true, childList: true }); };
+  if (document.body) observar(); else document.addEventListener('DOMContentLoaded', observar);
+
   return { fmtGs, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
 })();
 window.DovaAyudantes = DovaAyudantes;

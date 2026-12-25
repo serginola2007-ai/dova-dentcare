@@ -240,8 +240,8 @@ const DovaWeb = (() => {
     const filaDia = ([d, n]) => {
       const h = horas(d); const m = h[0] || []; const t = h[1] || [];
       return `<tr><td><label class="dova-ext-check" style="margin:0"><input type="checkbox" data-abre="${d}" ${h.length ? 'checked' : ''}/> ${n}</label></td>
-        <td><input type="time" data-d="${d}" data-i="0" data-j="0" value="${m[0] || '08:00'}"/> a <input type="time" data-d="${d}" data-i="0" data-j="1" value="${m[1] || '12:00'}"/></td>
-        <td><label class="dova-ext-check" style="margin:0"><input type="checkbox" data-tarde="${d}" ${t.length ? 'checked' : ''}/> y</label> <input type="time" data-d="${d}" data-i="1" data-j="0" value="${t[0] || '14:00'}"/> a <input type="time" data-d="${d}" data-i="1" data-j="1" value="${t[1] || '19:00'}"/></td></tr>`;
+        <td><input type="time" data-d="${d}" data-i="0" data-j="0" value="${m[0] || '08:00'}" aria-label="Desde"/> a <input type="time" data-d="${d}" data-i="0" data-j="1" value="${m[1] || '12:00'}" aria-label="Hasta"/></td>
+        <td><label class="dova-ext-check" style="margin:0"><input type="checkbox" data-tarde="${d}" ${t.length ? 'checked' : ''}/> y</label> <input type="time" data-d="${d}" data-i="1" data-j="0" value="${t[0] || '14:00'}" aria-label="Segundo horario, desde"/> a <input type="time" data-d="${d}" data-i="1" data-j="1" value="${t[1] || '19:00'}" aria-label="Segundo horario, hasta"/></td></tr>`;
     };
     c.innerHTML = `
       <form data-cfg>

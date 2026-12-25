@@ -141,7 +141,7 @@ button.dova-ext-kpi, .dova-ext-kpi { display: flex; flex-direction: column; just
 .dova-op-toolbar { flex-wrap: wrap; gap: 10px; }
 .dova-op-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dova-op-nav input, .dova-op-nav select { width: auto; min-width: 0; }
-.dova-op-fila-apagada td { opacity: .55; }
+.dova-op-fila-apagada td { opacity: .82; }
 .dova-op-buscapac { position: relative; }
 .dova-op-resultados { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 2px; background: var(--white); max-height: 240px; overflow-y: auto; }
 .dova-op-resultados:empty { display: none; }
@@ -183,14 +183,14 @@ button.dova-ext-kpi, .dova-ext-kpi { display: flex; flex-direction: column; just
 .dova-cal-chip span { display: block; font-size: 11px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
 .dova-cal-chip:hover { filter: brightness(.96); }
 .dova-cal-chip:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
-.dova-cal-atendido { opacity: .7; }
+.dova-cal-atendido { opacity: .88; }
 .dova-cal-confirmado strong::after { content: ' ✓'; }
-.dova-cal-no_asistio, .dova-cal-cancelado, .dova-cal-reprogramado { opacity: .55; text-decoration: line-through; }
+.dova-cal-no_asistio, .dova-cal-cancelado, .dova-cal-reprogramado { opacity: .85; text-decoration: line-through; }
 .dova-cal-mes { display: grid; grid-template-columns: repeat(7, minmax(96px, 1fr)); min-width: 680px; }
 .dova-cal-mes-dia { text-align: center; font-size: 11px; color: var(--ink-soft); padding: 8px 0; border-bottom: 1px solid var(--border-strong, var(--border)); }
 .dova-cal-mes-celda { min-height: 96px; border-top: 1px solid var(--border); border-left: 1px solid var(--border); padding: 4px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
 .dova-cal-mes-celda:hover { background: rgba(0,0,0,.025); }
-.dova-cal-mes-celda.fuera { opacity: .45; }
+.dova-cal-mes-celda.fuera { opacity: .7; }
 .dova-cal-mes-celda.hoy { background: rgba(66,139,109,.07); }
 .dova-cal-mes-celda .dova-cal-chip { font-size: 11px; padding: 2px 5px; }
 .dova-cal-mes-num { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
@@ -726,7 +726,7 @@ body.dova-con-ventanas .dova-main { padding-bottom: 64px; }
 .dova-hoy-quien { display: flex; flex-direction: column; min-width: 0; }
 .dova-hoy-quien > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dova-hoy-estado { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
-.dova-hoy-fila.pasado { opacity: .55; }
+.dova-hoy-fila.pasado { opacity: .85; }
 .dova-hoy-fila.proximo { box-shadow: inset 3px 0 0 var(--terracotta); padding-left: 8px; }
 .dova-hoy-fila.proximo .dova-hoy-estado { color: var(--terracotta); font-weight: 700; }
 
@@ -856,3 +856,9 @@ body.dova-con-ventanas .dova-main { padding-bottom: 64px; }
 .dova-busca-fila label { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 4px; }
 .dova-busca-fila button, .dova-busca-fila .dova-fac-f-botones { margin: 0; }
 .dova-ext-toolbar-botones { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+/* Texto chico legible en lo ya pasado (atendidos, cancelados, turnos de más temprano): se distingue por la opacidad del bloque, no por letra gris clara. */
+.dova-cal-atendido span, .dova-cal-no_asistio span, .dova-cal-cancelado span, .dova-cal-reprogramado span, .dova-cal-web,
+.dova-hoy-fila.pasado .dova-nota, .dova-hoy-fila.pasado .dova-hoy-estado { color: var(--ink); }
+.dova-badge.dova-ext-badge-critica { color: color-mix(in srgb, var(--rust) 78%, var(--ink)); }
+a.dova-btn-link[download] { text-decoration: underline; }

@@ -887,7 +887,7 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
   .dova-dia-turno strong { font-size: 15px; padding-right: 76px; }
   .dova-dia-turno span { font-size: 12px; color: var(--ios-suave); }
   .dova-dia-turno em { position: absolute; top: 9px; right: 10px; font-style: normal; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 11px; background: var(--ios-verde-suave); color: var(--mec-primario); }
-  .dova-dia-turno.dova-cal-cancelado, .dova-dia-turno.dova-cal-no_asistio { opacity: .55; }
+  .dova-dia-turno.dova-cal-cancelado, .dova-dia-turno.dova-cal-no_asistio { opacity: .85; }
   .dova-dia-libre { grid-column: 2; width: 100%; padding: 11px 12px; border: 1.5px dashed var(--ios-chev); border-radius: 10px; background: none; color: var(--ios-suave); font: 12px var(--fuente); text-align: left; cursor: pointer; }
   .dova-dia-ahora { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 6px; }
   .dova-dia-ahora span { font-size: 12px; font-weight: 700; color: var(--mec-primario); }
