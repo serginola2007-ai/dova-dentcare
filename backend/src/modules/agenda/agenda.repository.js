@@ -1,4 +1,5 @@
 const { query } = require('../../config/db');
+const sede = require('../../utils/sede');
 
 const SELECT_TURNO = `
   t.id, t.clinica_id, t.paciente_id, t.odontologo_id, t.fecha, t.hora_inicio,
@@ -6,6 +7,7 @@ const SELECT_TURNO = `
   t.creado_en, t.actualizado_en,
   t.sillon_id, t.origen, t.confirmacion, t.confirmado_en, t.llegada_en, t.en_sillon_en, t.finalizado_en, t.primera_vez,
   (SELECT s.nombre FROM sillones s WHERE s.id = t.sillon_id) AS sillon_nombre,
+  t.sede_id, (SELECT s.nombre FROM sedes s WHERE s.id = t.sede_id) AS sede_nombre,
   p.nombre AS paciente_nombre, p.apellido AS paciente_apellido, p.telefono AS paciente_telefono,
   p.whatsapp AS paciente_whatsapp,
   o.nombre AS odontologo_nombre,
@@ -16,6 +18,8 @@ async function listar(clinicaId, { desde, hasta, odontologoId, estado, pacienteI
   const condiciones = ['t.clinica_id = $1'];
   const params = [clinicaId];
 
+  // En la ficha de un paciente se ven sus turnos de todas las sucursales.
+  const sedes = pacienteId ? null : sede.filtro(); if (sedes) { params.push(sedes); condiciones.push(`t.sede_id = ANY($${params.length}::int[])`); }
   if (desde) { params.push(desde); condiciones.push(`t.fecha >= $${params.length}`); }
   // Sin rango ni paciente: no traer todos los años de turnos (crece sin límite). Último año en adelante.
   if (!desde && !pacienteId) condiciones.push("t.fecha >= current_date - 365");
@@ -76,14 +80,14 @@ async function existeSolapamiento(clinicaId, { odontologoId, fecha, horaInicio, 
 async function crear(clinicaId, datos, creadoPor) {
   const res = await query(
     `INSERT INTO turnos (clinica_id, paciente_id, odontologo_id, fecha, hora_inicio,
-       duracion_minutos, motivo, tratamiento_id, sala, observaciones, creado_por, sillon_id, primera_vez)
+       duracion_minutos, motivo, tratamiento_id, sala, observaciones, creado_por, sillon_id, primera_vez, sede_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
-       COALESCE($13, NOT EXISTS (SELECT 1 FROM turnos x WHERE x.paciente_id = $2 AND x.estado = 'atendido')))
+       COALESCE($13, NOT EXISTS (SELECT 1 FROM turnos x WHERE x.paciente_id = $2 AND x.estado = 'atendido')), $14)
      RETURNING id`,
     [clinicaId, datos.pacienteId, datos.odontologoId, datos.fecha, datos.horaInicio,
       datos.duracionMinutos || 30, datos.motivo || null, datos.tratamientoId || null,
       datos.sala || null, datos.observaciones || null, creadoPor, datos.sillonId || null,
-      typeof datos.primeraVez === 'boolean' ? datos.primeraVez : null]
+      typeof datos.primeraVez === 'boolean' ? datos.primeraVez : null, datos.sedeId || null]
   );
   return obtenerPorId(clinicaId, res.rows[0].id);
 }
@@ -93,7 +97,7 @@ async function actualizar(clinicaId, id, datos) {
     pacienteId: 'paciente_id', odontologoId: 'odontologo_id', fecha: 'fecha',
     horaInicio: 'hora_inicio', duracionMinutos: 'duracion_minutos', motivo: 'motivo',
     tratamientoId: 'tratamiento_id', sala: 'sala', estado: 'estado', observaciones: 'observaciones',
-    sillonId: 'sillon_id',
+    sillonId: 'sillon_id', sedeId: 'sede_id',
   };
   const sets = [];
   const params = [clinicaId, id];

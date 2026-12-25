@@ -4,6 +4,7 @@
      Todo o nada, con candado de la orden: dos personas recibiendo a la vez no cargan dos veces.
    - Diferencias: lo que faltó queda pendiente (recibida en parte) o se cierra; lo que vino mal se anota y no entra al stock.
    Qué comprar (pronostico): consumo real, lo que vence antes de usarse, lo que ya está pedido y lo que tarda en llegar. */
+const sede = require('../../utils/sede');
 const { query, conCandado } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
 const { hoyIso } = require('../../utils/recurso');
@@ -66,9 +67,9 @@ async function avisar(clinicaId, ids, titulo, mensaje, ordenId) {
 }
 
 async function crear(clinicaId, d, usuario) {
-  const items = await leerItems(clinicaId, d.items); const prov = await validarProveedor(clinicaId, d.proveedorId);
+  const sid = await sede.elegida(clinicaId); const items = await leerItems(clinicaId, d.items); const prov = await validarProveedor(clinicaId, d.proveedorId);
   const id = await conCandado(`ordenes:${clinicaId}`, async () => {
-    const r = await query('INSERT INTO ordenes_compra (clinica_id, numero, proveedor_id, nota, solicitada_por) VALUES ($1,(SELECT COALESCE(max(numero),0)+1 FROM ordenes_compra WHERE clinica_id=$1),$2,$3,$4) RETURNING id', [clinicaId, prov, texto(d.nota, 500), usuario.id]);
+    const r = await query('INSERT INTO ordenes_compra (clinica_id, numero, proveedor_id, nota, solicitada_por, sede_id) VALUES ($1,(SELECT COALESCE(max(numero),0)+1 FROM ordenes_compra WHERE clinica_id=$1),$2,$3,$4,$5) RETURNING id', [clinicaId, prov, texto(d.nota, 500), usuario.id, sid]);
     await escribirItems(r.rows[0].id, items); return r.rows[0].id;
   });
   const o = await obtener(clinicaId, id);
@@ -131,7 +132,8 @@ async function recibir(clinicaId, id, d, usuario) {
     if (!detalle.length) throw new ApiError(400, 'Indicá qué llegó');
     let compraId = null;
     if (entran.length) {
-      compraId = (await inventario.crearCompra(clinicaId, { proveedorId: o.proveedorId, items: entran }, usuario)).compraId;
+      const destino = (await query('SELECT sede_id s FROM ordenes_compra WHERE id=$1', [o.id])).rows[0].s; sede.exigir(destino, 'Esa orden'); // entra al stock de la sucursal que la pidió
+      compraId = (await sede.en(destino, () => inventario.crearCompra(clinicaId, { proveedorId: o.proveedorId, items: entran }, usuario))).compraId;
       for (const e of entran) {
         await query('UPDATE orden_compra_items SET recibido=recibido+$2 WHERE id=$1', [e.itemId, e.cantidad]);
         if (e.precioUnitario > 0) await query('UPDATE insumos SET precio_compra=$2 WHERE id=$1', [e.insumoId, e.precioUnitario]);
@@ -150,17 +152,17 @@ async function recibir(clinicaId, id, d, usuario) {
    No cuenta bajas por vencimiento, pérdidas ni ajustes. Resta de lo que hay lo que va a vencer sin llegar a usarse. */
 async function pronostico(clinicaId, q = {}) {
   const cobertura = Math.min(180, Math.max(7, Number(q.cobertura) || 30)); const hoy = hoyIso();
-  const r = await query(`SELECT i.id, i.nombre, i.categoria, i.stock_actual::float AS stock, i.stock_minimo::float AS minimo, i.dias_reposicion AS repo, i.precio_compra::float AS precio, i.proveedor_id AS prov, p.nombre AS proveedor,
+  const r = await query(`SELECT i.id, i.nombre, i.categoria, dova_stock(i.id, i.stock_actual, $2::int)::float AS stock, i.stock_minimo::float AS minimo, i.dias_reposicion AS repo, i.precio_compra::float AS precio, i.proveedor_id AS prov, p.nombre AS proveedor,
       COALESCE(m.usado,0)::float AS usado, m.desde, COALESCE(m.reciente,0)::float AS reciente,
-      COALESCE((SELECT json_agg(json_build_object('v', l.vencimiento, 'c', l.cantidad_actual::float) ORDER BY l.vencimiento NULLS LAST) FROM insumo_lotes l WHERE l.insumo_id=i.id AND l.cantidad_actual > 0),'[]'::json) AS lotes,
-      COALESCE((SELECT sum(oi.cantidad-oi.recibido) FROM orden_compra_items oi JOIN ordenes_compra o ON o.id=oi.orden_id AND o.estado IN ('solicitada','aprobada','recibida_parcial') WHERE oi.insumo_id=i.id),0)::float AS pedido
+      COALESCE((SELECT json_agg(json_build_object('v', l.vencimiento, 'c', l.cantidad_actual::float) ORDER BY l.vencimiento NULLS LAST) FROM insumo_lotes l WHERE l.insumo_id=i.id AND l.cantidad_actual > 0 AND ($2::int IS NULL OR l.sede_id=$2)),'[]'::json) AS lotes,
+      COALESCE((SELECT sum(oi.cantidad-oi.recibido) FROM orden_compra_items oi JOIN ordenes_compra o ON o.id=oi.orden_id AND o.estado IN ('solicitada','aprobada','recibida_parcial') WHERE oi.insumo_id=i.id AND ($2::int IS NULL OR o.sede_id=$2)),0)::float AS pedido
     FROM insumos i LEFT JOIN proveedores p ON p.id=i.proveedor_id
     LEFT JOIN LATERAL (SELECT sum(m.cantidad) FILTER (WHERE m.tipo='salida' AND m.creado_en > now() - interval '90 days') - COALESCE(sum(m.cantidad) FILTER (WHERE m.tipo='entrada' AND m.motivo LIKE 'Devolución del turno%' AND m.creado_en > now() - interval '90 days'),0) AS usado,
-        sum(m.cantidad) FILTER (WHERE m.tipo='salida' AND m.creado_en > now() - interval '30 days') AS reciente, min(m.creado_en) AS desde FROM movimientos_inventario m WHERE m.insumo_id=i.id) m ON true
-    WHERE i.clinica_id=$1 AND i.activo ORDER BY i.nombre`, [clinicaId]);
+        sum(m.cantidad) FILTER (WHERE m.tipo='salida' AND m.creado_en > now() - interval '30 days') AS reciente, min(m.creado_en) AS desde FROM movimientos_inventario m WHERE m.insumo_id=i.id AND ($2::int IS NULL OR m.sede_id=$2)) m ON true
+    WHERE i.clinica_id=$1 AND i.activo ORDER BY i.nombre`, [clinicaId, sede.actual()]);
   // Turnos ya agendados: lo que van a usar según el kit de su tratamiento más el kit base.
-  const ag = await query(`SELECT k.insumo_id AS id, sum(k.cantidad)::float AS c FROM turnos t JOIN tratamiento_kits k ON k.tratamiento_id=t.tratamiento_id WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2::date AND $2::date + $3::int AND t.estado IN ('reservado','confirmado') GROUP BY 1
-    UNION ALL SELECT (b->>'insumoId')::int, sum((b->>'cantidad')::numeric)::float FROM turnos t JOIN clinicas c ON c.id=t.clinica_id CROSS JOIN LATERAL jsonb_array_elements(COALESCE(c.kit_base::jsonb,'[]')) b WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2::date AND $2::date + $3::int AND t.estado IN ('reservado','confirmado') GROUP BY 1`, [clinicaId, hoy, cobertura]);
+  const ag = await query(`SELECT k.insumo_id AS id, sum(k.cantidad)::float AS c FROM turnos t JOIN tratamiento_kits k ON k.tratamiento_id=t.tratamiento_id WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2::date AND $2::date + $3::int AND t.estado IN ('reservado','confirmado') AND ($4::int IS NULL OR t.sede_id=$4) GROUP BY 1
+    UNION ALL SELECT (b->>'insumoId')::int, sum((b->>'cantidad')::numeric)::float FROM turnos t JOIN clinicas c ON c.id=t.clinica_id CROSS JOIN LATERAL jsonb_array_elements(COALESCE(c.kit_base::jsonb,'[]')) b WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2::date AND $2::date + $3::int AND t.estado IN ('reservado','confirmado') AND ($4::int IS NULL OR t.sede_id=$4) GROUP BY 1`, [clinicaId, hoy, cobertura, sede.actual()]);
   const agendado = new Map(); for (const x of ag.rows) agendado.set(x.id, (agendado.get(x.id) || 0) + x.c);
   const sumar = (n) => { const d = new Date(`${hoy}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const items = r.rows.map((i) => {

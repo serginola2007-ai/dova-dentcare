@@ -31,7 +31,7 @@ const MODULOS = {
   ortodoncia: { nombre: 'Ortodoncia', desde: 'completo', permisos: ['ortodoncia.manage', 'ortodoncia.view'] },
   cobro_online: { nombre: 'Cobro online', desde: 'completo', permisos: ['cobro_online.manage'] },
   api: { nombre: 'Integraciones: conectar otros sistemas (API)', desde: 'premium', permisos: ['api.manage'] },
-  sedes: { nombre: 'Varias sedes', desde: 'premium', permisos: [] },
+  sedes: { nombre: 'Varias sucursales en una misma cuenta', desde: 'premium', permisos: ['sedes.manage'] },
 };
 const PERMISO_A_MODULO = {};
 for (const [k, m] of Object.entries(MODULOS)) for (const p of m.permisos) PERMISO_A_MODULO[p] = k;

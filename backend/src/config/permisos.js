@@ -57,6 +57,7 @@ const PERMISOS = [
   { codigo: 'roles.manage', modulo: 'administracion', descripcion: 'Gestionar roles' },
   { codigo: 'clinica.config.manage', modulo: 'administracion', descripcion: 'Editar configuración/branding de la clínica' },
   { codigo: 'privacidad.manage', modulo: 'administracion', descripcion: 'Atender pedidos sobre datos personales y ver quién abrió cada ficha' },
+  { codigo: 'sedes.manage', modulo: 'administracion', descripcion: 'Gestionar sucursales, quién trabaja en cada una, traslados y comparación' },
   { codigo: 'api.manage', modulo: 'administracion', descripcion: 'Crear y dar de baja claves para conectar otros sistemas' },
   { codigo: 'automatizaciones.manage', modulo: 'administracion', descripcion: 'Crear reglas que hacen tareas, avisos o correos solas' },
   { codigo: 'backup.manage', modulo: 'administracion', descripcion: 'Descargar todos los datos de la clínica (Excel)' },

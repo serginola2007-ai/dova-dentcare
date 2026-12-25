@@ -23,6 +23,7 @@ const DovaCaja = (() => {
   async function cajaActual(c) {
     X.vivo(c, ['caja_aperturas', 'caja_movimientos', 'pagos', 'facturas'], () => cajaActual(c));
     const e = await DOVA.get('/caja/estado');
+    if (e.elegirSede) { DovaSedes.cajas(c, e); return; }
     const maneja = puede('caja.manage');
     if (!e.abierta) {
       c.innerHTML = `

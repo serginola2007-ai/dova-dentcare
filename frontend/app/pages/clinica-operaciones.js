@@ -140,7 +140,7 @@ const DovaOperaciones = (() => {
     const sil = await X.tablaCrud({
       root: c.querySelector('[data-sil]'), titulo: 'Sillones / boxes', endpoint: '/operaciones/sillones', puedeCrear: true, puedeEditar: true, puedeBorrar: true,
       descripcion: 'Si asignás sillón a los turnos, DOVA impide reservar dos pacientes en el mismo sillón a la misma hora.',
-      columnas: [{ t: 'Nombre', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Ubicación', v: (r) => esc(r.ubicacion || '-') }],
+      columnas: [{ t: 'Nombre', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Ubicación', v: (r) => `${esc(r.ubicacion || '-')}${r.sede_nombre ? `<div class="dova-nota">${esc(r.sede_nombre)}</div>` : ''}` }],
       campos: [{ k: 'nombre', label: 'Nombre', req: true }, { k: 'ubicacion', label: 'Ubicación' }],
     });
     X.tablaCrud({

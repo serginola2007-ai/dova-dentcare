@@ -42,6 +42,7 @@ async function crear(clinicaId, datos, usuario) {
   if (!datos.pacienteId) throw new ApiError(400, 'El paciente es obligatorio');
   const paciente = await pacientesRepo.obtenerPorId(clinicaId, datos.pacienteId);
   if (!paciente) throw new ApiError(404, 'Paciente no encontrado en esta clínica');
+  await require('../../utils/sede').elegida(clinicaId); // con sucursales, el cobro es de una: si no se eligió, se avisa antes de guardar nada
   datos.monto = validarMonto(datos.monto);
   const metodos = await metodosValidos(clinicaId);
   if (datos.metodo && !metodos.includes(datos.metodo)) {
@@ -115,6 +116,7 @@ async function crearEnTransaccion(clinicaId, datos, usuario) {
 async function anular(clinicaId, id, usuario, { motivo } = {}) {
   const m = str(motivo).trim().slice(0, 500);
   if (m.length < 5) throw new ApiError(400, 'Escribí el motivo de la anulación (queda registrado)');
+  await require('../../utils/sede').elegida(clinicaId); // la devolución sale de una caja
   // Cierre contable: un pago de un período cerrado no se puede anular.
   const { query } = require('../../config/db');
   const previo = await query('SELECT fecha, cuota_id FROM pagos WHERE clinica_id=$1 AND id=$2', [clinicaId, id]);

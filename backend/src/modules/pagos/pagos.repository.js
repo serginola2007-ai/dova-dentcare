@@ -30,9 +30,9 @@ async function listar(clinicaId, { desde, hasta } = {}) {
 
 async function crear(clinicaId, d, usuarioId) {
   const res = await query(
-    `INSERT INTO pagos (clinica_id, paciente_id, cuota_id, concepto, monto, metodo, usuario_id, presupuesto_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [clinicaId, d.pacienteId, d.cuotaId || null, d.concepto || null, d.monto, d.metodo || 'efectivo', usuarioId, d.presupuestoId || null]
+    `INSERT INTO pagos (clinica_id, paciente_id, cuota_id, concepto, monto, metodo, usuario_id, presupuesto_id, sede_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+    [clinicaId, d.pacienteId, d.cuotaId || null, d.concepto || null, d.monto, d.metodo || 'efectivo', usuarioId, d.presupuestoId || null, await require('../../utils/sede').elegida(clinicaId)]
   );
   return res.rows[0];
 }

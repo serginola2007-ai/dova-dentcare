@@ -10,6 +10,7 @@ const odontologosRepo = require('../odontologos/odontologos.repository');
 
 const { conCandado } = require('../../config/db');
 const { str } = require('../../utils/texto');
+const sede = require('../../utils/sede');
 
 // Claves de candado de agenda: por odontólogo y por sillón en el día.
 function clavesAgenda(clinicaId, { odontologoId, sillonId, fecha }) {
@@ -43,7 +44,7 @@ async function listar(clinicaId, filtros) {
 
 async function obtener(clinicaId, id) {
   const turno = await repo.obtenerPorId(clinicaId, id);
-  if (!turno) throw new ApiError(404, 'Turno no encontrado');
+  if (!turno) throw new ApiError(404, 'Turno no encontrado'); sede.exigir(turno.sede_id);
   turno.historial = await repo.obtenerHistorial(id);
   return turno;
 }
@@ -52,6 +53,7 @@ async function obtener(clinicaId, id) {
 // un bloqueo se rechaza, salvo que se pida explícitamente (forzar: true),
 // p. ej. para atender una urgencia en un horario bloqueado.
 async function verificarBloqueo(clinicaId, d) {
+  if (d.sedeId) { const { sedes } = await require('../../utils/sede').deClinica(clinicaId); if (!sedes.some((x) => x.id === Number(d.sedeId) && x.activa)) throw new ApiError(400, 'Esa sucursal no es de la clínica o no está activa'); }
   // Sillón: debe ser de esta clínica y no puede estar ocupado por otro turno.
   if (d.sillonId) {
     const { verificarReferencia } = require('../../utils/recurso');
@@ -92,7 +94,7 @@ async function crear(clinicaId, datos, usuario) {
     await verificarBloqueo(clinicaId, { ...datos, duracionMinutos: datos.duracionMinutos || 30 });
     // Acceso rápido "Nuevo turno": además tiene que estar en su horario de atención.
     if (datos.soloDisponible === true) await require('./agenda.disponibles').exigirDisponible(clinicaId, datos);
-    return repo.crear(clinicaId, datos, usuario.id);
+    const nuevo = await repo.crear(clinicaId, datos, usuario.id); sede.exigir(nuevo.sede_id, 'Ese profesional ese día'); return nuevo;
   });
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
@@ -104,7 +106,7 @@ async function crear(clinicaId, datos, usuario) {
 
 async function actualizar(clinicaId, id, datos, usuario) {
   const actual = await repo.obtenerPorId(clinicaId, id);
-  if (!actual) throw new ApiError(404, 'Turno no encontrado');
+  if (!actual) throw new ApiError(404, 'Turno no encontrado'); sede.exigir(actual.sede_id);
 
   if (datos.pacienteId !== undefined) {
     const paciente = await pacientesRepo.obtenerPorId(clinicaId, datos.pacienteId);

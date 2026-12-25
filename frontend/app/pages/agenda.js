@@ -303,7 +303,7 @@ const DovaAgenda = (() => {
       <div class="dova-cal-detalle">
         <p>${badge(etiqueta(t.estado), ESTADO_NIVEL[t.estado] || 'info')} ${flujoTurno(t) ? badge(flujoTurno(t)[1], flujoTurno(t)[0] === 'fin' ? 'ok' : 'atencion') : ''} ${t.primera_vez ? badge('1ª vez', 'info') : ''} ${t.origen === 'web' ? badge('Reservado desde la página web', 'info') : ''}</p>
         <p><strong>${fmtLargo(String(t.fecha).slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })}</strong>, ${hora5(t.hora_inicio)} (${t.duracion_minutos} min)</p>
-        <p>${esc(t.odontologo_nombre)}${t.sillon_nombre ? ` · ${esc(t.sillon_nombre)}` : ''}</p>
+        <p>${esc(t.odontologo_nombre)}${t.sillon_nombre ? ` · ${esc(t.sillon_nombre)}` : ''}${t.sede_nombre ? ` · ${esc(t.sede_nombre)}` : ''}</p>
         <p>${esc(t.tratamiento_nombre || t.motivo || 'Sin tratamiento indicado')}</p>
         ${t.paciente_telefono ? `<p class="dova-nota">Tel. ${esc(t.paciente_telefono)}</p>` : ''}
         ${t.observaciones ? `<p class="dova-nota">${esc(t.observaciones)}</p>` : ''}
@@ -356,7 +356,7 @@ const DovaAgenda = (() => {
             <td><button class="dova-btn-link" data-ficha="${t.paciente_id}">${esc(t.paciente_nombre)} ${esc(t.paciente_apellido || '')}</button>${t.primera_vez ? ` ${badge('1ª vez', 'info')}` : ''}</td>
             <td>${esc(t.odontologo_nombre)}</td>
             <td>${esc(t.tratamiento_nombre || t.motivo || '-')}</td>
-            <td>${esc(t.sillon_nombre || '-')}</td>
+            <td>${esc(t.sillon_nombre || '-')}${t.sede_nombre ? `<div class="dova-nota">${esc(t.sede_nombre)}</div>` : ''}</td>
             <td>${badge(etiqueta(t.estado), ESTADO_NIVEL[t.estado] || 'info')}${t.confirmacion && t.confirmacion !== 'sin_confirmar' && t.estado === 'reservado' ? ` <span class="dova-nota">${esc(etiqueta(t.confirmacion))}</span>` : ''}</td>
             <td class="dova-ext-acciones">
               ${puedeEditar && ['reservado', 'confirmado'].includes(t.estado) ? `

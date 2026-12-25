@@ -167,33 +167,34 @@ async function calcularLibres(clinicaId, cfg, { desde, hasta, duracion, odontolo
   if (!odontologoIds.length) return {};
   const [turnos, bloqueos, odos, sillones] = await Promise.all([
     // Todos los turnos del período (los de cualquier profesional ocupan sillón).
-    query(`SELECT odontologo_id, fecha::text AS fecha, to_char(hora_inicio,'HH24:MI') AS hora, duracion_minutos FROM turnos
+    query(`SELECT odontologo_id, sede_id, fecha::text AS fecha, to_char(hora_inicio,'HH24:MI') AS hora, duracion_minutos FROM turnos
             WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 AND estado <> ALL($4::text[])`,
     [clinicaId, desde, hasta, ESTADOS_LIBRES]),
     query(`SELECT fecha::text AS fecha, COALESCE(fecha_hasta, fecha)::text AS fecha_hasta, odontologo_id, sillon_id,
                   to_char(hora_desde,'HH24:MI') AS hora_desde, to_char(hora_hasta,'HH24:MI') AS hora_hasta FROM agenda_bloqueos
             WHERE clinica_id=$1 AND fecha <= $3 AND COALESCE(fecha_hasta, fecha) >= $2`, [clinicaId, desde, hasta]),
-    query('SELECT id, horarios FROM odontologos WHERE clinica_id=$1 AND id = ANY($2::int[])', [clinicaId, odontologoIds]),
-    query('SELECT count(*)::int n FROM sillones WHERE clinica_id=$1 AND activo', [clinicaId]),
+    query('SELECT id, horarios, (SELECT array_agg(dova_sede_dia(o.id, DATE \'2026-01-04\' + d) ORDER BY d) FROM generate_series(0,6) d) AS sedes FROM odontologos o WHERE clinica_id=$1 AND id = ANY($2::int[])', [clinicaId, odontologoIds]),
+    query('SELECT id, sede_id FROM sillones WHERE clinica_id=$1 AND activo', [clinicaId]),
   ]);
   const ocupado = {}; const porDia = {};
   for (const t of turnos.rows) {
     const r = [aMin(t.hora), aMin(t.hora) + t.duracion_minutos];
     (ocupado[`${t.odontologo_id}|${t.fecha}`] ||= []).push(r);
-    (porDia[t.fecha] ||= []).push(r);
+    (porDia[`${t.sede_id}|${t.fecha}`] ||= []).push(r);
   }
   // Horario de cada profesional (si no tiene uno propio, el de la clínica).
   const horarioDe = Object.fromEntries(odos.rows.map((o) => [o.id, o.horarios && typeof o.horarios === 'object' ? o.horarios : cfg.horarios]));
-  const nSillones = sillones.rows[0].n;
+  // Sucursal de cada profesional por día de la semana (0 = domingo; null si la clínica no tiene sucursales) y sillones de cada una.
+  const sedeDe = Object.fromEntries(odos.rows.map((o) => [o.id, o.sedes])); const sillonesDe = {}; for (const x of sillones.rows) (sillonesDe[String(x.sede_id)] ||= []).push(x.id);
   const bloqDeClinica = bloqueos.rows.filter((b) => b.sillon_id === null);
   const bloqDeSillon = bloqueos.rows.filter((b) => b.sillon_id !== null);
   const choca = (b, f, m) => f >= b.fecha && f <= b.fecha_hasta && (!b.hora_desde || (m < aMin(b.hora_hasta) && aMin(b.hora_desde) < m + duracion));
   // ¿Queda algún sillón libre en ese horario? (sin sillones cargados, no se controla)
-  const haySillon = (f, m) => {
-    if (!nSillones) return true;
-    const enUso = (porDia[f] || []).filter(([a, b]) => m < b && a < m + duracion).length;
-    const bloqueados = new Set(bloqDeSillon.filter((b) => choca(b, f, m)).map((b) => b.sillon_id)).size;
-    return enUso + bloqueados < nSillones;
+  const haySillon = (s, f, m) => {
+    const mios = sillonesDe[String(s)] || []; if (!mios.length) return true;
+    const enUso = (porDia[`${s}|${f}`] || []).filter(([a, b]) => m < b && a < m + duracion).length;
+    const bloqueados = new Set(bloqDeSillon.filter((b) => mios.includes(b.sillon_id) && choca(b, f, m)).map((b) => b.sillon_id)).size;
+    return enUso + bloqueados < mios.length;
   };
   const minAnt = cfg.anticipacion_horas * 60;
   // "Ahora" se calcula una sola vez (formatear fechas es caro y esto corre por cada horario).
@@ -212,8 +213,8 @@ async function calcularLibres(clinicaId, cfg, { desde, hasta, duracion, odontolo
           if (faltan(f, m) < minAnt) continue;
           if (ocupadoOdo.some(([a, b]) => m < b && a < m + duracion)) continue;
           if (bloqOdo.some((b) => choca(b, f, m))) continue;
-          if (!sillonLibre.has(m)) sillonLibre.set(m, haySillon(f, m));
-          if (!sillonLibre.get(m)) continue;
+          const s = sedeDe[oid][diaSemana(f)]; const ks = `${s}|${m}`; if (!sillonLibre.has(ks)) sillonLibre.set(ks, haySillon(s, f, m));
+          if (!sillonLibre.get(ks)) continue;
           ((out[f] ||= {})[aHora(m)] ||= []).push(oid);
         }
       }
@@ -373,7 +374,7 @@ async function reservar(d, ip, ref) {
 async function turnoPorToken(token) {
   if (!token || String(token).length < 20) throw new ApiError(404, 'No encontramos ese turno');
   const r = await query(`SELECT t.id, t.clinica_id, t.fecha::text AS fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.duracion_minutos, t.estado, t.confirmacion, t.motivo,
-                                o.nombre AS odontologo, p.nombre AS paciente_nombre
+                                o.nombre AS odontologo, p.nombre AS paciente_nombre, dova_lugar(t.sede_id) AS lugar
                            FROM turnos t JOIN odontologos o ON o.id=t.odontologo_id JOIN pacientes p ON p.id=t.paciente_id
                           WHERE t.web_token_hash=$1
                              OR t.id = (SELECT e.turno_id FROM turno_enlaces e WHERE e.token_hash=$1 AND e.expira_en > now())`, [hash(token)]);
@@ -386,7 +387,7 @@ async function turnoPublico(token) {
   const faltan = minutosHasta(t.fecha, t.hora);
   const vigente = !['cancelado', 'no_asistio', 'atendido'].includes(t.estado) && faltan > 0;
   return {
-    fecha: t.fecha, fechaTexto: nombreDia(t.fecha), hora: t.hora, duracion: t.duracion_minutos, motivo: t.motivo, odontologo: t.odontologo,
+    fecha: t.fecha, fechaTexto: nombreDia(t.fecha), hora: t.hora, duracion: t.duracion_minutos, motivo: t.motivo, odontologo: t.odontologo, lugar: t.lugar,
     nombre: t.paciente_nombre, estado: t.estado, confirmado: t.confirmacion === 'confirmado',
     puedeCancelar: vigente && faltan >= cfg.cancelacion_horas * 60, cancelacionHoras: cfg.cancelacion_horas, vigente,
   };

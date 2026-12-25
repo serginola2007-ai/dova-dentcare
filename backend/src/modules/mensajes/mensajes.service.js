@@ -173,7 +173,7 @@ async function avisar(clinicaId, permisos, { titulo, mensaje, ruta = 'agenda', e
 }
 
 /* ============================================================ 1. TURNO LIBERADO */
-const SELECT_OFERTA = `SELECT f.*, f.fecha::text AS fecha_txt, to_char(f.hora,'HH24:MI') AS hora_txt, o.nombre AS odontologo_nombre, c.nombre AS clinica_nombre
+const SELECT_OFERTA = `SELECT f.*, f.fecha::text AS fecha_txt, to_char(f.hora,'HH24:MI') AS hora_txt, o.nombre AS odontologo_nombre, c.nombre AS clinica_nombre, dova_lugar(COALESCE((SELECT si.sede_id FROM sillones si WHERE si.id=f.sillon_id), dova_sede_dia(f.odontologo_id, f.fecha))) AS lugar
   FROM ofertas_turno f JOIN odontologos o ON o.id=f.odontologo_id JOIN clinicas c ON c.id=f.clinica_id`;
 function minutosHasta(fecha, hora) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -397,7 +397,7 @@ async function infoEnlace(token) {
     const o = (await query(`${SELECT_OFERTA} WHERE f.id=$1`, [e.referencia_id])).rows[0];
     if (!o) throw new ApiError(404, 'Este turno ya no está disponible');
     const disponible = o.estado === 'abierta' && minutosHasta(o.fecha_txt, o.hora_txt) > 0;
-    return { tipo: 'oferta', nombre: e.nombre, clinica: e.clinica_nombre, fecha: o.fecha_txt, fechaTexto: nombreDia(o.fecha_txt), hora: o.hora_txt, duracion: o.duracion_minutos, odontologo: o.odontologo_nombre, disponible, tuyo: o.paciente_id === e.paciente_id };
+    return { tipo: 'oferta', nombre: e.nombre, clinica: e.clinica_nombre, fecha: o.fecha_txt, fechaTexto: nombreDia(o.fecha_txt), hora: o.hora_txt, duracion: o.duracion_minutos, odontologo: o.odontologo_nombre, lugar: o.lugar, disponible, tuyo: o.paciente_id === e.paciente_id };
   }
   if (e.tipo === 'control') {
     const x = (await query(`${SELECT_CONTROL} WHERE r.id=$1`, [e.referencia_id])).rows[0];

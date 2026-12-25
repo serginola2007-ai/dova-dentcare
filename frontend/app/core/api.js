@@ -37,6 +37,10 @@ const DOVA = (() => {
   function pestanaConSesion() { try { return sessionStorage.getItem(MARCA_PESTANA) === '1'; } catch (_e) { return false; } }
   function marcarPestana(si) { try { if (si) sessionStorage.setItem(MARCA_PESTANA, '1'); else sessionStorage.removeItem(MARCA_PESTANA); } catch (_e) { /* sin almacenamiento */ } }
 
+  // Sucursal en la que está trabajando esta persona en este navegador (null = todas). El servidor decide si puede usarla.
+  const CLAVE_SEDE = 'dova-sede';
+  function sedeElegida() { try { const x = JSON.parse(localStorage.getItem(CLAVE_SEDE) || 'null'); const p = getPerfil(); return x && p && p.usuario && x.u === p.usuario.id ? x.s : null; } catch (_e) { return null; } }
+  function elegirSede(id) { try { const p = getPerfil(); if (id && p) localStorage.setItem(CLAVE_SEDE, JSON.stringify({ u: p.usuario.id, s: id })); else localStorage.removeItem(CLAVE_SEDE); } catch (_e) { /* sin almacenamiento */ } }
   function getPerfil() {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (_e) { return null; }
   }
@@ -149,6 +153,7 @@ const DOVA = (() => {
     if (!isForm) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (operacion) headers['X-DOVA-Operacion'] = operacion;
+    const sede = sedeElegida(); if (sede) headers['X-DOVA-Sede'] = String(sede);
 
     let res;
     try {
@@ -358,6 +363,7 @@ const DOVA = (() => {
   }
 
   return {
+    sedeElegida, elegirSede,
     enVentana: !!PADRE,
     setApiBase: (b) => { apiBase = b; },
     // Al abrir DOVA: trae los permisos vigentes (módulos nuevos o cambios de rol) sin cerrar sesión.

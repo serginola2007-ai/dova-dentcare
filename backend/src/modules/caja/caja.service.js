@@ -4,6 +4,7 @@ const repo = require('./caja.repository');
 const auditoria = require('../../utils/auditoria');
 const { query, conCandado } = require('../../config/db');
 const { str } = require('../../utils/texto');
+const sede = require('../../utils/sede');
 
 /* Lo que tiene que haber FÍSICAMENTE en el cajón: monto inicial + cobros en
    efectivo − egresos en efectivo. Tarjeta, transferencia y QR se muestran
@@ -26,12 +27,17 @@ async function pagosSinCaja(clinicaId) {
     `SELECT p.id, p.monto, p.metodo, p.fecha, pa.nombre || ' ' || pa.apellido AS paciente
        FROM pagos p JOIN pacientes pa ON pa.id = p.paciente_id
       WHERE p.clinica_id=$1 AND p.estado='pagado' AND (p.fecha AT TIME ZONE 'America/Asuncion')::date = (now() AT TIME ZONE 'America/Asuncion')::date
-        AND NOT EXISTS (SELECT 1 FROM caja_movimientos m WHERE m.pago_id = p.id)
-      ORDER BY p.id`, [clinicaId]);
+        AND p.sede_id IS NOT DISTINCT FROM $2::int AND NOT EXISTS (SELECT 1 FROM caja_movimientos m WHERE m.pago_id = p.id)
+      ORDER BY p.id`, [clinicaId, await sede.elegida(clinicaId)]);
   return r.rows;
 }
 
-async function obtenerEstadoActual(clinicaId) {
+// Quien mira «Todas las sucursales» no está en una caja: ve cómo está la de cada una.
+async function cajasDeSedes(clinicaId, lista) {
+  const out = []; for (const s of lista) { const c = (await query("SELECT * FROM caja_aperturas WHERE clinica_id=$1 AND sede_id=$2 AND estado='abierta'", [clinicaId, s.id])).rows[0]; const e = c ? calcularEsperado(c, await repo.calcularTotales(c.id)) : null; out.push({ sedeId: s.id, sede: s.nombre, abierta: !!c, desde: c ? c.abierta_en : null, efectivo: e ? e.efectivoEsperado : null, otrosMedios: e ? e.otrosMedios : null }); } return out;
+}
+async function obtenerEstadoActual(clinicaId, usuario) {
+  if (usuario && !sede.actual()) { const { lista } = await sede.permitidas(clinicaId, usuario); if (lista.length > 1) { const cajas = await cajasDeSedes(clinicaId, lista); return { abierta: cajas.some((c) => c.abierta), elegirSede: true, cajas, pagosSinCaja: [], totalSinCaja: 0 }; } }
   const abierta = await repo.obtenerAbierta(clinicaId);
   if (!abierta) {
     const sinCaja = await pagosSinCaja(clinicaId);

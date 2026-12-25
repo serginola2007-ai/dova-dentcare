@@ -26,21 +26,21 @@ async function disponibles(clinicaId, params) {
   if (web.minutosHasta(fecha, hora) < 0) return { fecha, hora, duracion, odontologos: [], motivo: 'Ese horario ya pasó.' };
   const [cfg, odos, turnos, bloqueos, sillones] = await Promise.all([
     web.obtenerConfig(clinicaId),
-    query('SELECT id, nombre, horarios FROM odontologos WHERE clinica_id=$1 AND activo ORDER BY nombre', [clinicaId]),
-    query(`SELECT odontologo_id, sillon_id FROM turnos WHERE clinica_id=$1 AND fecha=$2 AND ${OCUPAN}
+    query('SELECT id, nombre, horarios, dova_sede_dia(id, $2::date) AS sede FROM odontologos WHERE clinica_id=$1 AND activo ORDER BY nombre', [clinicaId, fecha]),
+    query(`SELECT odontologo_id, sillon_id, sede_id FROM turnos WHERE clinica_id=$1 AND fecha=$2 AND ${OCUPAN}
             AND hora_inicio < ($3::time + ($4::int * interval '1 minute')) AND (hora_inicio + (duracion_minutos * interval '1 minute')) > $3::time`,
     [clinicaId, fecha, hora, duracion]),
     query(`SELECT odontologo_id, sillon_id FROM agenda_bloqueos WHERE clinica_id=$1 AND $2::date BETWEEN fecha AND COALESCE(fecha_hasta, fecha)
             AND (hora_desde IS NULL OR ($3::time < hora_hasta AND ($3::time + ($4::int * interval '1 minute')) > hora_desde))`,
     [clinicaId, fecha, hora, duracion]),
-    query('SELECT id FROM sillones WHERE clinica_id=$1 AND activo', [clinicaId]),
+    query('SELECT id, sede_id FROM sillones WHERE clinica_id=$1 AND activo', [clinicaId]),
   ]);
   if (!odos.rowCount) return { fecha, hora, duracion, odontologos: [], motivo: 'No hay odontólogos activos cargados.' };
   // Sillones: si hay cargados, tiene que quedar alguno libre (ni ocupado ni bloqueado).
-  const totalSillones = sillones.rowCount;
-  const enUso = turnos.rows.length; // cada turno que se superpone ocupa un sillón
-  const sillonesBloq = new Set(bloqueos.rows.filter((b) => b.sillon_id !== null && b.odontologo_id === null).map((b) => b.sillon_id)).size;
-  if (totalSillones && enUso + sillonesBloq >= totalSillones) return { fecha, hora, duracion, odontologos: [], motivo: 'No queda ningún sillón libre en ese horario.' };
+  // Se cuentan por sucursal: un sillón libre en otra no sirve. (Sin sucursales, todas son null: una sola cuenta.)
+  const bloqueadosSil = new Set(bloqueos.rows.filter((b) => b.sillon_id !== null && b.odontologo_id === null).map((b) => b.sillon_id));
+  const sinSillon = (s) => { const mios = sillones.rows.filter((x) => x.sede_id === s); return mios.length > 0 && turnos.rows.filter((t) => t.sede_id === s).length + mios.filter((x) => bloqueadosSil.has(x.id)).length >= mios.length; };
+  if (odos.rows.every((o) => sinSillon(o.sede))) return { fecha, hora, duracion, odontologos: [], motivo: 'No queda ningún sillón libre en ese horario.' };
   const ocupados = new Set(turnos.rows.map((t) => t.odontologo_id));
   const bloqueoGeneral = bloqueos.rows.some((b) => b.odontologo_id === null && b.sillon_id === null);
   const bloqueados = new Set(bloqueos.rows.filter((b) => b.odontologo_id !== null && b.sillon_id === null).map((b) => b.odontologo_id));
@@ -54,6 +54,7 @@ async function disponibles(clinicaId, params) {
     if (!trabaja) motivo = 'No atiende en ese horario';
     else if (bloqueoGeneral || bloqueados.has(o.id)) motivo = 'Tiene la agenda bloqueada';
     else if (ocupados.has(o.id)) motivo = 'Ya tiene un turno';
+    else if (sinSillon(o.sede)) motivo = 'No queda sillón libre en su sucursal';
     lista.push({ id: o.id, nombre: o.nombre, disponible: !motivo, motivo });
   }
   const libres = lista.filter((o) => o.disponible);

@@ -121,7 +121,7 @@ const DovaTurnos = (() => {
       { k: 'horaInicio', label: 'Hora', tipo: 'hora', req: true },
       { k: 'duracionMinutos', label: 'Duración (min)', tipo: 'numero', req: true, min: 5, max: 480, paso: 5 },
       { k: 'tratamientoId', label: 'Tratamiento', tipo: 'select', opciones: trats.filter((t) => t.activo !== false).map((t) => [t.id, t.nombre]) },
-      { k: 'sillonId', label: 'Sillón / box', tipo: 'select', opciones: sillones.map((s) => [s.id, s.nombre]) },
+      { k: 'sillonId', label: 'Sillón / box', tipo: 'select', opciones: sillones.map((s) => [s.id, s.sede_nombre ? `${s.nombre} (${s.sede_nombre})` : s.nombre]) },
       { k: 'motivo', label: 'Motivo', ancho: 'completo', max: 200 },
       { k: 'observaciones', label: 'Observaciones', tipo: 'textarea' },
     ];

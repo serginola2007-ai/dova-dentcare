@@ -118,6 +118,7 @@ async function authMiddleware(req, res, next) {
     req.tokenExp = payload.exp;
     req.tokenJti = payload.jti || null;
     req.sesionId = payload.sid || null;
+    await require('../utils/sede').resolver(req);
     return require('../utils/operacionUnica').operacionUnica(req, res, next);
   } catch (err) {
     next(err);

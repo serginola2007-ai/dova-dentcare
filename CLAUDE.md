@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0090 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0091 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -387,3 +387,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 ## Dictado (0090, 25/12/2026)
 - `app/components/dictado.js`: `organizar()` solo reparte palabras del profesional; nunca resumir ni completar. Nunca pasar de «equipo» a «servicio» por su cuenta. El texto no va al servidor hasta «Sumar a la consulta».
+
+## Sucursales (0091, 25/12/2026)
+- `utils/sede.js`: `filtro()` para listados, `elegida(cid)` para lo que ocurre en UNA (caja, cobro, stock; 400 `ELEGIR_SEDE`), `en(sede, fn)` para hacerlo donde pasó el hecho, `exigir()` contra tocar otra. La sucursal de un turno la pone el disparador `dova_turno_sede`, nunca el código. Sin filas en `sedes`, todo es NULL.
+- Stock por sucursal = lotes (`dova_stock(insumo, total, sede)`); `insumos.stock_actual` sigue siendo el total. Un traslado es tipo `traslado`, no salida. Todo lo que se le dice a un paciente sobre dónde ir usa `dova_lugar(sede)`.
+- Una prueba de sucursales crea su propia clínica con `tests/ayuda-sedes.js` (no se pueden deshacer en una compartida).
+- En la base, hora de caja con `clock_timestamp()`: `now()` es la del inicio de la transacción.

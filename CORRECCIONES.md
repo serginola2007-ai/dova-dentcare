@@ -14,6 +14,19 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Sucursales (0091, 25/12/2026)
+
+- **Nuevo:** una clínica puede tener varias sucursales en la misma cuenta (menú «Sucursales», plan Premium). **Cada una tiene** su agenda, sillones, caja y stock; **comparten** pacientes, historia, precios, profesionales e informes. Quien no agrega sucursales no nota ningún cambio.
+- Arriba se elige en cuál se está trabajando, o «Todas». Cobrar, abrir caja o mover stock pide una; si no se eligió, avisa antes de guardar.
+- Al agregar la segunda, todo lo cargado queda en la que ya funcionaba.
+- Un profesional puede atender en otra sucursal algunos días. Los turnos, también los de la página web, caen en la de ese día; si llevan sillón, manda el sillón. La disponibilidad cuenta los sillones de cada una.
+- A cada persona se le puede asignar una o varias: no ve ni toca la agenda, la caja ni el stock de otra. Las fichas de pacientes son de toda la clínica.
+- Traslado de insumos con su lote y vencimiento, y comparación entre sucursales con el total.
+- El recordatorio y la página del turno le dicen al paciente a qué sucursal ir.
+- **Corregido:** si un cobro y el cierre de caja llegaban en el mismo instante, el cobro podía quedar con una hora posterior al cierre aunque hubiera entrado antes. Los montos eran correctos; ahora la hora también.
+- **Límite conocido:** «Seguimiento», «Finanzas» e «Informes» muestran toda la clínica; por sucursal está «Comparar».
+- Migración 0091 (solo agrega). Pruebas: `sucursales.test.js` (42), `ui-sucursales.js` (21).
+
 ## Dictado clínico (0090, 25/12/2026)
 
 - **Nuevo:** botón «Dictar» en la consulta. El profesional habla o escribe, DOVA reparte lo dicho en los campos (motivo, diagnóstico, procedimientos, piezas…) y muestra una propuesta para corregir. Recién al confirmarla se suma al borrador; la consulta se firma aparte, como siempre.

@@ -2,6 +2,7 @@
    tiene kit, el stock se descuenta solo (cada insumo con su movimiento y auditoría, igual que una
    carga a mano). Si falta stock de algún insumo, la sesión se registra igual y se avisa qué no se
    pudo descontar. Nunca descuenta dos veces la misma sesión. */
+const sede = require('../../utils/sede');
 const { query } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
 const inventario = require('./inventario.service');
@@ -19,9 +20,9 @@ async function exigirTratamiento(clinicaId, tratamientoId) {
 
 async function itemsDe(clinicaId, tratamientoId) {
   return (await query(
-    `SELECT k.insumo_id AS "insumoId", i.nombre AS insumo, k.cantidad::float AS cantidad, i.stock_actual::float AS "stockActual", i.stock_minimo::float AS "stockMinimo", i.activo
+    `SELECT k.insumo_id AS "insumoId", i.nombre AS insumo, k.cantidad::float AS cantidad, dova_stock(i.id, i.stock_actual, $3::int)::float AS "stockActual", i.stock_minimo::float AS "stockMinimo", i.activo
        FROM tratamiento_kits k JOIN insumos i ON i.id=k.insumo_id
-      WHERE k.clinica_id=$1 AND k.tratamiento_id=$2 ORDER BY i.nombre`, [clinicaId, tratamientoId])).rows;
+      WHERE k.clinica_id=$1 AND k.tratamiento_id=$2 ORDER BY i.nombre`, [clinicaId, tratamientoId, sede.actual()])).rows;
 }
 
 /** Todos los tratamientos con la cantidad de insumos de su kit. */
@@ -61,7 +62,9 @@ async function guardar(clinicaId, tratamientoId, items, usuario) {
 }
 
 /** Descuenta el kit para una sesión. Devuelve { aplicado, descontados, faltantes }. Nunca lanza. */
-async function aplicarASesion(clinicaId, sesionId, tratamientoId, usuario) {
+// Los insumos salen (o vuelven) de la sucursal donde se atendió.
+async function aplicarASesion(clinicaId, sesionId, tratamientoId, usuario) { const x = Number.isInteger(Number(sesionId)) ? (await query('SELECT dova_sede_dia(odontologo_id, fecha) s FROM sesiones_tratamiento WHERE id=$1', [Number(sesionId)])).rows[0] : null; return sede.en(x && x.s, () => aplicarASesionAhi(clinicaId, sesionId, tratamientoId, usuario)); }
+async function aplicarASesionAhi(clinicaId, sesionId, tratamientoId, usuario) {
   const res = { aplicado: false, descontados: [], faltantes: [] };
   try {
     if (!tratamientoId) return res;
@@ -104,8 +107,8 @@ async function itemsBase(clinicaId) {
   const c = (await query('SELECT kit_base FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
   const lista = Array.isArray(c && c.kit_base) ? c.kit_base : [];
   if (!lista.length) return [];
-  const ins = (await query(`SELECT id, nombre, stock_actual::float AS stock, stock_minimo::float AS minimo, activo FROM insumos WHERE clinica_id=$1 AND id = ANY($2::int[])`,
-    [clinicaId, lista.map((x) => Number(x.insumoId))])).rows;
+  const ins = (await query(`SELECT id, nombre, dova_stock(id, stock_actual, $3::int)::float AS stock, stock_minimo::float AS minimo, activo FROM insumos WHERE clinica_id=$1 AND id = ANY($2::int[])`,
+    [clinicaId, lista.map((x) => Number(x.insumoId)), sede.actual()])).rows;
   return lista.map((x) => { const i = ins.find((y) => y.id === Number(x.insumoId)); return i ? { insumoId: i.id, insumo: i.nombre, cantidad: Number(x.cantidad), stockActual: i.stock, stockMinimo: i.minimo, activo: i.activo } : null; }).filter(Boolean);
 }
 async function obtenerBase(clinicaId) { return { items: await itemsBase(clinicaId) }; }
@@ -142,7 +145,9 @@ async function descontarLista(clinicaId, turnoId, items, origenConsumo, usuario,
 }
 
 /** Descuenta el kit del tratamiento del turno más el kit base. Una sola vez por turno. Nunca lanza. */
-async function aplicarATurno(clinicaId, turnoId, usuario) {
+// Los insumos salen (o vuelven) de la sucursal donde se atendió.
+async function aplicarATurno(clinicaId, turnoId, usuario) { const x = Number.isInteger(Number(turnoId)) ? (await query('SELECT sede_id s FROM turnos WHERE id=$1', [Number(turnoId)])).rows[0] : null; return sede.en(x && x.s, () => aplicarATurnoAhi(clinicaId, turnoId, usuario)); }
+async function aplicarATurnoAhi(clinicaId, turnoId, usuario) {
   const res = { aplicado: false, descontados: [], faltantes: [] };
   try {
     const t = (await query('SELECT id, paciente_id, tratamiento_id, fecha FROM turnos WHERE id=$1 AND clinica_id=$2', [turnoId, clinicaId])).rows[0];
@@ -180,7 +185,9 @@ async function devolver(clinicaId, turnoId, insumoId, cantidad, usuario) {
 }
 
 /** El turno dejó de estar atendido: vuelve todo al stock y queda libre para descontar de nuevo. Nunca lanza. */
-async function revertirTurno(clinicaId, turnoId, usuario) {
+// Los insumos salen (o vuelven) de la sucursal donde se atendió.
+async function revertirTurno(clinicaId, turnoId, usuario) { const x = Number.isInteger(Number(turnoId)) ? (await query('SELECT sede_id s FROM turnos WHERE id=$1', [Number(turnoId)])).rows[0] : null; return sede.en(x && x.s, () => revertirTurnoAhi(clinicaId, turnoId, usuario)); }
+async function revertirTurnoAhi(clinicaId, turnoId, usuario) {
   try {
     const libre = await query('UPDATE turnos SET kit_aplicado=false WHERE id=$1 AND clinica_id=$2 AND kit_aplicado RETURNING id', [turnoId, clinicaId]);
     if (!libre.rowCount) return { devueltos: 0 };
@@ -210,7 +217,9 @@ async function consumosTurno(clinicaId, turnoId) {
 
 /** Corrige lo usado en un turno atendido: items = [{ insumoId, cantidad }] con la cantidad real usada.
     La diferencia se descuenta o se devuelve con movimientos nuevos (nunca se borra nada). */
-async function corregirTurno(clinicaId, turnoId, items, usuario) {
+// Los insumos salen (o vuelven) de la sucursal donde se atendió.
+async function corregirTurno(clinicaId, turnoId, items, usuario) { const x = Number.isInteger(Number(turnoId)) ? (await query('SELECT sede_id s FROM turnos WHERE id=$1', [Number(turnoId)])).rows[0] : null; return sede.en(x && x.s, () => corregirTurnoAhi(clinicaId, turnoId, items, usuario)); }
+async function corregirTurnoAhi(clinicaId, turnoId, items, usuario) {
   const t = await exigirTurno(clinicaId, turnoId);
   if (t.estado !== 'atendido') throw new ApiError(409, 'Solo se corrigen los insumos de un turno atendido');
   if (!Array.isArray(items) || items.length > MAX_ITEMS) throw new ApiError(400, 'Mandá la lista de insumos usados');
@@ -244,16 +253,16 @@ async function corregirTurno(clinicaId, turnoId, items, usuario) {
 /** Consumo por mes (atenciones, sesiones y salidas a mano) y para cuántos días alcanza el stock. */
 async function consumo(clinicaId, meses = 6) {
   const m = Math.min(24, Math.max(1, Number(meses) || 6));
-  const filas = (await query(`SELECT i.id, i.nombre, i.categoria, i.stock_actual::float AS stock, i.stock_minimo::float AS minimo,
+  const filas = (await query(`SELECT i.id, i.nombre, i.categoria, dova_stock(i.id, i.stock_actual, $3::int)::float AS stock, i.stock_minimo::float AS minimo,
         to_char(date_trunc('month', mv.creado_en AT TIME ZONE 'America/Asuncion'), 'YYYY-MM') AS mes,
         SUM(CASE WHEN mv.tipo IN ('salida','perdida','vencimiento') THEN mv.cantidad
                  WHEN mv.tipo='entrada' AND mv.motivo LIKE 'Devolución del turno%' THEN -mv.cantidad ELSE 0 END)::float AS usado
-       FROM insumos i LEFT JOIN movimientos_inventario mv ON mv.insumo_id=i.id
+       FROM insumos i LEFT JOIN movimientos_inventario mv ON mv.insumo_id=i.id AND ($3::int IS NULL OR mv.sede_id=$3)
             AND mv.creado_en >= date_trunc('month', now() AT TIME ZONE 'America/Asuncion') - ($2 || ' months')::interval + interval '1 month'
-      WHERE i.clinica_id=$1 AND i.activo GROUP BY i.id, mes ORDER BY i.nombre, mes`, [clinicaId, String(m)])).rows;
+      WHERE i.clinica_id=$1 AND i.activo GROUP BY i.id, mes ORDER BY i.nombre, mes`, [clinicaId, String(m), sede.actual()])).rows;
   const ult30 = Object.fromEntries((await query(`SELECT mv.insumo_id, SUM(CASE WHEN mv.tipo IN ('salida','perdida','vencimiento') THEN mv.cantidad
         WHEN mv.tipo='entrada' AND mv.motivo LIKE 'Devolución del turno%' THEN -mv.cantidad ELSE 0 END)::float AS u
-      FROM movimientos_inventario mv JOIN insumos i ON i.id=mv.insumo_id WHERE i.clinica_id=$1 AND mv.creado_en >= now() - interval '30 days' GROUP BY 1`, [clinicaId])).rows.map((x) => [x.insumo_id, x.u]));
+      FROM movimientos_inventario mv JOIN insumos i ON i.id=mv.insumo_id WHERE i.clinica_id=$1 AND mv.creado_en >= now() - interval '30 days' AND ($2::int IS NULL OR mv.sede_id=$2) GROUP BY 1`, [clinicaId, sede.actual()])).rows.map((x) => [x.insumo_id, x.u]));
   const porInsumo = new Map();
   for (const f of filas) {
     const x = porInsumo.get(f.id) || { insumoId: f.id, insumo: f.nombre, categoria: f.categoria, stock: f.stock, minimo: f.minimo, meses: {} };

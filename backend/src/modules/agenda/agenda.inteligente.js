@@ -5,6 +5,7 @@
    3) riesgo: turnos que conviene confirmar con una llamada. Suma de puntos a la vista (nada de cajas negras), con pesos configurables y
       una comprobación contra lo que pasó en los últimos 90 días, para saber si acierta EN ESTA clínica. */
 const express = require('express');
+const sede = require('../../utils/sede');
 const { query } = require('../../config/db'); const { ApiError } = require('../../middlewares/error.middleware'); const { requirePermiso } = require('../../middlewares/rbac.middleware');
 const { preferencia } = require('../../utils/preferencia');
 const { hoyIso } = require('../../utils/recurso'); const auditoria = require('../../utils/auditoria');
@@ -108,7 +109,7 @@ async function franjasMalas(clinicaId, hasta) {
 }
 async function riesgo(clinicaId, q) {
   const aj = await ajustes(clinicaId); const hoy = hoyIso(); const n = Math.min(14, Math.max(1, Number(q.dias) || 3)); const tz = process.env.DOVA_TZ || 'America/Asuncion'; const malas = await franjasMalas(clinicaId, hoy);
-  const prox = (await query(`${DATOS} AND t.estado IN ('reservado','confirmado') AND (t.fecha + t.hora_inicio) > (now() AT TIME ZONE $4) ORDER BY t.fecha, t.hora_inicio`, [clinicaId, hoy, sumar(hoy, n - 1), tz])).rows; const lista = prox.map((t) => ({ ...t, ...puntuar(t, aj, malas, hoy) }));
+  const prox = (await query(`${DATOS} AND t.estado IN ('reservado','confirmado') AND (t.fecha + t.hora_inicio) > (now() AT TIME ZONE $4) AND ($5::int[] IS NULL OR t.sede_id = ANY($5)) ORDER BY t.fecha, t.hora_inicio`, [clinicaId, hoy, sumar(hoy, n - 1), tz, sede.filtro()])).rows; const lista = prox.map((t) => ({ ...t, ...puntuar(t, aj, malas, hoy) }));
   // ¿Acierta? Con los turnos de los últimos 90 días, sin usar la confirmación (hoy ya no se sabe cómo estaba dos días antes).
   const antes = sumar(hoy, -90); const mp = await franjasMalas(clinicaId, antes); const pas = (await query(`${DATOS} AND t.estado IN ('atendido','no_asistio')`, [clinicaId, antes, sumar(hoy, -1), tz])).rows; const g = { marcados: { n: 0, f: 0 }, resto: { n: 0, f: 0 } };
   for (const t of pas) { const x = puntuar({ ...t, confirmacion: null }, aj, mp, null); const b = x.nivel === 'bajo' ? g.resto : g.marcados; b.n += 1; if (t.estado === 'no_asistio') b.f += 1; } const pct = (x) => (x.n ? Math.round((x.f / x.n) * 1000) / 10 : null);

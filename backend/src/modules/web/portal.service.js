@@ -269,7 +269,7 @@ async function yo(pt) {
 async function turnos(pt) {
   const { cfg } = await contextoClinica({ id: pt.clinicaId });
   const r = await query(`SELECT t.id, t.fecha::text AS fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.duracion_minutos, t.estado, t.confirmacion, t.motivo,
-                                o.nombre AS odontologo, tr.nombre AS tratamiento
+                                o.nombre AS odontologo, tr.nombre AS tratamiento, dova_lugar(t.sede_id) AS lugar
                            FROM turnos t JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
                           WHERE t.clinica_id=$1 AND t.paciente_id=$2 ORDER BY t.fecha DESC, t.hora_inicio DESC LIMIT 60`, [pt.clinicaId, pt.pacienteId]);
   const items = r.rows.map((t) => {

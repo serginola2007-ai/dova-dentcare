@@ -46,6 +46,7 @@ async function registrarMovimiento(clinicaId, insumoId, datos, usuario) {
   if (datos.vencimiento && !/^\d{4}-\d{2}-\d{2}$/.test(datos.vencimiento)) throw new ApiError(400, 'Vencimiento inválido');
   let antes = null;
 
+  await require('../../utils/sede').elegida(clinicaId);
   // Verificar stock y descontar bajo candado del insumo: dos salidas
   // simultáneas ya no pueden dejar el stock en negativo.
   const actualizado = await conCandado(`insumo:${insumoId}`, async () => {
@@ -83,7 +84,7 @@ async function listarMovimientos(clinicaId, insumoId) {
    automáticamente el inventario"). */
 async function crearCompra(clinicaId, datos, usuario) {
   if (!Array.isArray(datos.items) || datos.items.length === 0) throw new ApiError(400, 'La compra debe tener al menos un ítem');
-  await exigirProveedorPropio(clinicaId, datos.proveedorId);
+  await exigirProveedorPropio(clinicaId, datos.proveedorId); await require('../../utils/sede').elegida(clinicaId);
   for (const item of datos.items) {
     if (!(Number(item.cantidad) > 0) || !Number.isFinite(Number(item.cantidad)) || Number(item.cantidad) > 1e9) throw new ApiError(400, 'Cada ítem necesita una cantidad mayor a cero');
     if (!(await repo.obtenerInsumo(clinicaId, Number(item.insumoId)))) throw new ApiError(400, 'Hay un insumo que no es de esta clínica');

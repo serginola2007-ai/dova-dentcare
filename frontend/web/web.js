@@ -415,7 +415,7 @@
       <span class="estado ${estado[1]}">${estado[0]}</span>
       <p class="cuando">${esc(mayus(t.fechaTexto))}<br>a las ${esc(t.hora)}</p>
       <dl><dt>Paciente</dt><dd>${esc(t.nombre)}</dd><dt>Motivo</dt><dd>${esc(t.motivo || 'Consulta')}</dd><dt>Profesional</dt><dd>${esc(t.odontologo)}</dd><dt>Duración</dt><dd>${t.duracion} minutos</dd>
-        ${info && info.direccion ? `<dt>Dónde</dt><dd>${esc(info.direccion)}</dd>` : ''}</dl>
+        ${t.lugar || (info && info.direccion) ? `<dt>Dónde</dt><dd>${esc(t.lugar || info.direccion)}</dd>` : ''}</dl>
       <div class="acciones-turno">
         ${t.vigente && !t.confirmado ? '<button type="button" class="boton" data-confirmar>Confirmar que voy</button>' : ''}
         ${t.puedeCancelar ? '<button type="button" class="boton boton-peligro" data-cancelar>Cancelar turno</button>' : ''}
@@ -738,7 +738,7 @@
     const DIA = (f) => Number(String(f).slice(8, 10));
     const tarjeta = (x) => `<li class="turno-item turno-prox">
         <div class="turno-fecha" aria-hidden="true"><strong>${DIA(x.fecha)}</strong><span>${esc(MES(x.fecha))}</span></div>
-        <div class="turno-info"><strong>${esc(mayus(fechaLarga(x.fecha)))}, ${esc(x.hora)} h</strong><span class="ayuda">${esc(x.motivo || 'Consulta')}${x.odontologo ? ` con ${esc(x.odontologo)}` : ''}</span></div>
+        <div class="turno-info"><strong>${esc(mayus(fechaLarga(x.fecha)))}, ${esc(x.hora)} h</strong><span class="ayuda">${esc(x.motivo || 'Consulta')}${x.lugar ? ` en ${esc(x.lugar)}` : ''}${x.odontologo ? ` con ${esc(x.odontologo)}` : ''}</span></div>
         <div class="turno-acc">${x.confirmado ? '<span class="estado ok">Confirmado</span>' : `<button type="button" class="boton boton-chico" data-conf="${x.id}">Confirmar que voy</button>`}
           ${x.puedeCancelar ? `<button type="button" class="boton-texto boton-texto-peligro" data-canc="${x.id}">Cancelar</button>` : ''}</div></li>`;
     const ESTADO_T = { atendido: ['Atendido', 'ok'], cancelado: ['Cancelado', 'gris'], no_asistio: ['No asististe', 'gris'], reprogramado: ['Reprogramado', 'gris'] };
@@ -864,7 +864,7 @@
       <p class="saludo-pago" style="margin-top:12px">Hola, ${esc(a.nombre)}</p>
       <p>Se liberó este turno y estás en nuestra lista de espera:</p>
       <p class="cuando">${esc(mayus(a.fechaTexto))}<br>a las ${esc(a.hora)}</p>
-      <dl><dt>Profesional</dt><dd>${esc(a.odontologo)}</dd><dt>Duración</dt><dd>${a.duracion} minutos</dd>${info && info.direccion ? `<dt>Dónde</dt><dd>${esc(info.direccion)}</dd>` : ''}</dl>
+      <dl><dt>Profesional</dt><dd>${esc(a.odontologo)}</dd><dt>Duración</dt><dd>${a.duracion} minutos</dd>${a.lugar || (info && info.direccion) ? `<dt>Dónde</dt><dd>${esc(a.lugar || info.direccion)}</dd>` : ''}</dl>
       <div class="acciones-turno">${a.disponible ? '<button type="button" class="boton" data-tomar>Quiero este turno</button>' : ''}<a href="index.html" class="boton-texto">Ir a la página</a></div>
       ${a.disponible ? '<p class="ayuda" style="margin-top:12px">Es para el primero que lo confirme.</p>' : '<p class="ayuda" style="margin-top:12px">Otra persona lo tomó primero o ya pasó la fecha. Te avisamos cuando se libere otro.</p>'}
     </div>`;

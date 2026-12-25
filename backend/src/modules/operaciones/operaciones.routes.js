@@ -10,10 +10,14 @@ const { enlaceWhatsapp, PLANTILLAS } = require('../../utils/mensajes');
 
 const router = express.Router();
 
+const sede = require('../../utils/sede');
 // ================================ SILLONES ================================
 router.use('/sillones', crearRecurso({
   tabla: 'sillones', modulo: 'agenda', permisos: { ver: ['agenda.view'], editar: ['agenda.config'] }, borrado: 'logico:activo', orden: 't.nombre',
-  campos: { nombre: { tipo: 'texto', requerido: true, max: 60 }, ubicacion: { tipo: 'texto', max: 100 }, color: { tipo: 'texto', max: 20 }, activo: { tipo: 'bool' } },
+  campos: { nombre: { tipo: 'texto', requerido: true, max: 60 }, ubicacion: { tipo: 'texto', max: 100 }, color: { tipo: 'texto', max: 20 }, activo: { tipo: 'bool' }, sedeId: { tipo: 'id', ref: 'sedes' } },
+  selectExtra: '(SELECT se.nombre FROM sedes se WHERE se.id=t.sede_id) AS sede_nombre',
+  // Con sucursales, un sillón está siempre en una: la que se indicó, o donde está quien lo carga.
+  antesDeGuardar: async (d, ctx) => { if (!d.sede_id && !(ctx.previo && ctx.previo.sede_id)) { const s = await sede.elegida(ctx.clinicaId || (ctx.req && ctx.req.clinicaId)); if (s) d.sede_id = s; } else if (d.sede_id === null) delete d.sede_id; },
 }));
 
 // ============================ BLOQUEOS DE AGENDA ============================
@@ -118,9 +122,9 @@ x.get('/sala-espera', requirePermiso('agenda.view'), h(async (req) => {
             CASE WHEN t.llegada_en IS NOT NULL AND t.en_sillon_en IS NOT NULL THEN round(extract(epoch FROM (t.en_sillon_en - t.llegada_en))/60) END AS minutos_espera,
             CASE WHEN t.en_sillon_en IS NOT NULL AND t.finalizado_en IS NOT NULL THEN round(extract(epoch FROM (t.finalizado_en - t.en_sillon_en))/60) END AS minutos_atencion
        FROM turnos t JOIN pacientes p ON p.id=t.paciente_id LEFT JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN sillones s ON s.id=t.sillon_id
-      WHERE t.clinica_id=$1 AND t.fecha=current_date AND t.estado NOT IN ('cancelado','reprogramado')
+      WHERE t.clinica_id=$1 AND t.fecha=current_date AND t.estado NOT IN ('cancelado','reprogramado') AND ($2::int[] IS NULL OR t.sede_id = ANY($2))
       ORDER BY t.hora_inicio`,
-    [req.clinicaId]
+    [req.clinicaId, sede.filtro()]
   );
   return r.rows;
 }));

@@ -63,7 +63,7 @@ async function crearEnlace(turno) {
 }
 
 const SELECT_TURNO = `SELECT t.id, t.clinica_id, t.odontologo_id, o.whatsapp_numero AS odo_wa_numero, o.whatsapp_phone_id AS odo_wa_phone, o.whatsapp_envia AS odo_wa_envia, t.fecha::text AS fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.estado, t.confirmacion, t.paciente_id,
-    p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_recordatorios, p.acepta_whatsapp, o.nombre AS odontologo_nombre, c.nombre AS clinica_nombre
+    p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_recordatorios, p.acepta_whatsapp, o.nombre AS odontologo_nombre, c.nombre || COALESCE(' (' || dova_lugar(t.sede_id) || ')', '') AS clinica_nombre
   FROM turnos t JOIN pacientes p ON p.id=t.paciente_id LEFT JOIN odontologos o ON o.id=t.odontologo_id JOIN clinicas c ON c.id=t.clinica_id`;
 
 async function turnoDeLaClinica(clinicaId, turnoId, actor) {

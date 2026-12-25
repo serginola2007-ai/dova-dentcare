@@ -22,7 +22,7 @@
   ];
   // Ícono de cada sección (menú Inicio, barra de tareas y barra de título de las ventanas).
   const ICONO_RUTA = {
-    dashboard: 'inicio', agenda: 'calendario', presupuestos: 'tarjeta', caja: 'caja', facturacion: 'comprobante', seguimiento: 'telefono', whatsapp: 'mensaje', interesados: 'persona', privacidad: 'candado', aprender: 'documento', automatizaciones: 'lista', integraciones: 'llave',
+    dashboard: 'inicio', agenda: 'calendario', presupuestos: 'tarjeta', caja: 'caja', facturacion: 'comprobante', seguimiento: 'telefono', whatsapp: 'mensaje', interesados: 'persona', privacidad: 'candado', aprender: 'documento', automatizaciones: 'lista', sucursales: 'carpeta', integraciones: 'llave',
     ortodoncia: 'diente', web: 'celular', operaciones: 'llave', pacientes: 'pacientes', paciente: 'pacientes', consulta: 'evolucion',
     inventario: 'lista', catalogo: 'curacion', indicadores: 'grafico', finanzas: 'efectivo', informes: 'documento',
     configuracion: 'herramienta', usuarios: 'persona', auditoria: 'historial', helpdesk: 'ticket', plataforma: 'escudo',
@@ -87,7 +87,7 @@
     if (DOVA.tienePermiso && DOVA.tienePermiso('caja.view')) {
       try {
         const e = await DOVA.get('/caja/estado');
-        caja = e.abierta ? `Abierta (N.º ${esc(e.caja && e.caja.id)}) · efectivo ${fmtGs(e.efectivoEsperado)}` : 'Cerrada';
+        caja = e.elegirSede ? `${e.cajas.filter((k) => k.abierta).length} de ${e.cajas.length} abiertas` : e.abierta ? `Abierta (N.º ${esc(e.caja && e.caja.id)}) · efectivo ${fmtGs(e.efectivoEsperado)}` : 'Cerrada';
       } catch (_e) { caja = 'Sin datos'; }
     }
     dl.innerHTML = `<dt>Usuario</dt><dd>${esc(u.nombre || u.username || '')}</dd>
@@ -104,7 +104,7 @@
     const puede = (p) => DOVA.tienePermiso && DOVA.tienePermiso(p);
     let caja = ''; let proximo = '';
     if (puede('caja.view')) {
-      try { const e = await DOVA.get('/caja/estado'); caja = e.abierta ? `Caja abierta · efectivo ${fmtGs(e.efectivoEsperado)}` : 'Caja cerrada'; } catch (_e) { /* sin dato */ }
+      try { const e = await DOVA.get('/caja/estado'); caja = e.elegirSede ? `Cajas: ${e.cajas.filter((k) => k.abierta).length} de ${e.cajas.length} abiertas` : e.abierta ? `Caja abierta · efectivo ${fmtGs(e.efectivoEsperado)}` : 'Caja cerrada'; } catch (_e) { /* sin dato */ }
     }
     if (puede('agenda.view')) {
       try {
@@ -121,8 +121,8 @@
     const bc = document.querySelector('[data-win-caja]');
     if (bc) {
       bc.hidden = !caja;
-      bc.className = `win-caja ${/abierta/i.test(caja) ? 'abierta' : 'cerrada'}`;
-      bc.innerHTML = caja ? `<i aria-hidden="true"></i>${esc(/abierta/i.test(caja) ? 'Caja abierta' : 'Caja cerrada')}` : '';
+      bc.className = `win-caja ${/abierta/i.test(caja) && !caja.startsWith('Cajas: 0') ? 'abierta' : 'cerrada'}`;
+      bc.innerHTML = caja ? `<i aria-hidden="true"></i>${esc(caja.startsWith('Cajas') ? caja : /abierta/i.test(caja) ? 'Caja abierta' : 'Caja cerrada')}` : '';
       bc.title = caja;
     }
     const bp = document.querySelector('[data-win-proximo]');

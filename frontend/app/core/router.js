@@ -59,6 +59,7 @@ const DovaApp = (() => {
     { grupo: 'administracion', ruta: 'configuracion', label: 'Configuración', permiso: null },
     { grupo: 'administracion', ruta: 'usuarios', label: 'Usuarios', permiso: 'usuarios.manage' },
     { grupo: 'administracion', ruta: 'auditoria', label: 'Historial de cambios', permiso: 'auditoria.view' },
+    { grupo: 'administracion', ruta: 'sucursales', label: 'Sucursales', permiso: 'sedes.manage', subs: [['lista', 'Sucursales'], ['profesionales', 'Dónde atiende cada uno'], ['personas', 'Quién trabaja en cada una'], ['comparar', 'Comparar']] },
     { grupo: 'administracion', ruta: 'automatizaciones', label: 'Automatizaciones', permiso: 'automatizaciones.manage', subs: [['reglas', 'Reglas'], ['historial', 'Qué hizo']] },
     { grupo: 'administracion', ruta: 'integraciones', label: 'Integraciones', permiso: 'api.manage', subs: [['claves', 'Sistemas conectados'], ['registro', 'Registro']] },
     { grupo: 'administracion', ruta: 'aprender', label: 'Aprender DOVA', permiso: null, subs: [['mios', 'Mis recorridos'], ['equipo', 'El equipo', 'usuarios.manage']] },
@@ -437,6 +438,7 @@ const DovaApp = (() => {
     const flash = DOVA.consumeFlash();
     if (flash) Vistas.toast(flash, 'ok');
     document.dispatchEvent(new CustomEvent('dova:entrar', { detail: { navegar } }));
+    if (window.DovaSedes) DovaSedes.iniciar(); // después de «entrar», que arma la barra donde va el selector
   }
 
   // Adentro de una ventana: solo la pantalla de la sección (la sesión es la de la página principal).
