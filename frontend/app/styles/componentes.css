@@ -907,3 +907,13 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-sug-lista button:hover { background: var(--mec-hover); } .dova-sug-lista button[aria-pressed="true"] { border-color: var(--mec-primario); background: var(--mec-activo); }
 .dova-sug-lista small { color: var(--ink-soft); }
 .dova-hueco-c { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; } .dova-hueco-c + .dova-hueco-c { border-top: 1px solid var(--border); }
+
+/* Cómo siguen los pacientes */
+.dova-post-caso { border-top: 1px solid var(--border); padding: 12px 0; }
+.dova-post-caso .dova-toolbar { margin: 0; }
+.dova-post-caso ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.dova-post-control { padding: 6px 0 6px 12px; border-left: 2px solid var(--border); }
+.dova-post-control p { margin: 2px 0; }
+.dova-post-control .dova-ext-acciones { justify-content: flex-start; text-align: left; }
+.dova-post-reglas { margin: 8px 0 12px; }
+.dova-post-reglas p { margin: 6px 0; }

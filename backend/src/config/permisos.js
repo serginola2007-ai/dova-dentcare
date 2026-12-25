@@ -85,7 +85,7 @@ const PERMISOS = [
   { codigo: 'plantillas_clinicas.view', modulo: 'clinica_ops', descripcion: 'Ver plantillas clínicas' },
   { codigo: 'plantillas_clinicas.manage', modulo: 'clinica_ops', descripcion: 'Crear/editar plantillas clínicas' },
   { codigo: 'pacientes_revision.manage', modulo: 'pacientes', descripcion: 'Marcar y resolver pacientes para revisar' },
-  { codigo: 'controles_postoperatorios.manage', modulo: 'pacientes', descripcion: 'Gestionar controles postoperatorios' },
+  { codigo: 'controles_postoperatorios.manage', modulo: 'pacientes', descripcion: 'Gestionar controles postoperatorios y cómo siguen los pacientes' },
   { codigo: 'derivaciones.manage', modulo: 'pacientes', descripcion: 'Derivar pacientes entre odontólogos' },
 
   // Seguimiento integral (migración 0020)

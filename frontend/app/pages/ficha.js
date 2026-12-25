@@ -747,7 +747,7 @@ const DovaFicha = (() => {
         <td class="dova-ext-acciones">${man ? `<button class="dova-btn-link" data-rec-contacto="${r.id}">Contacto</button><button class="dova-btn-link" data-rec-completar="${r.id}">Realizado hoy</button><button class="dova-btn-link" data-rec-editar="${r.id}">Editar</button>
           ${r.estado === 'activo' ? `<button class="dova-btn-link" data-rec-pausar="${r.id}">Pausar</button>` : `<button class="dova-btn-link" data-rec-activar="${r.id}">Reactivar</button>`}` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Sin recalls. Se crean solos al atender tratamientos con control periódico, o podés asignarlos.</td></tr>'}
       </tbody></table>
-      <div id="seg-controles"></div><div id="seg-observaciones"></div><div id="seg-comunicaciones"></div><div id="seg-tareas"></div><div id="seg-encuestas"></div><div id="seg-datos"></div>`;
+      <div id="seg-postratamiento"></div><div id="seg-controles"></div><div id="seg-observaciones"></div><div id="seg-comunicaciones"></div><div id="seg-tareas"></div><div id="seg-encuestas"></div><div id="seg-datos"></div>`;
     const recargar = () => panelSeguimiento(root, pid);
     const b = (sel, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(seg.recalls.find((r) => r.id === Number(Object.values(el.dataset)[0])))));
     const ba = root.querySelector('[data-asignar]');
@@ -763,6 +763,7 @@ const DovaFicha = (() => {
     b('[data-rec-pausar]', (r) => X.modalForm('Pausar recall', [{ k: 'pausadoHasta', label: 'Pausar hasta', tipo: 'fecha', req: true }, { k: 'motivo', label: 'Motivo' }], {}, async (d) => { await DOVA.post(`/recalls/${r.id}/estado`, { estado: 'pausado', ...d }); recargar(); }));
     b('[data-rec-activar]', async (r) => { await DOVA.post(`/recalls/${r.id}/estado`, { estado: 'activo' }); recargar(); });
 
+    if (window.DovaPostratamiento && puede('seguimiento.manage', 'controles_postoperatorios.manage')) DovaPostratamiento.enFicha(root.querySelector('#seg-postratamiento'), pid);
     const edSeg = puede('seguimiento.manage', 'especialidades.edit');
     X.tablaCrud({
       root: root.querySelector('#seg-controles'), titulo: 'Controles programados', endpoint: '/especialidades/controles', query: `pacienteId=${pid}`, fijos: { pacienteId: pid },

@@ -14,6 +14,15 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Lista de espera con criterios y cómo sigue el paciente (0082 y 0083, 25/12/2026)
+- **Lista de espera:** al liberarse un turno se ofrece a quien le sirve (duración del tratamiento, día y horario que pidió) y en el orden que la clínica elige (Agenda → Lista de espera → Ajustar el orden). Cada candidato muestra por qué está ahí.
+- **Corregido:** quien tomaba un turno liberado quedaba con el **motivo del paciente que había cancelado**. Ahora lleva el suyo, con su tratamiento y duración.
+- **Corregido:** si el horario se ocupaba por otro lado, la oferta quedaba abierta para siempre. También una preferencia larga daba error 500, y un paciente se podía anotar dos veces para lo mismo.
+- **Seguimiento → Cómo siguen los pacientes:** los días que tenga cada tratamiento (Catálogo, o «Usar los días sugeridos»), el paciente recibe un enlace y cuenta dolor, sangrado, hinchazón, fiebre. Reglas fijas y a la vista separan lo urgente; avisa al equipo, se anota qué se hizo y se cierra. Si avisa que empeoró, se reabre.
+- La página del paciente dice primero qué hacer en una urgencia. DOVA ordena los llamados, no diagnostica.
+- Sale solo por WhatsApp si se activa (Configuración → Mensajes automáticos; plantilla `como_seguis` en docs/WHATSAPP.md) o a mano con un toque.
+- Pruebas: `lista-espera.test.js` (14), `postratamiento.test.js` (29), `ui-postratamiento.js` (11).
+
 ## Conciliación bancaria y dos fallas de seguridad corregidas (0081, 25/12/2026)
 - **Finanzas → Conciliación bancaria:** se carga el extracto (Excel o CSV, como lo baja el banco), DOVA lo revisa y muestra a qué cobro o compra corresponde cada movimiento. «Coincide» solo si el importe es igual, la fecha cercana, hay un único candidato y el banco nombra al paciente. Lo dudoso se elige a mano; **nada se concilia ni se registra solo**.
 - Varios cobros con tarjeta acreditados juntos se concilian con un movimiento; si no suma, pide el motivo (la comisión). Lo que entró y no estaba en DOVA se carga como cobro, también contra una cuota. Avisa los cobros que el banco no muestra y los conciliados que después se anularon.

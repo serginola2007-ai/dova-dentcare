@@ -388,22 +388,22 @@ const DovaAgenda = (() => {
   async function listaEspera(c, navegar) {
     const { odos, trats } = await catalogosTurno();
     const [filas, of] = await Promise.all([DOVA.get('/clinico/lista-espera'), DOVA.get('/mensajes/ofertas').catch(() => ({ ofertas: [] }))]);
-    const PRIO = { alta: 'critica', media: 'atencion', baja: 'info' };
+    const PRIO = { urgente: 'critica', alta: 'critica', media: 'atencion', baja: 'info' };
     const ESTADO_OF = { abierta: ['Disponible', 'atencion'], tomada: ['Tomado', 'ok'], vencida: ['Pasó la fecha', 'info'], cancelada: ['Cerrado', 'info'] };
     // Turnos que se liberaron (cancelaciones) y se ofrecen a la lista de espera.
     const panelOfertas = of.ofertas.length ? `<section class="dova-ofertas"><h3 class="dova-section-title">Turnos liberados</h3>
       <p class="dova-nota">Cuando se cancela un turno, se ofrece a la lista de espera${of.whatsappConectado ? ' (por WhatsApp, solo, si está activado en Configuración → Mensajes automáticos)' : ''}. El primero que lo toma desde su enlace queda agendado y confirmado.</p>
-      ${of.ofertas.map((o) => `<div class="dova-oferta">
+      ${of.ofertas.map((o, i) => `<div class="dova-oferta" ${i >= 8 ? 'hidden' : ''}>
         <div class="dova-oferta-cab"><strong>${fmtFecha(o.fecha)} ${esc(o.hora)}</strong> · ${esc(o.odontologo)} ${badge(ESTADO_OF[o.estado][0], ESTADO_OF[o.estado][1])}
           ${o.tomadoPor ? `<span class="dova-nota">— lo tomó ${esc(o.tomadoPor)}</span>` : ''}
           ${o.estado === 'abierta' ? `<button class="dova-btn-link" data-cerrar-oferta="${o.id}">Ya lo resolví</button>` : ''}</div>
-        ${o.estado === 'abierta' ? (o.candidatos.length ? `<ul class="dova-oferta-lista">${o.candidatos.map((p) => `<li><span>${esc(p.nombre)}</span> ${badge(etiqueta(p.prioridad || 'media'), PRIO[p.prioridad] || 'info')}
+        ${o.estado === 'abierta' ? (o.candidatos.length ? `<ul class="dova-oferta-lista">${o.candidatos.map((p) => `<li><span>${esc(p.nombre)}</span> ${badge(etiqueta(p.prioridad || 'media'), PRIO[p.prioridad] || 'info')}${p.razones && p.razones.length ? ` <span class="dova-nota">${esc(p.razones.filter((x) => !/^Prioridad/.test(x)).join(' · '))}</span>` : ''}
           ${p.enviado ? `<span class="dova-nota">Ofrecido ${fmtFecha(p.enviado.creado_en)}${p.enviado.canal === 'whatsapp_manual' ? ' (a mano)' : ''}</span>` : ''}
           ${p.noEnviable ? `<span class="dova-nota">${esc(p.noEnviable)}</span>` : (p.enviado ? '' : `<button class="dova-btn-link dova-link-wa" data-ofrecer="${o.id}:${p.pacienteId}">Ofrecer por mi WhatsApp</button>`)}</li>`).join('')}</ul>` : '<p class="dova-nota">Nadie en la lista de espera para este horario.</p>') : ''}
-      </div>`).join('')}</section>` : '';
+      </div>`).join('')}${of.ofertas.length > 8 ? `<button type="button" class="dova-btn-secundario" data-mas-ofertas>Mostrar los otros ${of.ofertas.length - 8}</button>` : ''}</section>` : '';
     c.innerHTML = `${panelOfertas}
       <div class="dova-toolbar"><p class="dova-nota" style="margin:0">Pacientes que quieren un turno antes. Cuando se libera un horario, llamalos y asignales el turno.</p>
-      <button class="dova-btn-primary" data-nuevo>+ Agregar a la lista</button></div>
+      <span class="dova-ext-toolbar-botones">${puede('clinica.config.manage', 'agenda.config') ? '<button class="dova-btn-secundario" data-criterios>Ajustar el orden</button>' : ''}<button class="dova-btn-primary" data-nuevo>+ Agregar a la lista</button></span></div>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Desde</th><th>Paciente</th><th>Tratamiento</th><th>Odontólogo</th><th>Preferencia</th><th>Prioridad</th><th>Estado</th><th></th></tr></thead><tbody>
       ${filas.map((r, i) => `<tr class="${['asignado', 'cancelado'].includes(r.estado) ? 'dova-op-fila-apagada' : ''}">
         <td>${fmtFecha(r.creado_en)}</td>
@@ -425,9 +425,9 @@ const DovaAgenda = (() => {
       const form = X.modalForm('Agregar a la lista de espera', [
         { k: 'tratamientoId', label: 'Tratamiento', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) },
         { k: 'odontologoId', label: 'Odontólogo', tipo: 'select', opciones: odos.map((o) => [o.id, o.nombre]) },
-        { k: 'preferenciaDia', label: 'Días preferidos', max: 60 },
-        { k: 'preferenciaHorario', label: 'Horario preferido', max: 60 },
-        { k: 'prioridad', label: 'Prioridad', tipo: 'select', req: true, opciones: OPC(['alta', 'media', 'baja']) },
+        { k: 'preferenciaDia', label: 'Días preferidos', max: 40, ayuda: 'Ej.: lunes y miércoles. Vacío: cualquier día.' },
+        { k: 'preferenciaHorario', label: 'Horario preferido', tipo: 'select', opciones: [['Mañana', 'A la mañana'], ['Tarde', 'A la tarde']], vacio: 'A cualquier hora' },
+        { k: 'prioridad', label: 'Prioridad', tipo: 'select', req: true, opciones: OPC(['urgente', 'alta', 'media', 'baja']) },
         { k: 'observaciones', label: 'Observaciones', tipo: 'textarea' },
       ], { prioridad: 'media' }, async (d, fm) => {
         const pacienteId = Number(fm.querySelector('[data-pac-id]').value);
@@ -437,6 +437,23 @@ const DovaAgenda = (() => {
       }, { ancho: 'ancho' });
       form.insertAdjacentHTML('afterbegin', campoPacienteHtml());
       activarBuscadorPaciente(form);
+    });
+    const mo = c.querySelector('[data-mas-ofertas]');
+    if (mo) mo.addEventListener('click', () => { c.querySelectorAll('.dova-oferta[hidden]').forEach((x) => { x.hidden = false; }); mo.remove(); });
+    const cr = c.querySelector('[data-criterios]');
+    if (cr) cr.addEventListener('click', async () => {
+      try {
+        const k = await DOVA.get('/mensajes/espera/criterios'); const SN = [['si', 'Sí'], ['no', 'No']];
+        X.modalForm('Ajustar el orden de la lista de espera', [
+          { k: 'cuantos', label: 'A cuántos ofrecer cada turno liberado', tipo: 'numero', req: true, min: 1, max: 20, ayuda: 'El primero que lo toma se lo queda.' },
+          { k: 'soloSiEntra', label: 'Solo si el tratamiento entra en el tiempo libre', tipo: 'select', req: true, opciones: SN },
+          { k: 'respetarPreferencia', label: 'No ofrecer fuera del día u horario que pidió', tipo: 'select', req: true, opciones: SN },
+          ...Object.entries(k.nombres).map(([id, t]) => ({ k: `p_${id}`, label: t, tipo: 'numero', req: true, min: 0, max: 100, ayuda: 'De 0 (no cuenta) a 100 (cuenta mucho)' })),
+        ], { cuantos: k.cuantos, soloSiEntra: k.soloSiEntra ? 'si' : 'no', respetarPreferencia: k.respetarPreferencia ? 'si' : 'no', ...Object.fromEntries(Object.entries(k.pesos).map(([id, v]) => [`p_${id}`, v])) }, async (d) => {
+          await DOVA.put('/mensajes/espera/criterios', { cuantos: Number(d.cuantos), soloSiEntra: d.soloSiEntra === 'si', respetarPreferencia: d.respetarPreferencia === 'si', pesos: Object.fromEntries(Object.keys(k.nombres).map((id) => [id, Number(d[`p_${id}`])])) });
+          toast('Orden actualizado', 'ok'); recargar();
+        });
+      } catch (e) { toast(e.message, 'error'); }
     });
     c.querySelectorAll('[data-ofrecer]').forEach((b) => b.addEventListener('click', async () => {
       const [oid, pid] = b.dataset.ofrecer.split(':');
@@ -452,7 +469,7 @@ const DovaAgenda = (() => {
     }));
     c.querySelectorAll('[data-asignar]').forEach((b) => b.addEventListener('click', () => {
       const r = filas[Number(b.dataset.asignar)];
-      modalTurno({ fijo: { pacienteId: r.paciente_id, pacienteNombre: `${r.paciente_nombre || ''} ${r.paciente_apellido || ''}`.trim() }, alGuardar: async () => { try { await cambiar(r, 'asignado'); } catch (_e) { /* el turno ya quedó */ } recargar(); } });
+      modalTurno({ fijo: { pacienteId: r.paciente_id, pacienteNombre: `${r.paciente_nombre || ''} ${r.paciente_apellido || ''}`.trim(), odontologoId: r.odontologo_id || undefined, tratamientoId: r.tratamiento_id || undefined }, alGuardar: async () => { try { await cambiar(r, 'asignado'); } catch (_e) { /* el turno ya quedó */ } recargar(); } });
     }));
   }
 

@@ -26,6 +26,7 @@ function validarIndicaciones(datos) {
 async function crear(clinicaId, datos, usuario) {
   await validarRecall(clinicaId, datos);
   validarIndicaciones(datos);
+  if (datos.seguimientoDias !== undefined) datos.seguimientoDias = require('../postratamiento/postratamiento.service').validarDias(datos.seguimientoDias);
   if (!datos.nombre) throw new ApiError(400, 'El nombre es obligatorio');
   if (datos.precio !== undefined && Number(datos.precio) < 0) throw new ApiError(400, 'El precio no puede ser negativo');
   // Control periódico: si no se eligió, DOVA sugiere uno por el nombre (limpieza → control y limpieza, etc.).
@@ -39,6 +40,7 @@ async function crear(clinicaId, datos, usuario) {
 async function actualizar(clinicaId, id, datos, usuario) {
   await validarRecall(clinicaId, datos);
   validarIndicaciones(datos);
+  if (datos.seguimientoDias !== undefined) datos.seguimientoDias = require('../postratamiento/postratamiento.service').validarDias(datos.seguimientoDias);
   if (datos.precio !== undefined && Number(datos.precio) < 0) throw new ApiError(400, 'El precio no puede ser negativo');
   const t = await repo.actualizar(clinicaId, id, datos);
   if (!t) throw new ApiError(404, 'Tratamiento no encontrado');

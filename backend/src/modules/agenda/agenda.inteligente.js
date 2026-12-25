@@ -6,6 +6,7 @@
       una comprobación contra lo que pasó en los últimos 90 días, para saber si acierta EN ESTA clínica. */
 const express = require('express');
 const { query } = require('../../config/db'); const { ApiError } = require('../../middlewares/error.middleware'); const { requirePermiso } = require('../../middlewares/rbac.middleware');
+const { preferencia } = require('../../utils/preferencia');
 const { hoyIso } = require('../../utils/recurso'); const auditoria = require('../../utils/auditoria');
 const web = () => require('../web/web.service');
 
@@ -77,9 +78,7 @@ async function huecos(clinicaId, q) {
           CASE le.prioridad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'baja' THEN 3 ELSE 2 END AS prio, le.creado_en AS desde FROM lista_espera le JOIN pacientes p ON p.id=le.paciente_id AND p.activo LEFT JOIN tratamientos t ON t.id=le.tratamiento_id WHERE le.clinica_id=$1 AND le.estado IN ('esperando','contactado')
       UNION ALL SELECT * FROM (SELECT 2, 'Tratamiento sin turno', p.id, p.nombre || ' ' || p.apellido, p.telefono, pl.odontologo_id, COALESCE(t.duracion_minutos,30), t.id, pl.nombre, '', 2, pl.creado_en FROM planes_tratamiento pl JOIN pacientes p ON p.id=pl.paciente_id AND p.activo LEFT JOIN tratamientos t ON t.id=pl.tratamiento_id WHERE pl.clinica_id=$1 AND pl.estado NOT IN ('finalizado','cancelado') AND ${sin} ORDER BY pl.creado_en DESC LIMIT 60) a
       UNION ALL SELECT * FROM (SELECT 3, 'Control vencido', p.id, p.nombre || ' ' || p.apellido, p.telefono, r.odontologo_id, 30, NULL::int, rt.nombre, '', 2, r.proxima_fecha::timestamptz FROM paciente_recalls r JOIN recall_tipos rt ON rt.id=r.recall_tipo_id JOIN pacientes p ON p.id=r.paciente_id AND p.activo WHERE r.clinica_id=$1 AND r.estado='activo' AND r.proxima_fecha < $2::date AND ${sin} ORDER BY r.proxima_fecha DESC LIMIT 60) b) x ORDER BY orden, prio, desde`, [clinicaId, hoy])).rows;
-  const DIAS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab']; const plano = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // La preferencia es texto libre: solo descarta cuando nombra otros días u otro momento.
-  const prefiere = (p, h) => { const t = plano(p); if (!t) return true; const d = DIAS.filter((x) => new RegExp(`\\b${x}`).test(t)); if (d.length && !d.includes(DIAS[diaSem(h.fecha)])) return false; const man = /\bmanana/.test(t); const tar = /\btarde/.test(t); return !(man !== tar && ((man && aMin(h.desde) >= 720) || (tar && aMin(h.hasta) <= 720))); };
+  const prefiere = (p, x) => preferencia(p, x).va;
   const usados = new Map();
   for (const h of vis) {
     h.candidatos = [];

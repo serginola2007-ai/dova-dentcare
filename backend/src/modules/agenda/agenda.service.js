@@ -202,6 +202,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
       if (turno && typeof turno === 'object') turno.cargoAtencion = cargo.monto ? { monto: cargo.monto, ajusteId: cargo.ajusteId } : null;
       // Insumos: kit del tratamiento + kit base de cada paciente (nunca bloquea el cambio).
       const kit = await require('../inventario/kits.service').aplicarATurno(clinicaId, Number(id), usuario);
+      await require('../postratamiento/postratamiento.service').iniciar(clinicaId, Number(id));
       if (turno && typeof turno === 'object' && kit.aplicado) turno.insumos = { descontados: kit.descontados.length, faltantes: kit.faltantes };
     }
     // Si un turno atendido vuelve a otro estado (se marcó por error), se anula su cargo y los insumos vuelven al stock.
@@ -209,6 +210,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
       const anulado = await cargos.anularAtencion(clinicaId, Number(id), usuario);
       if (turno && typeof turno === 'object') turno.cargoAnulado = anulado;
       await require('../inventario/kits.service').revertirTurno(clinicaId, Number(id), usuario);
+      await require('../postratamiento/postratamiento.service').revertir(clinicaId, Number(id));
     }
   }
   // Se corrigió el tratamiento de un turno atendido: el cargo y los insumos pasan a ser los del tratamiento correcto.

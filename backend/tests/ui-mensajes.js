@@ -54,7 +54,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
     {
       const { ctx, p, err } = await login(b, { width: 1366, height: 900 }, 'admin', 'admin');
       await p.evaluate(() => DovaApp.navegar('configuracion')); await p.waitForSelector('#cfg-mensajes', { timeout: 10000 });
-      P('Configuración → Mensajes automáticos con los 4 mensajes y su ejemplo', await p.locator('#cfg-mensajes .dova-msg-op').count() === 4 && /Se liberó un turno/.test(await p.textContent('#cfg-mensajes')));
+      P('Configuración → Mensajes automáticos con los 5 mensajes y su ejemplo', await p.locator('#cfg-mensajes .dova-msg-op').count() === 5 && /Se liberó un turno/.test(await p.textContent('#cfg-mensajes')));
       await p.check('#cfg-mensajes [name=listaEspera]'); await p.fill('#msg-resena', 'https://g.page/r/prueba/review');
       await p.click('#cfg-mensajes button.dova-btn-primary'); await p.waitForTimeout(1200);
       const c = await q1('SELECT lista_espera_auto, resena_url FROM clinicas WHERE id=1');

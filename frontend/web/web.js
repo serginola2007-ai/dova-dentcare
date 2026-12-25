@@ -129,6 +129,7 @@
     if (hay('[data-vista-pago]')) paginaPago();
     if (hay('[data-vista-oferta]')) paginaOferta();
     if (hay('[data-vista-encuesta]')) paginaEncuesta();
+    if (hay('[data-vista-seguis]')) paginaSeguis();
     if (hay('[data-vista-indicaciones]')) paginaIndicaciones();
     const ses = sesion();
     $$('[data-nav-cuenta]').forEach((a) => { a.textContent = ses ? `Hola, ${ses.nombre}` : 'Ingresar'; });
@@ -931,6 +932,45 @@
             <p style="margin-top:16px"><a class="boton" href="${esc(r.resenaUrl)}" target="_blank" rel="noopener">Dejar mi opinión en Google</a></p>`
           : `<p style="margin-top:8px">${n <= 6 ? 'Lamentamos que no haya sido como esperabas. Alguien de la clínica se va a comunicar con vos.' : 'Tu respuesta nos ayuda a mejorar.'}</p>`}
           <p style="margin-top:20px"><a href="index.html" class="boton-texto">Ir a la página</a></p></div>`;
+      } catch (e) { const err = $('[data-error]', v); err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Enviar'; }
+    });
+  }
+
+  // ---- Cómo seguís después del tratamiento ----
+  async function paginaSeguis() {
+    const v = $('[data-vista-seguis]'); const token = tokenDe('t');
+    if (!token) { tarjetaError(v, 'Falta el enlace', 'Abrí esta página desde el enlace que te mandamos por WhatsApp.'); return; }
+    let a;
+    try { a = await apiAviso(encodeURIComponent(token)); } catch (e) { tarjetaError(v, 'No pudimos abrir el enlace', e.message); return; }
+    if (a.tipo !== 'postratamiento') { tarjetaError(v, 'Enlace equivocado', 'Este enlace es de otro mensaje.'); return; }
+    const telHtml = a.telefonoClinica ? `<a href="tel:${esc(String(a.telefonoClinica).replace(/[^\d+]/g, ''))}">${esc(a.telefonoClinica)}</a>` : '';
+    const opciones = (nombre, titulo, l) => `<fieldset class="campo seguis"><legend>${titulo}</legend><div class="seguis-op">${l.map(([val, t]) => `<label><input type="radio" name="${nombre}" value="${val}" required/> <span>${t}</span></label>`).join('')}</div></fieldset>`;
+    v.innerHTML = `<div class="tarjeta-turno">
+      <p class="saludo-pago">Hola, ${esc(a.nombre)}</p>
+      <h2 style="margin-top:8px">¿Cómo seguís después de tu ${esc(String(a.tratamiento).toLowerCase())}?</h2>
+      <p class="aviso-urgente">Si te cuesta respirar o tragar, o el sangrado no para, no esperes una respuesta: andá a urgencias${telHtml ? ` y llamá a la clínica al ${telHtml}` : ' y llamá a la clínica'}.</p>
+      ${a.respondido ? '<p class="ayuda">Ya nos contaste cómo estabas. Si algo cambió, podés volver a avisar acá.</p>' : ''}
+      <form data-seguis>
+        <fieldset class="campo seguis"><legend>¿Cuánto te duele ahora?</legend><div class="nps seguis-dolor">${Array.from({ length: 11 }, (_, i) => `<label class="nps-n"><input type="radio" name="dolor" value="${i}" required/><span>${i}</span></label>`).join('')}</div><div class="nps-ref"><span>Nada</span><span>El peor dolor</span></div></fieldset>
+        ${opciones('sangrado', '¿Te sangra?', [['no', 'No'], ['poco', 'Un poco'], ['mucho', 'Mucho, no para']])}
+        ${opciones('hinchazon', '¿Tenés hinchazón?', [['no', 'No'], ['poca', 'Un poco'], ['mucha', 'Mucha']])}
+        ${opciones('fiebre', '¿Tuviste fiebre?', [['no', 'No'], ['si', 'Sí']])}
+        ${opciones('dificultad', '¿Te cuesta respirar o tragar?', [['no', 'No'], ['si', 'Sí']])}
+        <div class="campo"><label for="seg-com">¿Algo más? <span class="opcional">(opcional)</span></label><textarea id="seg-com" rows="3" maxlength="500"></textarea></div>
+        <p class="error" data-error role="alert" hidden></p>
+        <div class="acciones-turno"><button class="boton" data-enviar>Enviar</button></div>
+      </form></div>`;
+    $('[data-seguis]', v).addEventListener('submit', async (ev) => {
+      ev.preventDefault(); const f = ev.target; const b = $('[data-enviar]', v); b.disabled = true; b.textContent = 'Enviando…';
+      const val = (n) => f.querySelector(`[name="${n}"]:checked`).value;
+      try {
+        const r = await apiAviso(`${encodeURIComponent(token)}/como-seguis`, { method: 'POST', body: { dolor: Number(val('dolor')), sangrado: val('sangrado'), hinchazon: val('hinchazon'), fiebre: val('fiebre') === 'si', dificultad: val('dificultad') === 'si', comentario: $('#seg-com', v).value } });
+        const urgente = r.nivel === 'urgente';
+        v.innerHTML = `<div class="tarjeta-turno"><h2>${urgente ? 'Comunicate ahora con la clínica' : 'Gracias, ya lo recibimos'}</h2>
+          ${urgente ? `<p class="aviso-urgente">Avisamos a ${esc(r.clinica)}, pero no esperes: ${telHtml ? `llamá al ${telHtml}` : 'llamá a la clínica'}. Si te cuesta respirar o tragar, o el sangrado no para, andá a urgencias.</p>`
+          : r.nivel === 'atencion' ? `<p style="margin-top:8px">Avisamos a ${esc(r.clinica)} para que vea tu respuesta. Si empeorás, no esperes: ${telHtml ? `llamá al ${telHtml}` : 'llamá a la clínica'}.</p>`
+            : `<p style="margin-top:8px">Seguí con los cuidados que te indicaron. Si algo cambia, volvé a este enlace${telHtml ? ` o llamá al ${telHtml}` : ''}.</p>`}</div>`;
+        window.scrollTo(0, 0);
       } catch (e) { const err = $('[data-error]', v); err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Enviar'; }
     });
   }

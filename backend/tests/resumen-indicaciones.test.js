@@ -87,6 +87,10 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
     const w3 = recibidos.length;
     await req('POST', '/recordatorios/cron', {}, null, CRON);
     P('No se manda dos veces', recibidos.slice(w3).filter((x) => x.template && x.template.name === 'indicaciones_tratamiento' && x.to === `595${tel(81).slice(1)}`).length === 0);
+    // Cómo sigue: la pregunta del día sale sola, una vez, y la de mañana no.
+    const pac0 = (await q1('SELECT paciente_id p FROM turnos WHERE id=$1', [tI])).p; const ps = (await q1("INSERT INTO postratamientos (clinica_id, paciente_id, tratamiento, inicio) VALUES (1,$1,'Cirugía de prueba', current_date-1) RETURNING id", [pac0])).id; await db.query('INSERT INTO postratamiento_controles (clinica_id, postratamiento_id, dia, fecha) VALUES (1,$1,1,current_date),(1,$1,2,current_date+1)', [ps]);
+    const w4 = recibidos.length; await req('PUT', '/mensajes/config', { postratamiento: true }, A); await req('POST', '/recordatorios/cron', {}, null, CRON); await req('POST', '/recordatorios/cron', {}, null, CRON); const sg = recibidos.slice(w4).filter((x) => x.template && x.template.name === 'como_seguis' && x.to === `595${tel(81).slice(1)}`);
+    P('Cómo seguís: sale sola la pregunta del día, una sola vez', sg.length === 1 && /como-seguis\.html#t=/.test(sg[0].template.components[0].parameters[3].text) && (await q1('SELECT count(*)::int n FROM postratamiento_controles WHERE postratamiento_id=$1 AND enviado_en IS NOT NULL', [ps])).n === 1, sg); await db.query('DELETE FROM postratamientos WHERE id=$1', [ps]); await req('PUT', '/mensajes/config', { postratamiento: false }, A);
     r = await req('GET', `/mensajes/indicaciones/${tI}`, undefined, R);
     P('Desde el turno: se ve que ya se mandaron', r.s === 200 && r.j.disponible && r.j.enviado && r.j.enviado.canal === 'whatsapp_api', r.j);
     r = await req('POST', `/mensajes/indicaciones/${tI}/enviar`, {}, R);

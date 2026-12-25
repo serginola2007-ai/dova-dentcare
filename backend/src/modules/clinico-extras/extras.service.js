@@ -13,6 +13,7 @@ async function verificarPaciente(clinicaId, pacienteId) {
 // ---- Fotos clínicas ----
 const { tipoReal } = require('../../utils/upload');
 const { str } = require('../../utils/texto');
+const { verificarReferencia } = require('../../utils/recurso');
 const CATEGORIAS_FOTO = ['inicial', 'durante', 'final', 'intraoral', 'extraoral', 'frontal', 'lateral', 'oclusal', 'personalizada', 'antes', 'despues'];
 const TIPOS_ESTUDIO = ['radiografia', 'panoramica', 'periapical', 'bitewing', 'tomografia', 'cefalometria', 'laboratorio', 'otro'];
 const txt = (v, max) => (v === undefined || v === null || str(v).trim() === '' ? null : str(v).trim().slice(0, max));
@@ -314,7 +315,14 @@ async function listarListaEspera(clinicaId, filtros) {
 async function crearListaEspera(clinicaId, datos, actor) {
   if (!datos.pacienteId) throw new ApiError(400, 'pacienteId es requerido');
   await verificarPaciente(clinicaId, datos.pacienteId);
-  const item = await repo.crearListaEspera(clinicaId, datos);
+  const d = { pacienteId: datos.pacienteId, tratamientoId: datos.tratamientoId || null, odontologoId: datos.odontologoId || null, prioridad: datos.prioridad || 'media', preferenciaDia: str(datos.preferenciaDia).trim() || null, preferenciaHorario: str(datos.preferenciaHorario).trim() || null, observaciones: str(datos.observaciones).trim().slice(0, 1000) || null };
+  if (!require('../mensajes/espera').PRIORIDADES.includes(d.prioridad)) throw new ApiError(400, 'Prioridad inválida');
+  if ((d.preferenciaDia || '').length > 40 || (d.preferenciaHorario || '').length > 40) throw new ApiError(400, 'La preferencia de día y la de horario admiten hasta 40 letras cada una');
+  if (d.tratamientoId) await verificarReferencia(clinicaId, 'tratamientos', d.tratamientoId, 'Tratamiento');
+  if (d.odontologoId) await verificarReferencia(clinicaId, 'odontologos', d.odontologoId, 'Odontólogo');
+  const ya = await query("SELECT 1 FROM lista_espera WHERE clinica_id=$1 AND paciente_id=$2 AND estado IN ('esperando','contactado') AND tratamiento_id IS NOT DISTINCT FROM $3", [clinicaId, d.pacienteId, d.tratamientoId]);
+  if (ya.rowCount) throw new ApiError(409, 'Ese paciente ya está en la lista de espera para lo mismo');
+  const item = await repo.crearListaEspera(clinicaId, d);
   await auditoria.registrar({
     clinicaId, usuarioId: actor.id, usuarioNombre: actor.nombre,
     accion: 'crear_lista_espera', modulo: 'agenda', entidadId: item.id,

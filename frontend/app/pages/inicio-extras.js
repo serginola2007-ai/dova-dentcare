@@ -130,6 +130,7 @@ const DovaInicioExtras = (() => {
         ${op('controles', 'Avisar los controles periódicos', 'Una semana antes del control (y un recordatorio 3 semanas después si no reservó), con un enlace para elegir día y hora sin cargar datos.', m.ejemplos.control)}
         ${op('encuesta', 'Encuesta después de la atención', 'Al día siguiente: "del 0 al 10, ¿nos recomendarías?". Con 9 o 10 se le pide una reseña en Google; con 6 o menos te avisa para llamarlo. Una vez cada 60 días como máximo.', m.ejemplos.encuesta)}
         ${op('indicaciones', 'Indicaciones después del tratamiento', `Al marcar el turno como atendido, el paciente recibe los cuidados para después (con un enlace para leerlos completos). Se cargan en Tratamientos → editar → "Indicaciones para después"${m.tratamientosConIndicaciones ? ` (hoy ${m.tratamientosConIndicaciones} tratamiento(s) las tienen).` : '. Todavía ningún tratamiento las tiene.'}`, m.ejemplos.indicaciones)}
+        ${op('postratamiento', 'Preguntar cómo sigue después del tratamiento', 'Los días que tenga cargados cada tratamiento, el paciente recibe un enlace para contar si tiene dolor, sangrado, hinchazón o fiebre. Lo que haya que mirar aparece en Seguimiento → Cómo siguen los pacientes, con un aviso.', m.ejemplos.postratamiento)}
         <div class="dova-ext-filtros"><div><label for="msg-hora">Hora de envío (controles y encuestas)</label><select id="msg-hora" name="hora">${Array.from({ length: 13 }, (_, i) => i + 8).map((h) => `<option value="${h}" ${m.hora === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select></div>
           <div style="flex:1;min-width:240px"><label for="msg-resena">Enlace para dejar una reseña en Google</label><input id="msg-resena" name="resenaUrl" type="url" maxlength="500" placeholder="https://g.page/r/…/review" value="${esc(m.resenaUrl || '')}"/></div></div>
         <p class="dova-nota">El enlace de reseña está en tu Perfil de Empresa de Google → "Pedir reseñas".</p>
@@ -138,7 +139,7 @@ const DovaInicioExtras = (() => {
     cont.querySelector('[data-cfg-mensajes]').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;
       try {
-        m = await DOVA.put('/mensajes/config', { listaEspera: f.listaEspera.checked, controles: f.controles.checked, encuesta: f.encuesta.checked, indicaciones: f.indicaciones.checked, hora: Number(f.hora.value), resenaUrl: f.resenaUrl.value.trim() || null });
+        m = await DOVA.put('/mensajes/config', { listaEspera: f.listaEspera.checked, controles: f.controles.checked, encuesta: f.encuesta.checked, indicaciones: f.indicaciones.checked, postratamiento: f.postratamiento.checked, hora: Number(f.hora.value), resenaUrl: f.resenaUrl.value.trim() || null });
         X.toast('Mensajes automáticos guardados', 'ok');
       } catch (ex) { X.toast(ex.message, 'error'); }
     });

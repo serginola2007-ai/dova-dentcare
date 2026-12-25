@@ -33,6 +33,7 @@ const DovaSeguimiento = (() => {
       { id: 'bandeja', texto: 'Para contactar', render: subBandeja },
       { id: 'recalls', texto: 'Controles periódicos', visible: puede('recalls.view', 'recalls.manage'), render: subRecalls },
       { id: 'controles', texto: 'Controles después de un tratamiento', render: subControles },
+      { id: 'postratamiento', texto: 'Cómo siguen los pacientes', visible: puede('seguimiento.manage', 'controles_postoperatorios.manage'), render: (c) => DovaPostratamiento.seccion(c) },
       { id: 'observacion', texto: 'Piezas en observación', render: subObservacion },
       { id: 'sinturno', texto: 'Tratamientos sin turno', visible: puede('planes_tratamiento.view', 'seguimiento.view'), render: subSinTurno },
       { id: 'presupuestos', texto: 'Presupuestos sin respuesta', visible: puede('presupuestos.view'), render: subPresupuestos },

@@ -159,7 +159,13 @@ Las tres plantillas son de categoría **Utilidad** e idioma **Español**, con `{
   ```
   Ejemplos: `Clínica Sonrisas`, `Martes, 13 de octubre`, `Gs. 3.420.000`, `18 de 22`, `2`, `3`, `2 por Gs. 5.000.000`, `20`
 
-Si en Meta usan otros nombres, cargarlos en Render como `WHATSAPP_PLANTILLA_LISTA_ESPERA`, `WHATSAPP_PLANTILLA_CONTROL`, `WHATSAPP_PLANTILLA_ENCUESTA`, `WHATSAPP_PLANTILLA_INDICACIONES` y `WHATSAPP_PLANTILLA_RESUMEN`.
+- `como_seguis` (cómo sigue después del tratamiento):
+
+  > Hola {{1}}, te escribimos de {{2}}: {{3}}. Contanos acá, lleva un minuto: {{4}}
+
+  Ejemplos: `Ana`, `Clínica Sonrisas`, `queremos saber cómo seguís después de tu extracción simple`, `https://dova.onrender.com/c/tu-clinica/como-seguis.html#t=ejemplo`
+
+Si en Meta usan otros nombres, cargarlos en Render como `WHATSAPP_PLANTILLA_LISTA_ESPERA`, `WHATSAPP_PLANTILLA_CONTROL`, `WHATSAPP_PLANTILLA_ENCUESTA`, `WHATSAPP_PLANTILLA_INDICACIONES`, `WHATSAPP_PLANTILLA_POSTRATAMIENTO` y `WHATSAPP_PLANTILLA_RESUMEN`.
 
 **Reglas:**
 - **Turno liberado:**

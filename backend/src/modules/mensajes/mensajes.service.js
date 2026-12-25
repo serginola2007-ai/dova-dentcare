@@ -28,10 +28,11 @@ const PLANTILLA = () => ({
   control: process.env.WHATSAPP_PLANTILLA_CONTROL || 'control_periodico',
   encuesta: process.env.WHATSAPP_PLANTILLA_ENCUESTA || 'encuesta_atencion',
   indicaciones: process.env.WHATSAPP_PLANTILLA_INDICACIONES || 'indicaciones_tratamiento',
+  postratamiento: process.env.WHATSAPP_PLANTILLA_POSTRATAMIENTO || 'como_seguis',
 });
-const PAGINA = { oferta: 'tomar-turno.html', control: 'reservar.html', encuesta: 'encuesta.html', indicaciones: 'indicaciones.html' };
-const DIAS_ENLACE = { oferta: 3, control: 30, encuesta: 7, indicaciones: 30 };
-const MAX_OFERTAS = 5; // a cuántos de la lista de espera se ofrece cada horario
+const PAGINA = { oferta: 'tomar-turno.html', control: 'reservar.html', encuesta: 'encuesta.html', indicaciones: 'indicaciones.html', postratamiento: 'como-seguis.html' };
+const DIAS_ENLACE = { oferta: 3, control: 30, encuesta: 7, indicaciones: 30, postratamiento: 7 };
+const espera = require('./espera');
 const DIAS_ENTRE_ENCUESTAS = 60;
 
 /* ------------------------------------------------------------ configuración */
@@ -43,25 +44,26 @@ function validarResena(u) {
   return u.trim();
 }
 async function configuracion(clinicaId) {
-  const c = (await query('SELECT nombre, lista_espera_auto, controles_auto, encuesta_auto, indicaciones_auto, mensajes_hora, resena_url FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
+  const c = (await query('SELECT nombre, lista_espera_auto, controles_auto, encuesta_auto, indicaciones_auto, postratamiento_auto, mensajes_hora, resena_url FROM clinicas WHERE id=$1', [clinicaId])).rows[0];
   if (!c) throw new ApiError(404, 'Clínica no encontrada');
   const ej = await urlWeb(clinicaId, '…#t=…');
   return {
     whatsappConectado: whatsapp.configurado(clinicaId), plantillas: PLANTILLA(),
-    listaEspera: c.lista_espera_auto, controles: c.controles_auto, encuesta: c.encuesta_auto, indicaciones: c.indicaciones_auto, hora: c.mensajes_hora, resenaUrl: c.resena_url,
+    listaEspera: c.lista_espera_auto, controles: c.controles_auto, encuesta: c.encuesta_auto, indicaciones: c.indicaciones_auto, postratamiento: c.postratamiento_auto, hora: c.mensajes_hora, resenaUrl: c.resena_url,
     tratamientosConIndicaciones: Number((await query("SELECT count(*) n FROM tratamientos WHERE clinica_id=$1 AND activo AND indicaciones IS NOT NULL AND btrim(indicaciones) <> ''", [clinicaId])).rows[0].n),
     ejemplos: {
       oferta: textoOferta({ nombre: 'Ana', clinica: c.nombre, fecha: sumarDias(hoyIso(), 2), hora: '10:00', odontologo: 'Dra. Pérez', enlace: ej }),
       control: textoControl({ nombre: 'Ana', clinica: c.nombre, tipo: 'Limpieza y control', enlace: ej }),
       encuesta: textoEncuesta({ nombre: 'Ana', clinica: c.nombre, enlace: ej }),
       indicaciones: textoIndicaciones({ nombre: 'Ana', clinica: c.nombre, tratamiento: 'Extracción simple', enlace: ej }),
+      postratamiento: require('../postratamiento/postratamiento.service').texto({ nombre: 'Ana', clinica: c.nombre, tratamiento: 'Extracción simple', enlace: ej }),
     },
   };
 }
 async function guardarConfiguracion(clinicaId, d, actor) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new ApiError(400, 'Datos inválidos');
   const campos = {};
-  for (const [k, col] of [['listaEspera', 'lista_espera_auto'], ['controles', 'controles_auto'], ['encuesta', 'encuesta_auto'], ['indicaciones', 'indicaciones_auto']]) {
+  for (const [k, col] of [['listaEspera', 'lista_espera_auto'], ['controles', 'controles_auto'], ['encuesta', 'encuesta_auto'], ['indicaciones', 'indicaciones_auto'], ['postratamiento', 'postratamiento_auto']]) {
     if (d[k] === undefined) continue;
     if (typeof d[k] !== 'boolean') throw new ApiError(400, `"${k}" tiene que ser sí o no`);
     campos[col] = d[k];
@@ -127,7 +129,7 @@ async function reservarEnvio({ clinicaId, pacienteId, tipo, referenciaId, clave,
   return up.rowCount ? up.rows[0].id : null;
 }
 async function registrarComunicacion(clinicaId, pacienteId, tipo, referenciaId, contenido, usuarioId) {
-  const motivo = { oferta: 'otro', control: 'recall', encuesta: 'otro', indicaciones: 'otro' }[tipo];
+  const motivo = { oferta: 'otro', control: 'recall', encuesta: 'otro', indicaciones: 'otro', postratamiento: 'postoperatorio' }[tipo];
   await query(`INSERT INTO comunicaciones (clinica_id, paciente_id, canal, direccion, motivo, resultado, contenido, referencia_tipo, referencia_id, usuario_id)
      VALUES ($1,$2,'whatsapp','saliente',$3,'enviado',$4,$5,$6,$7)`, [clinicaId, pacienteId, motivo, String(contenido).slice(0, 2000), tipo === 'control' ? 'recall' : tipo, referenciaId, usuarioId || null]);
 }
@@ -180,15 +182,9 @@ function minutosHasta(fecha, hora) {
   return Math.round((Date.parse(`${fecha}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86400000) * 1440 + h * 60 + m - (Number(p.hour) * 60 + Number(p.minute));
 }
 // Candidatos de la lista de espera para un horario (los que esperan a ese profesional o a cualquiera).
-async function candidatos(clinicaId, odontologoId) {
-  const r = await query(`SELECT le.id AS lista_espera_id, le.prioridad, p.id, p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_whatsapp
-      FROM lista_espera le JOIN pacientes p ON p.id=le.paciente_id
-     WHERE le.clinica_id=$1 AND le.estado IN ('esperando','contactado') AND p.activo AND (le.odontologo_id IS NULL OR le.odontologo_id=$2)
-       AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado') AND t.origen IS NOT NULL AND t.creado_en > le.creado_en)
-     ORDER BY CASE le.prioridad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 WHEN 'normal' THEN 2 ELSE 3 END, le.creado_en
-     LIMIT 20`, [clinicaId, odontologoId]);
-  return r.rows;
-}
+// Quién, en qué orden y por qué: espera.js.
+const ratoDe = (o) => ({ odontologoId: o.odontologo_id, fecha: o.fecha_txt || o.fecha, hora: o.hora_txt || o.hora, duracion: o.duracion_minutos });
+const candidatos = (clinicaId, o) => espera.candidatos(clinicaId, ratoDe(o));
 
 /* Se llama al cancelarse un turno (agenda, web o portal). Nunca rompe la cancelación. */
 async function turnoLiberado(clinicaId, turnoId) {
@@ -198,7 +194,7 @@ async function turnoLiberado(clinicaId, turnoId) {
     if (!t) return null;
     const faltan = minutosHasta(t.fecha, t.hora);
     if (faltan < 120 || faltan > 21 * 1440) return null; // muy pronto para avisar, o muy lejos
-    const cand = await candidatos(clinicaId, t.odontologo_id);
+    const cand = await candidatos(clinicaId, t);
     if (!cand.length) return null;
     const ya = await query("SELECT id FROM ofertas_turno WHERE turno_origen_id=$1", [t.id]);
     if (ya.rowCount) return ya.rows[0].id;
@@ -208,7 +204,7 @@ async function turnoLiberado(clinicaId, turnoId) {
     let enviados = 0;
     if (c.lista_espera_auto && whatsapp.configurado(clinicaId)) {
       const oferta = (await query(`${SELECT_OFERTA} WHERE f.id=$1`, [f.id])).rows[0];
-      for (const p of cand.filter((x) => !noAcepta(x)).slice(0, MAX_OFERTAS)) {
+      for (const p of cand.filter((x) => !noAcepta(x)).slice(0, cand[0].cuantos)) {
         try { const r = await mandar(datosOferta(oferta, p), { automatico: true }); if (r.ok) enviados += 1; } catch (_e) { /* siguiente */ }
       }
     }
@@ -230,16 +226,19 @@ function datosOferta(o, p) {
 async function listarOfertas(clinicaId) {
   // Las que ya pasaron se cierran solas.
   await query("UPDATE ofertas_turno SET estado='vencida', cerrada_en=now() WHERE clinica_id=$1 AND estado='abierta' AND (fecha + hora) < (now() AT TIME ZONE $2)", [clinicaId, TZ()]);
-  const r = await query(`${SELECT_OFERTA} WHERE f.clinica_id=$1 AND (f.estado='abierta' OR f.cerrada_en > now() - interval '3 days') ORDER BY f.fecha, f.hora LIMIT 50`, [clinicaId]);
+  const r = await query(`${SELECT_OFERTA} WHERE f.clinica_id=$1 AND (f.estado='abierta' OR f.cerrada_en > now() - interval '3 days') ORDER BY f.fecha, f.hora`, [clinicaId]);
+  const abiertas = r.rows.some((o) => o.estado === 'abierta'); const [lista, crit] = abiertas ? await Promise.all([espera.esperando(clinicaId), espera.criterios(clinicaId)]) : [[], null];
+  const envios = (await query("SELECT referencia_id, paciente_id, estado, canal, creado_en FROM avisos_envios WHERE tipo='oferta' AND referencia_id = ANY($1::int[])", [r.rows.map((o) => o.id)])).rows;
+  const tomaron = new Map((await query('SELECT id, nombre, apellido FROM pacientes WHERE id = ANY($1::int[])', [r.rows.map((o) => o.paciente_id).filter(Boolean)])).rows.map((x) => [x.id, x]));
   const out = [];
   for (const o of r.rows) {
-    const env = (await query("SELECT paciente_id, estado, canal, creado_en FROM avisos_envios WHERE tipo='oferta' AND referencia_id=$1", [o.id])).rows;
-    const cand = o.estado === 'abierta' ? await candidatos(clinicaId, o.odontologo_id) : [];
-    const tomo = o.paciente_id ? (await query('SELECT nombre, apellido FROM pacientes WHERE id=$1', [o.paciente_id])).rows[0] : null;
+    const env = envios.filter((e) => e.referencia_id === o.id);
+    const cand = o.estado === 'abierta' ? espera.ordenar(lista, ratoDe(o), crit) : [];
+    const tomo = tomaron.get(o.paciente_id) || null;
     out.push({
       id: o.id, fecha: o.fecha_txt, hora: o.hora_txt, odontologo: o.odontologo_nombre, estado: o.estado, motivo: o.motivo,
       tomadoPor: tomo ? `${tomo.nombre} ${tomo.apellido}` : null,
-      candidatos: cand.map((p) => ({ pacienteId: p.id, nombre: `${p.nombre} ${p.apellido}`, prioridad: p.prioridad, noEnviable: noAcepta(p) ? (p.acepta_whatsapp === false ? 'No acepta WhatsApp' : 'Sin celular válido') : null, enviado: env.find((e) => e.paciente_id === p.id) || null })),
+      candidatos: cand.map((p) => ({ pacienteId: p.id, nombre: `${p.nombre} ${p.apellido}`, prioridad: p.prioridad, tratamiento: p.tratamiento, razones: p.razones, noEnviable: noAcepta(p) ? (p.acepta_whatsapp === false ? 'No acepta WhatsApp' : 'Sin celular válido') : null, enviado: env.find((e) => e.paciente_id === p.id) || null })),
     });
   }
   return { whatsappConectado: whatsapp.configurado(clinicaId), ofertas: out };
@@ -248,7 +247,7 @@ async function ofrecerManual(clinicaId, ofertaId, pacienteId, actor) {
   const o = (await query(`${SELECT_OFERTA} WHERE f.id=$1 AND f.clinica_id=$2`, [Number(ofertaId), clinicaId])).rows[0];
   if (!o) throw new ApiError(404, 'Turno liberado no encontrado');
   if (o.estado !== 'abierta') throw new ApiError(409, 'Ese turno ya no está disponible');
-  const p = (await candidatos(clinicaId, o.odontologo_id)).find((x) => x.id === Number(pacienteId));
+  const p = (await candidatos(clinicaId, o)).find((x) => x.id === Number(pacienteId));
   if (!p) throw new ApiError(404, 'Ese paciente no está en la lista de espera para este turno');
   return mandar(datosOferta(o, p), { manual: true, usuario: actor });
 }
@@ -366,12 +365,13 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
     if (!lock.rows[0].ok) { cliente.release(); return { enviados: 0, fallidos: 0, omitido: 'en_curso' }; }
     try {
       const hora = horaLocal();
-      const clinicas = await query('SELECT id, mensajes_hora, controles_auto, encuesta_auto, indicaciones_auto, plan, modulos_extra, modulos_quitar FROM clinicas WHERE activa AND (controles_auto OR encuesta_auto OR indicaciones_auto)');
+      const clinicas = await query('SELECT id, mensajes_hora, controles_auto, encuesta_auto, indicaciones_auto, postratamiento_auto, plan, modulos_extra, modulos_quitar FROM clinicas WHERE activa AND (controles_auto OR encuesta_auto OR indicaciones_auto OR postratamiento_auto)');
       for (const c of require('../../config/planes').conModulo(clinicas.rows, 'whatsapp_auto')) {
         if (!whatsapp.configurado(c.id)) continue;
         const lote = [];
         // Las indicaciones salen enseguida de la atención (de 8 a 21), no esperan la hora de los mensajes.
         if (c.indicaciones_auto && (ignorarHora || (hora >= 8 && hora < 21))) for (const x of (await indicacionesPendientes(c.id)).slice(0, 200)) lote.push(datosIndicaciones(x));
+        if (c.postratamiento_auto && (ignorarHora || (hora >= 9 && hora < 20))) { const x = await require('../postratamiento/postratamiento.service').enviarAutomaticos(c.id); enviados += x.enviados; fallidos += x.fallidos; }
         if (!ignorarHora && (hora < c.mensajes_hora || hora >= 20)) {
           for (const d of lote) { if (noAcepta(d.paciente)) continue; try { const r = await mandar(d, { automatico: true }); if (r.ok) enviados += 1; else fallidos += 1; } catch (e) { if (e.status !== 409) fallidos += 1; } }
           continue;
@@ -416,6 +416,7 @@ async function infoEnlace(token) {
     const tel = (await query('SELECT telefono FROM clinicas WHERE id=$1', [e.clinica_id])).rows[0];
     return { tipo: 'indicaciones', nombre: e.nombre, clinica: e.clinica_nombre, tratamiento: x.tratamiento, fecha: x.fecha, odontologo: x.odontologo, indicaciones: x.indicaciones || '', telefonoClinica: tel ? tel.telefono : null };
   }
+  if (e.tipo === 'postratamiento') return require('../postratamiento/postratamiento.service').info(e);
   const t = (await query(`${SELECT_ENCUESTA} WHERE t.id=$1`, [e.referencia_id])).rows[0];
   return { tipo: 'encuesta', nombre: e.nombre, clinica: e.clinica_nombre, fecha: t ? t.fecha : null, odontologo: t ? t.odontologo : null, respondida: !!e.usado_en };
 }
@@ -437,12 +438,16 @@ async function tomarOferta(token) {
         AND hora_inicio < ($4::time + ($5::int * interval '1 minute')) AND $4::time < (hora_inicio + (duracion_minutos * interval '1 minute')) LIMIT 1`,
     [e.clinica_id, o.odontologo_id, o.fecha_txt, o.hora_txt, o.duracion_minutos, web.ESTADOS_LIBRES]);
     if (choca.rowCount) {
+      // Se devuelve y se lanza afuera: un error acá adentro desharía el cierre de la oferta.
       await query("UPDATE ofertas_turno SET estado='cancelada', cerrada_en=now() WHERE id=$1", [o.id]);
-      throw new ApiError(409, 'Lo siento, ese horario ya se ocupó. Te avisamos cuando se libere otro.');
+      return { ocupado: true };
     }
-    const t = (await query(`INSERT INTO turnos (clinica_id, paciente_id, odontologo_id, fecha, hora_inicio, duracion_minutos, motivo, sillon_id, observaciones, origen, web_token_hash, estado, confirmacion, confirmado_en)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'Tomó un turno liberado desde la lista de espera.','web',$9,'confirmado','confirmado', now()) RETURNING id`,
-    [e.clinica_id, e.paciente_id, o.odontologo_id, o.fecha_txt, o.hora_txt, o.duracion_minutos, o.motivo || 'Consulta', o.sillon_id, hash(tokenTurno)])).rows[0];
+    // El motivo es el de quien lo toma, nunca el del paciente que canceló.
+    const pide = (await query(`SELECT tr.id, tr.nombre, tr.duracion_minutos AS dura FROM lista_espera le JOIN tratamientos tr ON tr.id=le.tratamiento_id
+        WHERE le.clinica_id=$1 AND le.paciente_id=$2 AND le.estado IN ('esperando','contactado') ORDER BY le.creado_en LIMIT 1`, [e.clinica_id, e.paciente_id])).rows[0];
+    const t = (await query(`INSERT INTO turnos (clinica_id, paciente_id, odontologo_id, fecha, hora_inicio, duracion_minutos, motivo, sillon_id, tratamiento_id, observaciones, origen, web_token_hash, estado, confirmacion, confirmado_en)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$10,'Tomó un turno liberado desde la lista de espera.','web',$9,'confirmado','confirmado', now()) RETURNING id`,
+    [e.clinica_id, e.paciente_id, o.odontologo_id, o.fecha_txt, o.hora_txt, pide && pide.dura ? Math.min(pide.dura, o.duracion_minutos) : o.duracion_minutos, pide ? pide.nombre : 'Consulta', o.sillon_id, hash(tokenTurno), pide ? pide.id : null])).rows[0];
     await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ accion: 'tomó un turno liberado (lista de espera)' })]);
     const le = (await query("UPDATE lista_espera SET estado='asignado' WHERE clinica_id=$1 AND paciente_id=$2 AND estado IN ('esperando','contactado') RETURNING id", [e.clinica_id, e.paciente_id])).rows[0];
     await query("UPDATE ofertas_turno SET estado='tomada', paciente_id=$2, turno_nuevo_id=$3, lista_espera_id=$4, cerrada_en=now() WHERE id=$1", [o.id, e.paciente_id, t.id, le ? le.id : null]);
@@ -450,6 +455,7 @@ async function tomarOferta(token) {
     await query('UPDATE avisos_enlaces SET usado_en=now() WHERE id=$1', [e.id]);
     return { turnoId: t.id, o };
   });
+  if (res.ocupado) throw new ApiError(409, 'Lo siento, ese horario ya se ocupó. Te avisamos cuando se libere otro.');
   await auditoria.registrar({ clinicaId: e.clinica_id, usuarioId: null, usuarioNombre: 'Página web (turno liberado)', accion: 'tomar_turno_liberado', modulo: 'agenda', entidadId: res.turnoId, detalle: { ofertaId: e.referencia_id } });
   await avisar(e.clinica_id, ['agenda.edit', 'lista_espera.manage'], { titulo: `${e.nombre} ${e.apellido} tomó el turno liberado`, mensaje: `${nombreDia(res.o.fecha_txt)} ${res.o.hora_txt} con ${res.o.odontologo_nombre}. Ya está en la agenda, confirmado.`, entidad: 'turno', entidadId: res.turnoId });
   return { token: tokenTurno };
@@ -512,7 +518,7 @@ async function registrarRespuesta(env, texto) {
   await query(`INSERT INTO comunicaciones (clinica_id, paciente_id, canal, direccion, motivo, resultado, contenido, referencia_tipo, referencia_id)
       VALUES ($1,$2,'whatsapp','entrante',$3,'respondio',$4,$5,$6)`, [env.clinica_id, env.paciente_id, env.tipo === 'control' ? 'recall' : 'otro', texto, env.tipo === 'control' ? 'recall' : env.tipo, env.referencia_id]);
   const p = (await query('SELECT nombre, apellido FROM pacientes WHERE id=$1', [env.paciente_id])).rows[0] || {};
-  const que = { oferta: 'el turno liberado', control: 'el aviso de su control', encuesta: 'la encuesta', indicaciones: 'las indicaciones' }[env.tipo];
+  const que = { oferta: 'el turno liberado', control: 'el aviso de su control', encuesta: 'la encuesta', indicaciones: 'las indicaciones', postratamiento: 'cómo sigue' }[env.tipo];
   await avisar(env.clinica_id, ['agenda.edit', 'seguimiento.manage'], { titulo: `${p.nombre || ''} ${p.apellido || ''} respondió ${que}`.trim(), mensaje: `«${texto.slice(0, 200)}». Contestale desde el WhatsApp de la clínica.`, entidad: 'paciente', entidadId: env.paciente_id });
 }
 
@@ -520,4 +526,5 @@ module.exports = {
   configuracion, guardarConfiguracion, turnoLiberado, listarOfertas, ofrecerManual, cancelarOferta, controlManual,
   controlesPendientes, encuestasPendientes, indicacionesPendientes, indicacionesManual, indicacionesDeTurno, ejecutarAutomaticos,
   infoEnlace, tomarOferta, reservarControl, responderEncuesta, actualizarEstadoMeta, ultimoAvisoA, registrarRespuesta,
+  mandar, porToken, noAcepta, avisar,
 };
