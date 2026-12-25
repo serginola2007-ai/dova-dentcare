@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const { comoClinica, reponerClinica } = require('./ayuda-clinica');
 const B = (process.env.DOVA_URL || 'http://localhost:4500') + '/api'; const res = [];
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 400)); };
 const req = async (m, url, body, tok, headers = {}) => {
@@ -21,6 +22,7 @@ const recibidos = []; let n = 0;
 const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { recibidos.push(JSON.parse(b || '{}')); n += 1; rs.writeHead(200, { 'content-type': 'application/json' }); rs.end(JSON.stringify({ messages: [{ id: `wamid.RES${n}` }] })); }); });
 
 (async () => {
+  await comoClinica(db);
   await new Promise((ok) => meta.listen(4600, ok));
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','asis1')");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
@@ -129,6 +131,6 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
     const c = await db.connect();
     try { await c.query('BEGIN'); await c.query("SET LOCAL dova.borrando_paciente='on'"); await c.query('DELETE FROM pacientes WHERE id = ANY($1::int[])', [pacs]); await c.query('DELETE FROM tratamientos WHERE id = ANY($1::int[])', [trats]); await c.query('COMMIT'); } catch (e) { await c.query('ROLLBACK'); console.error('limpieza', e.message); } finally { c.release(); }
   }
-  meta.close(); await db.end();
+  meta.close(); await reponerClinica(db); await db.end();
   const ok = res.filter(Boolean).length; console.log(`\n${ok}/${res.length}`); process.exit(ok === res.length ? 0 : 1);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => { console.error(e); await reponerClinica(db); process.exit(1); });

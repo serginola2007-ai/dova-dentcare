@@ -7,6 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { enVentana } = require('./ayuda-ventana');
 const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const { comoClinica, reponerClinica } = require('./ayuda-clinica');
 const URL0 = process.env.DOVA_URL || 'http://localhost:4500';
 const DIR = process.env.CAPTURAS || os.tmpdir(); const res = [];
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 300)); };
@@ -25,6 +26,8 @@ const login = async (b, dis, vp, u, c) => {
 };
 
 (async () => {
+  await comoClinica(db);
+  await db.query('UPDATE clinicas SET presupuesto_seguimiento=true WHERE id=1');
   await new Promise((ok) => meta.listen(4600, ok));
   const suf = String(Date.now() % 1000000); const h = hoy();
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1')");
@@ -117,6 +120,6 @@ const login = async (b, dis, vp, u, c) => {
     await db.query('DELETE FROM web_pagos WHERE paciente_id=$1', [pid]);
     await db.query('DELETE FROM pacientes WHERE id=$1', [pid]);
   }
-  meta.close(); await db.end();
+  meta.close(); await reponerClinica(db); await db.end();
   const ok = res.filter(Boolean).length; console.log(`\n${ok}/${res.length}`); process.exit(ok === res.length ? 0 : 1);
-})().catch((e) => { console.error(e); meta.close(); process.exit(1); });
+})().catch(async (e) => { console.error(e); await reponerClinica(db); meta.close(); process.exit(1); });

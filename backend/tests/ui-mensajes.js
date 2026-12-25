@@ -3,13 +3,21 @@
 // control con enlace), páginas del paciente (tomar turno, reservar control,
 // encuesta), presupuesto desde el odontograma y visor de radiografías.
 // Usa el WhatsApp falso (puerto 4600). Requiere DATABASE_URL, DOVA_URL, DOVA_TZ, RX_DIR (dos PNG de prueba).
-const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os');
+const http = require('http'); const os = require('os');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { enVentana } = require('./ayuda-ventana');
 const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const { comoClinica, reponerClinica } = require('./ayuda-clinica');
 const URL0 = process.env.DOVA_URL || 'http://localhost:4500'; const B = `${URL0}/api`;
-const DIR = process.env.CAPTURAS || os.tmpdir(); const RX = process.env.RX_DIR || DIR; const res = [];
+const DIR = process.env.CAPTURAS || os.tmpdir(); // Radiografía de mentira: PNG gris de 800x600 con franjas claras.
+const pngPrueba = () => {
+  const zlib = require('zlib'); const W = 800; const H = 600; const crudo = Buffer.alloc((W + 1) * H);
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) crudo[y * (W + 1) + 1 + x] = x % 200 > 60 && y > 120 && y < 480 ? 170 : 40;
+  const trozo = (t, d) => { const c = Buffer.concat([Buffer.from(t), d]); const o = Buffer.alloc(c.length + 8); o.writeUInt32BE(d.length, 0); c.copy(o, 4); o.writeUInt32BE(zlib.crc32(c), c.length + 4); return o; };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(W, 0); ih.writeUInt32BE(H, 4); ih[8] = 8;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), trozo('IHDR', ih), trozo('IDAT', zlib.deflateSync(crudo)), trozo('IEND', Buffer.alloc(0))]);
+}; const res = [];
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 300)); };
 const q1 = async (s, p) => (await db.query(s, p)).rows[0];
 const TZ = process.env.DOVA_TZ || 'America/Asuncion';
@@ -28,6 +36,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
 };
 
 (async () => {
+  await comoClinica(db);
   await new Promise((ok) => meta.listen(4600, ok));
   const suf = String(Date.now() % 1000000); const h = hoy();
   await db.query("UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','odo1')");
@@ -136,7 +145,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
     // ---------- Presupuesto desde el odontograma + visor ----------
     await db.query("INSERT INTO odontograma_piezas (clinica_id, paciente_id, pieza, superficie, estado) VALUES (1,$1,'16','general','caries'), (1,$1,'36','general','extraccion_indicada')", [pO]);
     for (const [arch, pieza] of [['rx1.png', '16'], ['rx2.png', '36']]) {
-      const buf = fs.readFileSync(path.join(RX, arch));
+      const buf = pngPrueba();
       await db.query("INSERT INTO estudios (clinica_id, paciente_id, tipo, pieza, fecha, archivo, mime, tamano, nombre_archivo) VALUES (1,$1,'periapical',$2,$3,$4,'image/png',$5,$6)", [pO, pieza, h, buf, buf.length, arch]);
     }
     await db.query("UPDATE usuarios SET diseno_preferido='mecanico' WHERE username='odo1'");
@@ -204,6 +213,6 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
     await db.query("SET dova.borrando_paciente='on'; DELETE FROM pacientes WHERE ci LIKE '" + `UM${suf}` + "%'; RESET dova.borrando_paciente");
     await db.query('DELETE FROM odontologos WHERE id=$1', [odo]).catch(() => {});
   }
-  meta.close(); await db.end();
+  meta.close(); await reponerClinica(db); await db.end();
   const ok = res.filter(Boolean).length; console.log(`\n${ok}/${res.length}`); process.exit(ok === res.length ? 0 : 1);
-})().catch((e) => { console.error(e); meta.close(); process.exit(1); });
+})().catch(async (e) => { console.error(e); await reponerClinica(db); meta.close(); process.exit(1); });

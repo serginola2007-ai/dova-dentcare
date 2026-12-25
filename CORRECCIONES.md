@@ -14,6 +14,11 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Pruebas al día y barrido de pantallas (25/12/2026)
+- `tests/ui-barrido.js` (nueva): abre todas las secciones con los seis roles, en notebook y celular. Primera corrida: 482 vistas, 0 fallas.
+- Volvieron a pasar completas las pruebas de recordatorios, resumen e indicaciones, avisos de cobro, mensajes y Mi día. Las fallas eran de las pruebas (usaban la cuenta técnica de DOVA como clínica, buscaban la marca vieja de Inicio o necesitaban archivos de afuera), no del sistema.
+- Las que mandan mensajes automáticos dependen de la hora: DOVA no manda nada después de las 21 h.
+
 ## Enlace de la clínica con su nombre y manuales al día (24/12/2026)
 - Al compartir la página de una clínica (`/c/<código>/`), la vista previa y los buscadores muestran el nombre y el eslogan de esa clínica (`modules/web/web.compartir.js`). Las páginas de una persona (mi turno, mi pago, mi cuenta…) llevan `noindex`. Un código que no existe responde 404.
 - Manuales por rol regenerados con las pantallas nuevas.

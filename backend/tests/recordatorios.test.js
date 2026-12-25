@@ -7,6 +7,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const { comoClinica, reponerClinica } = require('./ayuda-clinica');
 const B = (process.env.DOVA_URL || 'http://localhost:4500') + '/api'; const res = [];
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 300)); };
 const req = async (m, url, body, tok, headers = {}) => {
@@ -31,6 +32,7 @@ const meta = http.createServer((rq, rs) => {
 });
 
 (async () => {
+  await comoClinica(db);
   await new Promise((ok) => meta.listen(4600, ok));
   await db.query("DELETE FROM pacientes WHERE apellido='Recordatorio' AND ci LIKE 'RC%'");
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','sinperm','odo1','odo2')");
@@ -78,7 +80,7 @@ const meta = http.createServer((rq, rs) => {
   P('Enviar: llega a WhatsApp como plantilla con 5 valores', r.s === 200 && ult && ult.cuerpo.type === 'template' && ult.cuerpo.template.name === 'recordatorio_turno' && ult.cuerpo.template.components[0].parameters.length === 5, { r: r.j, ult });
   P('…al número normalizado de Paraguay, con el token y el id del número', ult.cuerpo.to.startsWith('595') && ult.auth === 'Bearer token-de-prueba' && ult.url === '/v21.0/123456/messages', ult);
   const enlace = ult.cuerpo.template.components[0].parameters[4].text;
-  P('…el quinto valor es el enlace privado del turno', /^http:\/\/localhost:4500\/web\/mi-turno\.html#t=[\w-]{20,}$/.test(enlace), enlace);
+  P('…el quinto valor es el enlace privado del turno', /^http:\/\/localhost:4500\/c\/[a-z0-9-]+\/mi-turno\.html#t=[\w-]{20,}$/.test(enlace), enlace);
   let e = await q1("SELECT * FROM recordatorios_envios WHERE turno_id=$1", [t1]);
   P('Queda registrado como enviado, con el id de Meta', e && e.estado === 'enviado' && /^wamid\./.test(e.proveedor_id), e);
   P('…y en el historial de comunicaciones del paciente (sin el enlace)', !!(await q1("SELECT 1 x FROM comunicaciones WHERE referencia_tipo='turno' AND referencia_id=$1 AND contenido LIKE '%(enlace privado)%'", [t1])));
@@ -205,6 +207,6 @@ const meta = http.createServer((rq, rs) => {
   await db.query('DELETE FROM turnos WHERE id = ANY($1::int[])', [[t10, t11]]);
   await db.query('DELETE FROM turnos WHERE id = ANY($1::int[])', [[t1, t2, t3, t4, t5, t6, t7, t8, t9]]);
   await db.query("DELETE FROM pacientes WHERE ci LIKE $1", [`RC${suf}%`]);
-  meta.close(); await db.end();
+  meta.close(); await reponerClinica(db); await db.end();
   const ok = res.filter(Boolean).length; console.log(`\n${ok}/${res.length}`); process.exit(ok === res.length ? 0 : 1);
-})().catch((e) => { console.error(e); meta.close(); process.exit(1); });
+})().catch(async (e) => { console.error(e); await reponerClinica(db); meta.close(); process.exit(1); });

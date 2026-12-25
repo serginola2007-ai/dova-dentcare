@@ -113,6 +113,8 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 - **Seguridad:** `backend/tests/seguridad/` contra un servidor local en `NODE_ENV=production` con una base de prueba. Pasos y última corrida en `SECURITY-TESTS.md`.
 - **Pantallas:** se prueban con Playwright en un navegador real (modo claro y oscuro, escritorio, tablet y celular), verificando que no haya desbordes ni errores de consola.
+- **Barrido:** `tests/ui-barrido.js` abre todas las secciones con cada rol en notebook y celular; correrlo antes de publicar cambios de interfaz.
+- La clínica 1 es la cuenta técnica (`es_plataforma`): una prueba que abra enlaces de pacientes de esa clínica usa `tests/ayuda-clinica.js`. Los envíos automáticos no salen después de las 21 h: de noche, correr servidor y prueba con otra `DOVA_TZ` (el resumen del día sale desde las 12 h).
 - El límite de 10 logins por minuto por cuenta es real: al correr muchas pruebas seguidas, dejar ~1 minuto entre archivos.
 
 ## Recordatorios por WhatsApp

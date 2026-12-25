@@ -8,6 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { enVentana } = require('./ayuda-ventana');
 const { Pool } = require('pg');
 const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const { comoClinica, reponerClinica } = require('./ayuda-clinica');
 const URL0 = process.env.DOVA_URL || 'http://localhost:4500';
 const DIR = process.env.CAPTURAS || require('os').tmpdir(); const res = [];
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 300)); };
@@ -19,6 +20,7 @@ const recibidos = []; let n = 0;
 const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { recibidos.push(JSON.parse(b || '{}')); n += 1; rs.writeHead(200, { 'content-type': 'application/json' }); rs.end(JSON.stringify({ messages: [{ id: `wamid.UI${n}` }] })); }); });
 
 (async () => {
+  await comoClinica(db);
   await new Promise((ok) => meta.listen(4600, ok));
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   await db.query("DELETE FROM pacientes WHERE apellido='Recordatorio' AND ci LIKE 'RU%'");
@@ -123,6 +125,6 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
     await db.query("DELETE FROM pacientes WHERE apellido='Recordatorio' AND ci LIKE 'RU%'");
     await db.query('UPDATE clinicas SET recordatorio_auto=false, recordatorio_hora=10 WHERE id=1');
   }
-  await b.close(); meta.close(); await db.end();
+  await b.close(); meta.close(); await reponerClinica(db); await db.end();
   const ok = res.filter(Boolean).length; console.log(`\n${ok}/${res.length}`); process.exit(ok === res.length ? 0 : 1);
-})().catch((e) => { console.error(e); meta.close(); process.exit(1); });
+})().catch(async (e) => { console.error(e); await reponerClinica(db); meta.close(); process.exit(1); });
