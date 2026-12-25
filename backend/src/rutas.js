@@ -35,6 +35,7 @@ const RUTAS = [
   ['/api/pagos', './modules/pagos/pagos.routes'],
   ['/api/facturacion', './modules/facturacion/facturacion.routes'],
   ['/api/finanzas', './modules/finanzas-ext/finanzas.routes'],
+  ['/api/conciliacion', './modules/conciliacion/conciliacion.routes'],
   ['/api/cobro-online', './modules/cobro-online/cobro-online.routes'],
   ['/api/comprobantes', './modules/comprobantes/comprobantes.routes'],
 

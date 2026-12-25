@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+const claves = require('../../utils/claves');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const env = require('../../config/env');
@@ -9,8 +9,6 @@ const auditoria = require('../../utils/auditoria');
 const sesiones = require('../../utils/sesiones');
 const { alertarAdmins } = require('../../utils/alertas');
 const { query } = require('../../config/db');
-// Para que el tiempo de respuesta no revele si un usuario existe.
-const HASH_FALSO = bcrypt.hashSync('usuario-inexistente-dova', 10);
 const segCfg = require('../../config/seguridad');
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -111,11 +109,12 @@ async function verificarCredenciales({ username, password, clinicaSlug }) {
   if (!clinica) throw new ApiError(401, 'Usuario o contraseña incorrectos');
   const usuario = await authRepo.findUsuarioByUsername(clinica.id, String(username).trim().slice(0, 100));
   if (!usuario || !usuario.activo) {
-    await bcrypt.compare(String(password), HASH_FALSO);
+    await claves.comparar(String(password).slice(0, 200), null);
     throw new ApiError(401, 'Usuario o contraseña incorrectos');
   }
-  const passwordOk = await bcrypt.compare(String(password).slice(0, 200), usuario.password_hash);
+  const passwordOk = await claves.comparar(String(password).slice(0, 200), usuario.password_hash);
   if (!passwordOk) throw new ApiError(401, 'Usuario o contraseña incorrectos');
+  if (claves.convieneRecifrar(usuario.password_hash)) await query('UPDATE usuarios SET password_hash=$2 WHERE id=$1 AND password_hash=$3', [usuario.id, await claves.cifrar(String(password).slice(0, 200)), usuario.password_hash]);
   // Servicio suspendido: recién con la contraseña correcta se avisa (no se revela a desconocidos).
   if (clinica.activa === false && !usuario.proveedor) throw new ApiError(403, 'El servicio de tu clínica está suspendido. Comunicate con el proveedor de DOVA.', { codigo: 'CLINICA_SUSPENDIDA' });
   return { usuario, clinica };
@@ -233,11 +232,11 @@ async function cambiarClavePropia(usuarioId, { actual, nueva } = {}, ctx = {}) {
   if (!textoCredencial(actual, 200) || !textoCredencial(nueva, 200)) throw new ApiError(400, 'Indicá la contraseña actual y la nueva');
   const u = await authRepo.hashDeUsuario(usuarioId);
   if (!u) throw new ApiError(404, 'Usuario no encontrado');
-  if (!(await bcrypt.compare(String(actual).slice(0, 200), u.password_hash))) throw new ApiError(400, 'La contraseña actual no es correcta');
+  if (!(await claves.comparar(String(actual).slice(0, 200), u.password_hash))) throw new ApiError(400, 'La contraseña actual no es correcta');
   const n = String(nueva);
   if (n === actual) throw new ApiError(400, 'La nueva contraseña tiene que ser distinta de la actual');
   sesiones.validarClaveFuerte(n, { username: u.username });
-  await authRepo.marcarClaveCambiada(usuarioId, await bcrypt.hash(n, 10));
+  await authRepo.marcarClaveCambiada(usuarioId, await claves.cifrar(n));
   // Las demás sesiones abiertas (otros dispositivos) se cierran; esta sigue con tokens nuevos.
   await sesiones.invalidarSesiones(usuarioId, 'cambio_clave');
   const yo = await authRepo.findUsuarioById(usuarioId);
@@ -301,7 +300,7 @@ async function desbloquear(refreshTokenRaw, { clave, ip, agente } = {}) {
     throw new ApiError(401, 'Demasiados intentos. Se cerró la sesión por seguridad.');
   }
   const u = await authRepo.hashDeUsuario(usuario.id);
-  if (!textoCredencial(clave, 200) || !(await bcrypt.compare(clave, u.password_hash))) {
+  if (!textoCredencial(clave, 200) || !(await claves.comparar(clave, u.password_hash))) {
     await authRepo.registrarIntentoLogin(claveLogin, ip, false);
     await auditoria.registrar({ clinicaId: usuario.clinica_id, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'desbloqueo_fallido', modulo: 'seguridad', resultado: 'fallido', ip });
     const restantes = MAX_FALLIDOS_USUARIO - (est.fallidos_usuario + 1);

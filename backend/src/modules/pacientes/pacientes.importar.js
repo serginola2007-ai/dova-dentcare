@@ -120,7 +120,7 @@ function montoGs(v) {
   let t = String(v).replace(/gs\.?|₲|\s/gi, '');
   if (!t) return { valor: null };
   const negativo = /^-|^\(.*\)$/.test(t); t = t.replace(/[-()]/g, '');
-  t = t.replace(/,\d{1,2}$/, '').replace(/[.,]/g, ''); // separadores de miles (y centavos, que el guaraní no usa)
+  t = t.replace(/[.,]\d{1,2}$/, '').replace(/[.,]/g, ''); // separadores de miles (y centavos, que el guaraní no usa)
   if (!/^\d{1,13}$/.test(t)) return { error: `Saldo no reconocido: "${limpio(v).slice(0, 25)}" (escribí solo el número, por ejemplo 150000)` };
   const n = Number(t);
   return { valor: negativo ? -n : n };

@@ -49,8 +49,8 @@ const DovaApp = (() => {
     { grupo: 'reportes', ruta: 'inventario', label: 'Inventario', permiso: 'inventario.view', subs: [['insumos', 'Insumos'], ['vencen', 'Por vencer'], ['comprar', 'Qué comprar'], ['ordenes', 'Órdenes de compra'], ['compras', 'Registrar compra', 'proveedores.manage'], ['prov', 'Proveedores'], ['kits', 'Kits por tratamiento'], ['consumo', 'Consumo']] },
     { grupo: 'reportes', ruta: 'catalogo', label: 'Tratamientos', permiso: ['tratamientos.manage', 'usuarios.manage'], subs: [['trat', 'Tratamientos y precios', 'tratamientos.manage'], ['odo', 'Odontólogos', 'usuarios.manage']] },
     { grupo: 'reportes', ruta: 'indicadores', label: 'Estadísticas', permiso: ['kpis.view'] },
-    { grupo: 'reportes', ruta: 'finanzas', label: 'Finanzas', permiso: ['cuenta_corriente.view', 'comisiones.view', 'comisiones.manage', 'rentabilidad.view', 'aseguradoras.manage', 'listas_precios.manage', 'metas.manage', 'cobranza.manage', 'cobro_online.manage'],
-      subs: [['deuda', 'Quién debe y desde cuándo', ['cuenta_corriente.view', 'reportes.view']], ['compromisos', 'Compromisos de pago', ['cobranza.manage', 'cuenta_corriente.view', 'pagos.create']], ['cobro', 'Avisos de cobro', 'cobranza.manage'], ['online', 'Cobro online', 'cobro_online.manage'], ['comisiones', 'Comisiones', ['comisiones.view', 'comisiones.manage']], ['rentabilidad', 'Rentabilidad', 'rentabilidad.view'], ['metas', 'Metas', ['metas.manage', 'kpis.view', 'comisiones.view']],
+    { grupo: 'reportes', ruta: 'finanzas', label: 'Finanzas', permiso: ['cuenta_corriente.view', 'comisiones.view', 'comisiones.manage', 'rentabilidad.view', 'aseguradoras.manage', 'listas_precios.manage', 'metas.manage', 'cobranza.manage', 'cobro_online.manage', 'conciliacion.manage'],
+      subs: [['deuda', 'Quién debe y desde cuándo', ['cuenta_corriente.view', 'reportes.view']], ['compromisos', 'Compromisos de pago', ['cobranza.manage', 'cuenta_corriente.view', 'pagos.create']], ['cobro', 'Avisos de cobro', 'cobranza.manage'], ['banco', 'Conciliación bancaria', 'conciliacion.manage'], ['online', 'Cobro online', 'cobro_online.manage'], ['comisiones', 'Comisiones', ['comisiones.view', 'comisiones.manage']], ['rentabilidad', 'Rentabilidad', 'rentabilidad.view'], ['metas', 'Metas', ['metas.manage', 'kpis.view', 'comisiones.view']],
         ['seguros', 'Seguros y convenios', 'aseguradoras.manage'], ['listas', 'Listas de precios', 'listas_precios.manage'], ['cierre', 'Cerrar meses', 'clinica.config.manage']] },
     { grupo: 'reportes', ruta: 'informes', label: 'Informes', permiso: 'reportes.view',
       subs: [['dia', 'Del día'], ['semana', 'De la semana'], ['mes', 'Del mes'], ['anio', 'Del año'], ['detalle', 'Reportes detallados']] },
@@ -370,7 +370,10 @@ const DovaApp = (() => {
       if (!encabezados.length) return;
       tabla.querySelectorAll('tbody tr').forEach((fila) => {
         fila.querySelectorAll('td').forEach((celda, i) => {
-          if (encabezados[i]) celda.setAttribute('data-th', encabezados[i]);
+          if (!encabezados[i]) return;
+          celda.setAttribute('data-th', encabezados[i]);
+          // Con varias partes (nombre + aclaración, estado + detalle) el celular no las reparte a lo ancho: ver base.css.
+          if (Array.from(celda.childNodes).filter((n) => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())).length > 1) celda.classList.add('dova-celda-varias');
         });
       });
     });

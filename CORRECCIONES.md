@@ -14,6 +14,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Conciliación bancaria y dos fallas de seguridad corregidas (0081, 25/12/2026)
+- **Finanzas → Conciliación bancaria:** se carga el extracto (Excel o CSV, como lo baja el banco), DOVA lo revisa y muestra a qué cobro o compra corresponde cada movimiento. «Coincide» solo si el importe es igual, la fecha cercana, hay un único candidato y el banco nombra al paciente. Lo dudoso se elige a mano; **nada se concilia ni se registra solo**.
+- Varios cobros con tarjeta acreditados juntos se concilian con un movimiento; si no suma, pide el motivo (la comisión). Lo que entró y no estaba en DOVA se carga como cobro, también contra una cuota. Avisa los cobros que el banco no muestra y los conciliados que después se anularon.
+- El mismo extracto cargado dos veces no duplica. Un cobro no sirve para dos movimientos (lo asegura la base).
+- **Seguridad, grave:** en el código que activa la cuenta del paciente, los intentos fallidos no quedaban contados (el error deshacía la transacción), así que se podían probar códigos desde muchas direcciones. Ahora se anula al quinto.
+- **Seguridad, media:** el ingreso tardaba distinto si el usuario existía o no, porque convivían dos costos de cifrado. Ahora hay uno solo (`utils/claves.js`) y las contraseñas viejas se refuerzan al ingresar.
+- **Importar pacientes y precios:** «150000.00» se leía como 15.000.000. Corregido.
+- **Celular:** en las tablas, las celdas con dos datos (nombre y aclaración, estado y detalle) ya no se reparten a lo ancho.
+- Pruebas: `conciliacion.test.js` (34), `ui-conciliacion.js` (16), `seguridad/codigo-y-demora.test.js` (7). Batería de seguridad completa: 696 rutas sin anomalías; barrido de 516 vistas con los seis roles sin fallas.
+
 ## Agenda: sugerencias, huecos y posibles faltas (0080, 25/12/2026)
 - **«Sugerir horarios»** en el turno nuevo: hasta 6 opciones que respetan horario, descansos, bloqueos, sillones y minutos entre pacientes, y prefieren las que completan un hueco, al profesional que ya lo atiende y la especialidad. Dice el motivo de cada una.
 - **Agenda → Llenar y confirmar:** a quién conviene llamar porque podría faltar (con las razones) y los huecos de los próximos días con a quién ofrecérselos: lista de espera según su preferencia, tratamientos sin turno y controles vencidos.

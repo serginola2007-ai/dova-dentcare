@@ -11,7 +11,7 @@
    - Los pagos por transferencia/QR quedan "pendientes" hasta que recepción
      revisa el comprobante; recién ahí se registra el cobro (y entra a la caja). */
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
+const claves = require('../../utils/claves');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
 const { query, conCandado } = require('../../config/db');
@@ -28,7 +28,6 @@ const txt = w.txt;
 const hashCodigo = (pacienteId, codigo) => crypto.createHash('sha256').update(`${pacienteId}:${codigo}:${env.jwtSecret}`).digest('hex');
 const ciLimpia = (v) => String(v || '').replace(/[.\s]/g, '').slice(0, 30);
 const NOMBRE_METODO = { transferencia: 'Transferencia', qr: 'QR' };
-const HASH_FALSO = bcrypt.hashSync('no-existe-esta-cuenta', 10); // para que no se note por tiempo si una cuenta existe
 
 const SIN_VERIFICAR = () => new ApiError(403, 'Para ver tus pagos y comprobantes, la clínica tiene que confirmar tu identidad: mostrá tu cédula en recepción en tu próxima visita.');
 
@@ -57,7 +56,7 @@ function validarClave(clave) {
 }
 
 async function guardarCuenta(clinicaId, pacienteId, email, clave) {
-  const claveHash = await bcrypt.hash(clave, 10);
+  const claveHash = await claves.cifrar(clave);
   const r = await query(`INSERT INTO web_cuentas (clinica_id, paciente_id, email, clave_hash) VALUES ($1,$2,$3,$4)
                          ON CONFLICT (paciente_id) DO UPDATE SET clave_hash=EXCLUDED.clave_hash, email=EXCLUDED.email, version_token=web_cuentas.version_token+1,
                            intentos_fallidos=0, bloqueada_hasta=NULL, activa=true RETURNING *, (xmax = 0) AS nueva`, [clinicaId, pacienteId, email || '', claveHash]);
@@ -111,17 +110,19 @@ async function activar({ ci, codigo, clave }, ip, ref) {
   const nueva = validarClave(clave);
   const error = new ApiError(400, 'El código no es correcto o ya venció. Pedí uno nuevo a la clínica.');
   if (!/^\d{6}$/.test(cod) || !/^[0-9A-Za-z-]{4,20}$/.test(doc)) throw error;
+  // Un intento fallido se devuelve en lugar de lanzarse: un error adentro desharía la transacción y con ella la cuenta de intentos.
   const res = await conCandado([`web:ci:${c.id}:${doc}`], async () => {
     const k = (await query('SELECT * FROM web_codigos WHERE clinica_id=$1 AND ci=$2 AND NOT usado AND expira_en > now() AND paciente_id IS NOT NULL ORDER BY id DESC LIMIT 1', [c.id, doc])).rows[0];
     if (!k) throw error;
-    if (k.intentos >= 5) { await query('UPDATE web_codigos SET usado=true WHERE id=$1', [k.id]); throw new ApiError(429, 'Demasiados intentos con ese código. Pedí uno nuevo a la clínica.'); }
-    if (k.codigo_hash !== hashCodigo(`${c.id}:${doc}`, cod)) { await query('UPDATE web_codigos SET intentos=intentos+1 WHERE id=$1', [k.id]); throw error; }
+    if (k.intentos >= 5) { await query('UPDATE web_codigos SET usado=true WHERE id=$1', [k.id]); return { error: new ApiError(429, 'Demasiados intentos con ese código. Pedí uno nuevo a la clínica.') }; }
+    if (k.codigo_hash !== hashCodigo(`${c.id}:${doc}`, cod)) { await query('UPDATE web_codigos SET intentos=intentos+1 WHERE id=$1', [k.id]); return { error }; }
     await query('UPDATE web_codigos SET usado=true WHERE id=$1', [k.id]);
     const p = (await query('SELECT id, nombre, apellido, email, telefono, activo FROM pacientes WHERE id=$1 AND clinica_id=$2', [k.paciente_id, c.id])).rows[0];
     if (!p || !p.activo) throw error;
     const cuenta = await guardarCuenta(c.id, p.id, p.email, nueva);
     return { p, cuenta };
   });
+  if (res.error) throw res.error;
   const { cuenta, p } = res;
   await auditoria.registrar({ clinicaId: c.id, usuarioId: null, usuarioNombre: 'Página web', accion: cuenta.nueva ? 'crear_cuenta_paciente' : 'cambiar_clave_paciente', modulo: 'web', entidadId: p.id, detalle: { ip } });
   if (cuenta.nueva) await avisarCuentaNueva(c, p, { ci: doc, telefono: p.telefono, email: p.email, nuevo: false }, ip);
@@ -201,14 +202,15 @@ async function ingresar({ usuario, clave }, ip, ref) {
   if (!u) throw error;
   const cuenta = (await query(`SELECT wc.*, p.nombre, p.apellido, p.activo AS paciente_activo FROM web_cuentas wc JOIN pacientes p ON p.id=wc.paciente_id
                                 WHERE wc.clinica_id=$1 AND (lower(wc.email)=$2 OR p.ci=$3) ORDER BY wc.id LIMIT 1`, [c.id, u, ciLimpia(usuario)])).rows[0];
-  if (!cuenta) { await bcrypt.compare(String(clave), HASH_FALSO); throw error; }
+  if (!cuenta) { await claves.comparar(clave, null); throw error; }
   if (cuenta.bloqueada_hasta && new Date(cuenta.bloqueada_hasta) > new Date()) throw new ApiError(429, 'Por seguridad, la cuenta quedó bloqueada unos minutos por varios intentos fallidos. Probá más tarde o cambiá tu contraseña.');
   if (!cuenta.activa || !cuenta.paciente_activo) throw error;
-  const ok = await bcrypt.compare(String(clave), cuenta.clave_hash);
+  const ok = await claves.comparar(clave, cuenta.clave_hash);
   if (!ok) {
     await query("UPDATE web_cuentas SET intentos_fallidos=intentos_fallidos+1, bloqueada_hasta=CASE WHEN intentos_fallidos+1 >= 5 THEN now() + interval '15 minutes' ELSE bloqueada_hasta END WHERE id=$1", [cuenta.id]);
     throw error;
   }
+  if (claves.convieneRecifrar(cuenta.clave_hash)) await query('UPDATE web_cuentas SET clave_hash=$2 WHERE id=$1', [cuenta.id, await claves.cifrar(clave)]);
   await query('UPDATE web_cuentas SET intentos_fallidos=0, bloqueada_hasta=NULL, ultimo_ingreso=now() WHERE id=$1', [cuenta.id]);
   return sesion(cuenta, cuenta);
 }
@@ -252,8 +254,8 @@ async function sesionNueva(pt) {
 
 async function cambiarClave(pt, { actual, nueva }) {
   const c = (await query('SELECT * FROM web_cuentas WHERE id=$1', [pt.cuentaId])).rows[0];
-  if (typeof actual !== 'string' || !(await bcrypt.compare(actual.slice(0, 200), c.clave_hash))) throw new ApiError(400, 'La contraseña actual no es correcta');
-  const h = await bcrypt.hash(validarClave(nueva), 10);
+  if (typeof actual !== 'string' || !(await claves.comparar(actual.slice(0, 200), c.clave_hash))) throw new ApiError(400, 'La contraseña actual no es correcta');
+  const h = await claves.cifrar(validarClave(nueva));
   const r = (await query('UPDATE web_cuentas SET clave_hash=$2, version_token=version_token+1 WHERE id=$1 RETURNING *', [c.id, h])).rows[0];
   return sesion(r, pt);
 }
@@ -486,6 +488,7 @@ async function verificarPaciente(clinicaId, pacienteId, usuario) {
 }
 
 module.exports = {
+  _internos: { hashCodigo },
   registrarse, activar, pedirCodigoClinica, listarAccesos, generarCodigo, desactivarCuenta, ingresar, autenticar, cambiarClave, sesionNueva, yo, turnos, accionTurno, reservar, cuenta, reciboPdf, facturaPdf, informarPago,
   listarPagos, comprobante, aprobarPago, rechazarPago, verificarPaciente, tipoArchivo,
 };

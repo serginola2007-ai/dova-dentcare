@@ -15,6 +15,7 @@ const DovaFinanzas = (() => {
       { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: (c) => subDeuda(c) },
       { id: 'compromisos', texto: 'Compromisos de pago', visible: puede('cobranza.manage', 'cuenta_corriente.view', 'pagos.create'), render: (c) => DovaCompromisos.seccion(c) },
       { id: 'cobro', texto: 'Avisos de cobro', visible: puede('cobranza.manage'), render: subCobro },
+      { id: 'banco', texto: 'Conciliación bancaria', visible: puede('conciliacion.manage'), render: (c) => DovaConciliacion.seccion(c) },
       { id: 'online', texto: 'Cobro online', visible: puede('cobro_online.manage'), render: (c) => DovaPlataforma.cobroOnline(c) },
       { id: 'comisiones', texto: 'Comisiones', visible: puede('comisiones.view', 'comisiones.manage'), render: subComisiones },
       { id: 'rentabilidad', texto: 'Rentabilidad', visible: puede('rentabilidad.view'), render: subRentabilidad },

@@ -109,6 +109,7 @@ const PERMISOS = [
   { codigo: 'listas_precios.manage', modulo: 'finanzas', descripcion: 'Gestionar listas de precios' },
   { codigo: 'cuenta_corriente.view', modulo: 'finanzas', descripcion: 'Ver cuenta corriente y antigüedad de deuda' },
   { codigo: 'cobranza.manage', modulo: 'finanzas', descripcion: 'Avisos de cobro por WhatsApp (cuotas y presupuestos)' },
+  { codigo: 'conciliacion.manage', modulo: 'finanzas', descripcion: 'Cargar extractos del banco y conciliarlos con los cobros y las compras' },
   { codigo: 'ajustes.manage', modulo: 'finanzas', descripcion: 'Registrar ajustes de cuenta (descuentos, bonificaciones, incobrables)' },
   { codigo: 'comisiones.view', modulo: 'finanzas', descripcion: 'Ver comisiones y producción de odontólogos' },
   { codigo: 'comisiones.manage', modulo: 'finanzas', descripcion: 'Configurar reglas y liquidar comisiones' },

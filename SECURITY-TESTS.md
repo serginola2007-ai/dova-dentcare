@@ -29,10 +29,15 @@ node tests/seguridad/endurecimiento.test.js
 node tests/seguridad/auditoria2.test.js
 node tests/seguridad/intrusion-externa.test.js
 node tests/seguridad/sesiones-bloqueo.test.js
+node tests/seguridad/codigo-y-demora.test.js
+node tests/seguridad/eliminar-usuario.test.js && node tests/seguridad/vinculo-odontologo.test.js
 npm run lint && npm run build && npm audit
 ```
 
+Última corrida completa: 25/12/2026 (0081), todo en verde; 696 rutas, 236 relaciones, 106 altas con IDs ajenos.
+
 Notas para correrlas:
+- El servidor de prueba necesita `WEB_CLINICA_ID=1` y las pruebas `DOVA_LOG=<archivo de registro del servidor>`. `preparar.js` deja la clave de `admin` en «admin»: solo en una base de prueba. Correrlo antes de cada archivo si se corren sueltos.
 - Conviene dejar ~1 minuto entre archivos. El límite de 10 logins por minuto por cuenta es real y, si se corren todas seguidas, frena a las pruebas que vuelven a entrar como `admin`. Eso es el control funcionando, no una falla.
 - `API_LIMITE_POR_MINUTO` solo sube el tope general para que el barrido pueda hacer miles de pedidos. Los límites de login, de la web pública y de exportaciones siguen activos y se prueban.
 

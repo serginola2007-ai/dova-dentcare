@@ -3,7 +3,7 @@
    Es lo único del sistema que mira TODAS las clínicas; solo lo abre un usuario
    marcado como "proveedor" (permiso sintetizado plataforma.manage). Nunca da
    acceso a datos de pacientes: solo cuenta y plan de cada clínica. */
-const bcrypt = require('bcryptjs');
+const cifrado = require('../../utils/claves');
 const crypto = require('crypto');
 const { query, pool } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
@@ -122,7 +122,7 @@ async function crear(d, actor) {
     await cli.query(`INSERT INTO recall_tipos (clinica_id, codigo, nombre, intervalo_meses, descripcion, color)
       SELECT $1, codigo, nombre, intervalo_meses, descripcion, color FROM recall_tipos WHERE clinica_id=(SELECT min(id) FROM clinicas WHERE id<>$1) ON CONFLICT DO NOTHING`, [cid]);
     await cli.query(`INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, activo, es_admin_protegido, debe_cambiar_clave)
-      VALUES ($1,$2,$3,'admin',$4,true,true,true)`, [cid, rolId.admin, adminNombre, await bcrypt.hash(clave, 12)]);
+      VALUES ($1,$2,$3,'admin',$4,true,true,true)`, [cid, rolId.admin, adminNombre, await cifrado.cifrar(clave)]);
     await cli.query('COMMIT');
     await auditar(actor, cid, 'clinica_creada', { nombre, slug, plan, mensualidad, pruebaMeses: meses });
     return { id: cid, slug, usuario: 'admin', claveTemporal: clave, aviso: 'Anotá la clave ahora: no se vuelve a mostrar. Se pide cambiarla al ingresar.' };
@@ -286,7 +286,7 @@ async function nuevaClaveAdmin(id, actor) {
   if (!u) throw new ApiError(404, 'La clínica no tiene administrador principal');
   if (Number(u.id) === Number(actor.id)) throw new ApiError(400, 'Tu propia contraseña se cambia desde Configuración');
   const clave = `Dova-${crypto.randomBytes(9).toString('base64url')}`;
-  await query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, activo=true WHERE id=$1', [u.id, await bcrypt.hash(clave, 12)]);
+  await query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, activo=true WHERE id=$1', [u.id, await cifrado.cifrar(clave)]);
   await require('../../utils/sesiones').invalidarSesiones(u.id, 'clave_por_soporte');
   await auditar(actor, id, 'clinica_clave_admin', { clinica: c.nombre, usuario: u.username });
   return { usuario: u.username, claveTemporal: clave, aviso: 'Anotá la clave ahora: no se vuelve a mostrar. Se pide cambiarla al ingresar y se cerraron sus sesiones abiertas.' };

@@ -11,7 +11,7 @@
      terminan en .invalid (dominio reservado, nunca se entrega).
    - Los envíos automáticos de la clínica quedan apagados.
    Todo es inventado: nombres, cédulas y montos no corresponden a personas reales. */
-const bcrypt = require('bcryptjs');
+const cifrado = require('../../utils/claves');
 const crypto = require('crypto');
 const { query } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
@@ -381,7 +381,7 @@ async function cargar(clinicaId, actor, op = {}) {
     const clave = `Demo-${crypto.randomBytes(6).toString('base64url')}`;
     const ins = await query(`INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, odontologo_id, activo, debe_cambiar_clave)
                              VALUES ($1,$2,$3,$4,$5,$6,true,false) ON CONFLICT DO NOTHING RETURNING id`,
-    [cid, roles[u.rol], u.nombre, u.username, await bcrypt.hash(clave, 12), u.odontologoId]);
+    [cid, roles[u.rol], u.nombre, u.username, await cifrado.cifrar(clave), u.odontologoId]);
     if (ins.rowCount) usuarios.push({ usuario: u.username, clave, rol: u.rol });
   }
 

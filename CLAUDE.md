@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0080 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0081 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -352,3 +352,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Agenda inteligente (0080, 25/12/2026)
 - `modules/agenda/agenda.inteligente.js` (`/api/agenda/sugerir|huecos|riesgo|inteligente/ajustes`): solo lee y propone. Los libres salen SIEMPRE de `web.calcularLibres`. El riesgo usa datos de antes de la fecha del turno, así la comprobación de 90 días es honesta; una señal nueva se suma en `puntuar` con su texto y su peso en `POR_DEFECTO`.
 - Front `app/components/agenda-inteligente.js` (`seccion`, `enFormulario` dentro de `modalTurno`).
+
+## Conciliación bancaria (0081, 25/12/2026)
+- `modules/conciliacion/` (`/api/conciliacion`, permiso `conciliacion.manage`, módulo `cuentas_cobrar`): `extracto.js` lee el archivo; `sugerir` marca `segura` solo con un candidato nombrado y sin disputa. Todo lo que escribe va con el candado `conciliacion:<clínica>`. El cobro nuevo sale SIEMPRE de `pagos.crear`. Front `app/components/conciliacion.js`.
+- Contraseñas: siempre `utils/claves.js` (`cifrar`, `comparar`), nunca `bcrypt` suelto. Dentro de `conCandado`, un contador de intentos se guarda devolviendo el error y lanzándolo AFUERA: lanzarlo adentro lo deshace.
+- Celdas de tabla con varias partes: el router les pone `dova-celda-varias` (celular).
+- Batería de seguridad: `tests/seguridad/preparar.js` crea usuarios y datos; el servidor va con `WEB_CLINICA_ID=1` y `DOVA_LOG` apuntando a su registro.

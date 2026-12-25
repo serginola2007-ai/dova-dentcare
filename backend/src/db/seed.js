@@ -10,7 +10,7 @@
 require('dotenv').config();
 // El seed escribe permisos y roles: usa el usuario de migraciones si está configurado.
 if (process.env.MIGRATION_DATABASE_URL) process.env.DATABASE_URL = process.env.MIGRATION_DATABASE_URL;
-const bcrypt = require('bcryptjs');
+const cifrado = require('../utils/claves');
 const { pool } = require('../config/db');
 const { PERMISOS, PERMISOS_POR_ROL } = require('../config/permisos');
 
@@ -136,13 +136,13 @@ async function run() {
       await client.query(
         `INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, activo, es_admin_protegido, debe_cambiar_clave)
          VALUES ($1,$2,'Administrador','admin',$3,true,true,true)`,
-        [clinicaId, rolIdPorCodigo.admin, await bcrypt.hash(clave, 12)]
+        [clinicaId, rolIdPorCodigo.admin, await cifrado.cifrar(clave)]
       );
       if (!process.env.ADMIN_PASSWORD) console.log(`[seed] Contraseña inicial del usuario "admin": ${clave}  (se pide cambiarla en el primer ingreso)`);
-    } else if (await bcrypt.compare('admin', adm.rows[0].password_hash)) {
+    } else if (await cifrado.comparar('admin', adm.rows[0].password_hash)) {
       if (prod) {
         const clave = process.env.ADMIN_PASSWORD || generar();
-        await client.query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, token_version=token_version+1 WHERE id=$1', [adm.rows[0].id, await bcrypt.hash(clave, 12)]);
+        await client.query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, token_version=token_version+1 WHERE id=$1', [adm.rows[0].id, await cifrado.cifrar(clave)]);
         await client.query("UPDATE refresh_tokens SET revocado=true, revocado_en=now(), motivo='clave_por_defecto' WHERE usuario_id=$1 AND NOT revocado", [adm.rows[0].id]);
         console.log(process.env.ADMIN_PASSWORD
           ? '[seed] El usuario "admin" tenía la contraseña por defecto: se reemplazó por ADMIN_PASSWORD (se pide cambiarla al ingresar).'

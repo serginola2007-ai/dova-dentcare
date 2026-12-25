@@ -24,6 +24,16 @@ const db = new Pool({ connectionString: process.env.DATABASE_URL });
   // Clínica B (no tiene que aparecer nunca) y usan sus alergias (recepción no las recibe).
   let marcador = (await q("SELECT id FROM pacientes WHERE clinica_id=1 AND apellido LIKE 'ZZMARCADOR%' LIMIT 1"))[0];
   if (!marcador) marcador = (await q("INSERT INTO pacientes (clinica_id, nombre, apellido, ci, telefono, alergias, antecedentes_medicos) VALUES (1,'Paciente','ZZMARCADOR-A','A-ZZ-0001','0981 111 222','Penicilina','Hipertensión controlada') RETURNING id"))[0];
+  // Un usuario por rol en la Clínica A y algunos datos, para no depender de una base ya cargada. La clave de admin queda en «admin» (solo en una base de prueba).
+  const h12 = (c) => bcrypt.hashSync(c, 12);
+  await q("UPDATE usuarios SET password_hash=$1, debe_cambiar_clave=false WHERE clinica_id=1 AND username='admin'", [h12('admin')]);
+  let odo = (await q('SELECT id FROM odontologos WHERE clinica_id=1 ORDER BY id LIMIT 1'))[0];
+  if (!odo) odo = (await q("INSERT INTO odontologos (clinica_id, nombre) VALUES (1,'Dr. Auditoría') RETURNING id"))[0];
+  for (const [u, r, o] of [['recep1', 'recepcion', null], ['odo1', 'odontologo', odo.id], ['asis1', 'asistente', null]]) await q(`INSERT INTO usuarios (clinica_id, rol_id, nombre, username, password_hash, activo, odontologo_id) SELECT 1, id, $1, $1, $3, true, $4 FROM roles WHERE clinica_id=1 AND codigo=$2 ON CONFLICT (clinica_id, username) DO UPDATE SET password_hash=EXCLUDED.password_hash, activo=true, debe_cambiar_clave=false`, [u, r, h12('clave123'), o]);
+  if (!(await q('SELECT 1 FROM historia_clinica WHERE paciente_id=$1', [marcador.id])).length) await q("INSERT INTO historia_clinica (clinica_id, paciente_id, odontologo_id, motivo_consulta) VALUES (1,$1,$2,'Control')", [marcador.id, odo.id]);
+  if (!(await q('SELECT 1 FROM pagos WHERE clinica_id=1')).length) await q("INSERT INTO pagos (clinica_id, paciente_id, monto, metodo, estado) VALUES (1,$1,50000,'efectivo','pagado')", [marcador.id]);
+  if (!(await q('SELECT 1 FROM insumos WHERE clinica_id=1')).length) await q("INSERT INTO insumos (clinica_id, nombre, stock_actual) VALUES (1,'Guantes',10)");
+  if (!(await q('SELECT 1 FROM tratamientos WHERE clinica_id=1')).length) await q("INSERT INTO tratamientos (clinica_id, nombre, precio) VALUES (1,'Limpieza',150000)");
   await q("DELETE FROM login_intentos");
   console.log(JSON.stringify({ rolSinPermisos: rol.id, clinicaB: c2.id, pacienteB: pb.id, marcadorA: marcador.id }));
   await db.end();

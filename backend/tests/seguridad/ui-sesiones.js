@@ -1,3 +1,4 @@
+/* global window */
 /* global localStorage, location, document */
 // Pantallas: sesión en cookie HttpOnly de punta a punta (navegador real, Playwright).
 // Requiere: DATABASE_URL (base de prueba), DOVA_URL, y Playwright instalado
@@ -20,7 +21,7 @@ async function entrar(b, user, pass, vp = { width: 1366, height: 900 }) {
   await p.fill('#login-username', user); await p.fill('#login-password', pass); await p.click('button[type=submit]'); await p.waitForTimeout(2200);
   return { ctx, p, err };
 }
-const ir = async (p, hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.reload(); await p.waitForTimeout(2200); };
+const ir = async (p, hash) => { await p.evaluate((h) => window.DovaApp.navegar(h), hash); await p.waitForTimeout(2200); };
 // Sesiones con cookie HttpOnly: nada sensible en el navegador, la sesión sobrevive a recargar,
 // migración de sesiones viejas, cerrar sesión y cerrar en todos los dispositivos.
 (async () => {

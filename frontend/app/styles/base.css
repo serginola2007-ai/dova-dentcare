@@ -223,6 +223,8 @@ body.dova-menu-abierto .dova-menu-overlay {
   .dova-tabla tbody { display: flex; flex-direction: column; gap: 10px; }
   .dova-tabla tr { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-m); padding: 10px 12px; }
   .dova-tabla td { border-bottom: none; padding: 4px 0; display: flex; justify-content: space-between; gap: 10px; }
+  .dova-tabla td.dova-celda-varias { display: flow-root; text-align: right; }
+  .dova-tabla td.dova-celda-varias::before { float: left; margin-right: 12px; }
   .dova-tabla td:empty { display: none; }
   .dova-tabla td::before {
     content: attr(data-th); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px;

@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+const claves = require('../../utils/claves');
 const repo = require('./usuarios.repository');
 const { ApiError } = require('../../middlewares/error.middleware');
 const auditoria = require('../../utils/auditoria');
@@ -113,7 +113,7 @@ async function crear(clinicaId, datos, actor) {
   if (rol.codigo === 'admin' && !esAdmin(actor)) throw new ApiError(403, 'Solo un administrador puede crear administradores');
   exigirSubconjunto(actor, await codigosDeRol(rol.id), 'crear un usuario');
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await claves.cifrar(password);
   const usuario = await repo.crear(clinicaId, { nombre, username, email, passwordHash, rolId, odontologoId: await odontologoDeLaClinica(clinicaId, odontologoId) });
   // La contraseña la eligió el administrador: la persona la cambia en su primer ingreso.
   await query('UPDATE usuarios SET debe_cambiar_clave=true WHERE id=$1', [usuario.id]);
@@ -217,7 +217,7 @@ async function cambiarPassword(clinicaId, id, nuevaPassword, actor) {
   noSobreSiMismo(actor, id, 'blanquear la contraseña (usá "Cambiar mi contraseña", que pide la actual)');
   soloAdminSobreAdmin(actor, usuario);
   sesiones.validarClaveFuerte(nuevaPassword, { username: usuario.username, nombre: usuario.nombre });
-  const hash = await bcrypt.hash(nuevaPassword, 10);
+  const hash = await claves.cifrar(nuevaPassword);
   await repo.cambiarPassword(id, hash);
   // Es una contraseña temporal: la persona la tiene que cambiar al entrar, y
   // cualquier sesión abierta con la contraseña anterior se cierra.
