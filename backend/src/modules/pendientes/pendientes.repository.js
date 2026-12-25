@@ -34,7 +34,7 @@ async function pacientesSinProximaCita(clinicaId, odontologoId) {
         AND NOT EXISTS (
           SELECT 1 FROM turnos t
            WHERE t.paciente_id = p.id AND t.clinica_id = pt.clinica_id
-             AND t.estado NOT IN ('cancelado', 'no_asistio')
+             AND t.estado NOT IN ('cancelado', 'no_asistio', 'reprogramado')
              AND (t.fecha > CURRENT_DATE OR (t.fecha = CURRENT_DATE))
         )
       ORDER BY p.apellido, p.nombre`,

@@ -14,6 +14,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Agenda sin turnos encimados (25/12/2026)
+- **Volver a confirmar un turno cancelado o ausente** ahora revisa que el horario siga libre. Antes, si otro paciente ya lo había tomado, quedaban dos en el mismo lugar.
+- Un turno «Reprogramado» libera su horario en todos lados (en la agenda y en la web seguía ocupado).
+- Si dos personas mueven el mismo turno a la vez, la segunda recibe un aviso para actualizar. Un paciente no puede cancelar por la web un turno que recepción acaba de marcar como atendido.
+- Prueba nueva `agenda-simultanea.test.js`: recepción y pacientes reservando, moviendo, cancelando y reactivando a la vez; 19.000 operaciones sin turnos encimados.
+
 ## Lectura y campos más cómodos (25/12/2026)
 - Tocar el nombre de un campo lo selecciona, en todas las pantallas (`unirEtiquetas` en `ayudantes.js`). También sirve para lectores de pantalla y gestores de contraseñas; los campos dentro de tablas toman el título de su columna.
 - Agenda e Inicio: los turnos atendidos, cancelados o de más temprano se leían en gris muy claro; ahora tienen buen contraste en modo claro y oscuro. Verde de la página web apenas más oscuro.

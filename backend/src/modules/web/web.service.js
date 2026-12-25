@@ -17,7 +17,7 @@ const auditoria = require('../../utils/auditoria');
 const { str } = require('../../utils/texto');
 
 const TZ = process.env.DOVA_TZ || 'America/Asuncion';
-const ESTADOS_LIBRES = ['cancelado', 'no_asistio']; // estos no ocupan el horario (igual que la agenda)
+const ESTADOS_LIBRES = ['cancelado', 'no_asistio', 'reprogramado']; // estos no ocupan el horario (igual que la agenda)
 const txt = (v, max) => { const s = str(v).trim(); return s ? s.slice(0, max) : null; };
 const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const aMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
@@ -398,7 +398,8 @@ async function accionTurno(token, accion, ip) {
   if (accion === 'cancelar') {
     if (!p.vigente) throw new ApiError(409, 'Este turno ya no se puede cancelar');
     if (!p.puedeCancelar) throw new ApiError(409, `Falta poco para el turno: para cancelarlo comunicate con la clínica (se puede cancelar online hasta ${p.cancelacionHoras} h antes).`);
-    await query("UPDATE turnos SET estado='cancelado', actualizado_en=now() WHERE id=$1", [t.id]);
+    // Solo si sigue pendiente: recepción pudo marcarlo atendido o cancelarlo en este mismo momento.
+    if (!(await query("UPDATE turnos SET estado='cancelado', actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id])).rowCount) throw new ApiError(409, 'Este turno ya no se puede cancelar');
     await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ estado: { antes: t.estado, despues: 'cancelado' }, por: 'el paciente desde la página web' })]);
     await query("UPDATE recordatorios_envios SET estado='respondido', respuesta='Canceló con el enlace', actualizado_en=now() WHERE turno_id=$1 AND tipo='turno'", [t.id]);
     await auditoria.registrar({ clinicaId: t.clinica_id, usuarioId: null, usuarioNombre: 'Página web', accion: 'cancelar_turno_web', modulo: 'agenda', entidadId: t.id, detalle: { fecha: t.fecha, hora: t.hora } });
@@ -406,7 +407,7 @@ async function accionTurno(token, accion, ip) {
     require('../mensajes/mensajes.service').turnoLiberado(t.clinica_id, t.id).catch(() => {}); // ofrecer el horario a la lista de espera (no demora la respuesta)
   } else if (accion === 'confirmar') {
     if (!p.vigente) throw new ApiError(409, 'Este turno ya no está vigente');
-    await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1", [t.id]);
+    await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id]);
     await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ confirmacion: 'confirmado por el paciente desde la página web' })]);
     await query("UPDATE recordatorios_envios SET estado='respondido', respuesta='Confirmó con el enlace', actualizado_en=now() WHERE turno_id=$1 AND tipo='turno' AND estado <> 'respondido'", [t.id]);
   } else throw new ApiError(400, 'Acción inválida');

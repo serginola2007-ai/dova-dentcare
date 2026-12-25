@@ -63,7 +63,7 @@ async function existeSolapamiento(clinicaId, { odontologoId, fecha, horaInicio, 
   const res = await query(
     `SELECT id FROM turnos
      WHERE clinica_id = $1 AND odontologo_id = $2 AND fecha = $3
-       AND estado NOT IN ('cancelado', 'no_asistio')
+       AND estado NOT IN ('cancelado', 'no_asistio', 'reprogramado')
        ${excluirSql}
        AND hora_inicio < ($4::time + ($5 || ' minutes')::interval)
        AND ($4::time) < (hora_inicio + (duracion_minutos || ' minutes')::interval)

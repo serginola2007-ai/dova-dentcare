@@ -121,7 +121,10 @@ async function actualizar(clinicaId, id, datos, usuario) {
   }
 
   // Si cambia fecha/hora/odontólogo, revalidar solapamiento (evita doble reserva al reprogramar).
-  const cambiaHorario = datos.fecha !== undefined || datos.horaInicio !== undefined
+  // Volver a activar un turno cancelado (o ausente) también: mientras tanto otro paciente pudo tomar ese horario.
+  const LIBERAN = ['cancelado', 'no_asistio', 'reprogramado'];
+  const reactiva = LIBERAN.includes(actual.estado) && datos.estado && !LIBERAN.includes(datos.estado);
+  const cambiaHorario = reactiva || datos.fecha !== undefined || datos.horaInicio !== undefined
     || datos.duracionMinutos !== undefined || datos.odontologoId !== undefined || datos.sillonId !== undefined;
   // Turno ya atendido: deshacerlo o corregirlo mueve su cargo, así que respeta el cierre contable.
   const cargos = require('../finanzas-ext/cargo-atencion');
@@ -132,6 +135,11 @@ async function actualizar(clinicaId, id, datos, usuario) {
   if ((eraAtendido && !sigueAtendido) || cambiaTratamiento || cambiaDatosCargo) await cargos.exigirPeriodoAbierto(clinicaId, Number(id));
   const guardar = async () => {
     if (cambiaHorario) {
+      // Ya con el candado: si otra persona lo movió recién, lo que se verificó antes no vale.
+      const ahora = await repo.obtenerPorId(clinicaId, id);
+      if (['fecha', 'hora_inicio', 'duracion_minutos', 'odontologo_id', 'sillon_id', 'estado'].some((c) => String(ahora[c]) !== String(actual[c]))) {
+        throw new ApiError(409, 'Otra persona acaba de cambiar este turno. Actualizá la agenda y volvé a intentar.');
+      }
       const solapa = await repo.existeSolapamiento(clinicaId, {
         odontologoId: datos.odontologoId ?? actual.odontologo_id,
         fecha: datos.fecha ?? actual.fecha,
@@ -140,7 +148,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
         excluirTurnoId: id,
       });
       if (solapa) {
-        throw new ApiError(409, 'El odontólogo ya tiene un turno en ese horario.');
+        throw new ApiError(409, reactiva ? 'Ese horario ya lo tomó otro paciente. Reprogramá el turno a otro horario.' : 'El odontólogo ya tiene un turno en ese horario.');
       }
       await verificarBloqueo(clinicaId, {
         forzar: datos.forzar, excluirTurnoId: id, sillonId: datos.sillonId ?? actual.sillon_id,
@@ -153,11 +161,11 @@ async function actualizar(clinicaId, id, datos, usuario) {
     return repo.actualizar(clinicaId, id, datos);
   };
   const turno = cambiaHorario
-    ? await conCandado(clavesAgenda(clinicaId, {
+    ? await conCandado([`turno:mover:${Number(id)}`, ...clavesAgenda(clinicaId, {
       odontologoId: datos.odontologoId ?? actual.odontologo_id,
       sillonId: datos.sillonId ?? actual.sillon_id,
       fecha: datos.fecha ?? actual.fecha,
-    }), guardar)
+    })], guardar)
     : await guardar();
 
   // Guardar historial de cambios relevantes (reprogramación, cambio de estado)

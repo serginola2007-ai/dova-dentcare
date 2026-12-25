@@ -90,6 +90,9 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
       P('Marcar atendido cinco veces a la vez: un solo cargo y un solo descuento de insumos', await n("SELECT count(*) n FROM ajustes_cuenta WHERE turno_id=$1 AND tipo='atencion'", [t.j.id]) === 1
         && await n("SELECT COALESCE(max(k),0) n FROM (SELECT count(*) k FROM consumos_turno WHERE turno_id=$1 GROUP BY insumo_id, origen) z", [t.j.id]) <= 1, at.map((y) => y.s));
     }
+    const mv = (await q1("INSERT INTO turnos (clinica_id, paciente_id, odontologo_id, fecha, hora_inicio) VALUES ($1,$2,$3,$4,'15:00') RETURNING id", [cid, pac, od, fecha])).id;
+    const mo = await varios(4, (i) => req('PUT', `/agenda/${mv}`, { horaInicio: `1${6 + (i % 3)}:30` }));
+    P('Cuatro personas mueven el mismo turno a la vez: ningún error interno y queda en un solo horario pedido', mo.every((y) => [200, 409].includes(y.s)) && mo.some((y) => y.s === 200), mo.map((y) => [y.s, y.j && y.j.error]));
     const ab = await varios(5, () => req('POST', '/caja/abrir', { montoInicial: 0 }));
     P('Abrir la caja cinco veces: nunca hay dos abiertas', await n("SELECT count(*) n FROM caja_aperturas WHERE clinica_id=$1 AND estado='abierta'", [cid]) === 1, ab.map((y) => y.s));
     const fac = await varios(6, () => req('POST', '/facturacion', { pacienteId: pac, items: [{ descripcion: 'Consulta', cantidad: 1, precioUnitario: 10000, iva: 10 }], metodoPago: 'efectivo' }));
