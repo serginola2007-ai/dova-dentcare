@@ -136,7 +136,11 @@ const TRANSICIONES = {
 };
 const NOMBRE_ESTADO = { borrador: 'borrador', enviado: 'enviado', aceptado: 'aceptado', rechazado: 'rechazado', vencido: 'vencido', cancelado: 'cancelado' };
 
+// Con el candado del presupuesto: no se cancela mientras se lo está cobrando o financiando.
 async function cambiarEstado(clinicaId, id, estado, usuario) {
+  return require('../../config/db').conCandado(`presupuesto:cuenta:${Number(id)}`, () => cambiarEstadoSinCandado(clinicaId, id, estado, usuario));
+}
+async function cambiarEstadoSinCandado(clinicaId, id, estado, usuario) {
   if (!ESTADOS_VALIDOS.includes(estado)) throw new ApiError(400, `Estado inválido: ${ESTADOS_VALIDOS.join(', ')}`);
   const antes = await repo.obtenerPorId(clinicaId, id);
   if (!antes) throw new ApiError(404, 'Presupuesto no encontrado');

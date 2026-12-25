@@ -13,8 +13,9 @@
    - es un turno de ortodoncia y el paciente tiene un caso de ortodoncia abierto
      (se cobra por las cuotas del caso);
    - la fecha del turno está dentro de un período contable cerrado;
-   - ese turno ya generó su cargo (índice único: ni dos veces, ni de nuevo si se anuló). */
-const { query } = require('../../config/db');
+   - ese turno ya generó su cargo (índice único: ni dos veces, ni de nuevo si se anuló a mano).
+   Si el turno deja de estar atendido, su cargo se anula (anularAtencion). */
+const { query, conCandado } = require('../../config/db');
 const auditoria = require('../../utils/auditoria');
 const cuentas = require('./cuentas.service');
 
@@ -48,36 +49,59 @@ async function motivoParaNoCargar(clinicaId, t, { ignorarApagado = false } = {})
 }
 
 /** Genera el cargo del turno atendido. Devuelve { ajusteId, monto } o { omitido: motivo }. Nunca tira error. */
-async function cargarAtencion(clinicaId, turnoId, usuario, { ignorarApagado = false } = {}) {
-  try {
-    const r = await query(
-      `SELECT t.id, t.paciente_id, t.odontologo_id, t.tratamiento_id, t.fecha, t.estado, tr.nombre AS tratamiento
-         FROM turnos t LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.id=$1 AND t.clinica_id=$2`, [turnoId, clinicaId]);
-    const t = r.rows[0];
-    if (!t || t.estado !== 'atendido') return { omitido: 'no_atendido' };
-    const motivo = await motivoParaNoCargar(clinicaId, t, { ignorarApagado });
-    if (motivo) return { omitido: motivo };
-    const precio = await cuentas.precioParaPaciente(clinicaId, t.paciente_id, t.tratamiento_id);
-    const monto = Math.round(Number(precio.aCargoPaciente) || 0);
-    if (monto <= 0) return { omitido: 'sin_precio' };
-    const fecha = fechaDe(t.fecha);
-    const texto = `Atención del ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}: ${t.tratamiento}${precio.montoCubierto > 0 ? ` (cubre ${precio.cobertura.aseguradora})` : ''}`.slice(0, 250);
-    const ins = await query(
-      `INSERT INTO ajustes_cuenta (clinica_id, paciente_id, tipo, monto, motivo, fecha, usuario_id, turno_id, tratamiento_id, odontologo_id)
-       VALUES ($1,$2,'atencion',$3,$4,$5,$6,$7,$8,$9)
-       ON CONFLICT (turno_id) WHERE tipo = 'atencion' DO NOTHING RETURNING id`,
-      [clinicaId, t.paciente_id, monto, texto, fecha, usuario && usuario.id ? usuario.id : null, t.id, t.tratamiento_id, t.odontologo_id]);
-    if (!ins.rowCount) return { omitido: 'ya_cargado' };
-    await auditoria.registrar({
-      clinicaId, usuarioId: usuario && usuario.id, usuarioNombre: usuario && usuario.nombre,
-      accion: 'cargo_atencion', modulo: 'cuenta_corriente', entidadId: ins.rows[0].id,
-      detalle: { turnoId: t.id, pacienteId: t.paciente_id, tratamientoId: t.tratamiento_id, monto, origenPrecio: precio.origenPrecio },
-    });
-    return { ajusteId: ins.rows[0].id, monto };
-  } catch (e) {
+async function cargarAtencion(clinicaId, turnoId, usuario, opciones) {
+  // Con candado por turno: atender y deshacer a la vez no deja un cargo suelto.
+  try { return await conCandado(`turno:cargo:${Number(turnoId)}`, () => cargarSinCandado(clinicaId, turnoId, usuario, opciones)); } catch (e) {
     console.error('[cargo-atencion] no se pudo generar el cargo del turno', turnoId, e.message);
     return { omitido: 'error' };
   }
+}
+async function cargarSinCandado(clinicaId, turnoId, usuario, { ignorarApagado = false } = {}) {
+  const r = await query(
+    `SELECT t.id, t.paciente_id, t.odontologo_id, t.tratamiento_id, t.fecha, t.estado, tr.nombre AS tratamiento
+       FROM turnos t LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.id=$1 AND t.clinica_id=$2`, [turnoId, clinicaId]);
+  const t = r.rows[0];
+  if (!t || t.estado !== 'atendido') return { omitido: 'no_atendido' };
+  const motivo = await motivoParaNoCargar(clinicaId, t, { ignorarApagado });
+  if (motivo) return { omitido: motivo };
+  const precio = await cuentas.precioParaPaciente(clinicaId, t.paciente_id, t.tratamiento_id);
+  const monto = Math.round(Number(precio.aCargoPaciente) || 0);
+  if (monto <= 0) return { omitido: 'sin_precio' };
+  const fecha = fechaDe(t.fecha);
+  const texto = `Atención del ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}: ${t.tratamiento}${precio.montoCubierto > 0 ? ` (cubre ${precio.cobertura.aseguradora})` : ''}`.slice(0, 250);
+  const ins = await query(
+    `INSERT INTO ajustes_cuenta (clinica_id, paciente_id, tipo, monto, motivo, fecha, usuario_id, turno_id, tratamiento_id, odontologo_id)
+     VALUES ($1,$2,'atencion',$3,$4,$5,$6,$7,$8,$9)
+     ON CONFLICT (turno_id) WHERE tipo = 'atencion' DO NOTHING RETURNING id`,
+    [clinicaId, t.paciente_id, monto, texto, fecha, usuario && usuario.id ? usuario.id : null, t.id, t.tratamiento_id, t.odontologo_id]);
+  if (!ins.rowCount) return { omitido: 'ya_cargado' };
+  await auditoria.registrar({
+    clinicaId, usuarioId: usuario && usuario.id, usuarioNombre: usuario && usuario.nombre,
+    accion: 'cargo_atencion', modulo: 'cuenta_corriente', entidadId: ins.rows[0].id,
+    detalle: { turnoId: t.id, pacienteId: t.paciente_id, tratamientoId: t.tratamiento_id, monto, origenPrecio: precio.origenPrecio },
+  });
+  return { ajusteId: ins.rows[0].id, monto };
+}
+
+/** El turno se había marcado «Atendido» por error (o cambió su tratamiento): se anula su cargo. Queda el rastro en la
+ *  cuenta y se suelta del turno, así volver a atenderlo genera uno nuevo. Con el período cerrado no se puede. */
+async function exigirPeriodoAbierto(clinicaId, turnoId) {
+  const r = await query("SELECT fecha FROM ajustes_cuenta WHERE clinica_id=$1 AND turno_id=$2 AND tipo='atencion' AND NOT anulado", [clinicaId, turnoId]);
+  if (r.rowCount) await cuentas.verificarBloqueoContable(clinicaId, fechaDe(r.rows[0].fecha));
+}
+async function anularAtencion(clinicaId, turnoId, usuario, { siempre = false } = {}) {
+  return conCandado(`turno:cargo:${Number(turnoId)}`, async () => {
+    const r = await query(`UPDATE ajustes_cuenta a SET anulado=true, turno_id=NULL, motivo=left(a.motivo || ' (se deshizo la atención)', 250) FROM turnos t
+        WHERE t.id=a.turno_id AND a.clinica_id=$1 AND a.turno_id=$2 AND a.tipo='atencion' AND NOT a.anulado AND ($3 OR t.estado <> 'atendido') RETURNING a.id, a.monto, a.paciente_id`, [clinicaId, Number(turnoId), siempre]);
+    if (!r.rowCount) return null;
+    const x = r.rows[0];
+    await auditoria.registrar({ clinicaId, usuarioId: usuario && usuario.id, usuarioNombre: usuario && usuario.nombre, accion: 'anular_cargo_atencion', modulo: 'cuenta_corriente', entidadId: x.id, detalle: { turnoId: Number(turnoId), pacienteId: x.paciente_id, monto: Number(x.monto) } });
+    return { ajusteId: x.id, monto: Number(x.monto) };
+  });
+}
+/** Se corrigió la fecha o el odontólogo de un turno ya atendido: el cargo (y su comisión) van con el dato correcto. */
+async function acompanarTurno(clinicaId, turnoId) {
+  await query("UPDATE ajustes_cuenta a SET fecha=t.fecha, odontologo_id=t.odontologo_id FROM turnos t WHERE t.id=a.turno_id AND a.clinica_id=$1 AND a.turno_id=$2 AND a.tipo='atencion' AND NOT a.anulado", [clinicaId, Number(turnoId)]);
 }
 
 /** Lo que el paciente debe de atenciones. Se pagan con pagos "a cuenta" (sin cuota ni presupuesto)
@@ -157,4 +181,4 @@ async function cargarAnteriores(clinicaId, turnoIds, usuario) {
   return { cargados, total, omitidos };
 }
 
-module.exports = { cargarAtencion, motivoParaNoCargar, atencionesPendientes, atencionesPendientesDe, anteriores, cargarAnteriores, MAX_ANTERIORES };
+module.exports = { cargarAtencion, anularAtencion, exigirPeriodoAbierto, acompanarTurno, motivoParaNoCargar, atencionesPendientes, atencionesPendientesDe, anteriores, cargarAnteriores, MAX_ANTERIORES };

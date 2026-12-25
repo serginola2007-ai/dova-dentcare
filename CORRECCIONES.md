@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Deshacer sin dejar restos y caídas del servidor (25/12/2026)
+- **Turno marcado «Atendido» por error:** al cambiarlo se anula su cargo (antes el paciente quedaba debiendo). Corregir el tratamiento, el odontólogo o la fecha de un turno atendido corrige también el cargo, los insumos y la comisión. Con el mes contable cerrado no se puede. La migración 0075 anula los cargos que habían quedado sueltos.
+- **Caja:** un movimiento ya no puede entrar mientras se está cerrando. **Presupuestos:** no se cancelan mientras se los cobra.
+- **Si el servidor o la base dejan de responder:** mensaje claro (503) en vez de «error inesperado», y la persona no sale de su sesión ni pierde lo que estaba cargando.
+- Prueba nueva `cuentas-cierran.test.js`: hace cientos de operaciones al azar y a la vez, y verifica que caja, cuotas, facturas, stock y deudas coincidan. 11 corridas (unas 10.000 operaciones) sin diferencias.
+- Otras pruebas: `cargo-atencion.test.js` (29), `ui-sin-servidor.js` (6).
+
 ## Cobros sin duplicados, planes de cuotas y clínicas grandes (25/12/2026)
 - **Anular el cobro de una cuota** ahora deja la cuota pendiente. Antes seguía «Pagada»: no se reclamaba ni se podía cobrar. La migración 0074 corrige las que quedaron así.
 - **Anular un plan de cuotas** (ficha → Planes de pago): con motivo; lo pagado queda, lo pendiente deja de reclamarse y se puede financiar de nuevo lo que falta. Cancelar un presupuesto anula su plan. Un presupuesto tiene un solo plan vigente. La entrega queda asociada a su presupuesto.

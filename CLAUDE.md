@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0074 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0075 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -308,6 +308,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Guardar una sola vez, planes de cuotas y volumen (0074, 25/12/2026)
 - `DOVA.post` junta pedidos idénticos en curso y manda `X-DOVA-Operacion`; si no hubo respuesta, el reintento usa el mismo número. `utils/operacionUnica.js` (llamado al final de `auth.middleware`) devuelve la respuesta guardada, en memoria, 15 min. Supone un solo proceso: con varias instancias hay que pasarlo a la base.
 - Planes de pago: `POST /api/planes-pago/:id/anular {motivo}` (`planes_pago.manage`). Plan `cancelado`, cuotas sin pagar `anulada`. Toda consulta de cuotas por cobrar filtra las dos cosas. `pagos.anular` reabre la cuota (`reabrirCuota`). Un plan vigente por presupuesto.
+- Deshacer (0075): salir de `atendido` anula el cargo (`cargo-atencion.anularAtencion`) y devuelve insumos; toda acción nueva que genere plata o stock necesita su inversa y un control en `tests/cuentas-cierran.test.js` (simulación al azar; `PASOS` y `SEMILLA` por entorno). Correrla después de tocar cobros, agenda, caja, facturas o stock.
+- Orden de candados: `presupuesto:cuenta:<id>` → `planpago:<id>` / `cuota:<id>` → `caja:<clínica>`. Dentro de `conCandado` no usar `try/catch` que siga después de un error de SQL: la transacción ya está perdida.
+- Sin base: `error.middleware` responde 503 `SIN_BASE`. En `api.js`, solo un 401/403 real cierra la sesión.
 - Listas de toda la clínica: calcular en la base de una vez (nunca una consulta por paciente) y sin `LIMIT` silencioso. `atencionesPendientesDe(clinicaId, ids)`, `X.filasPorPartes(tbody, filas, fila, …)` para dibujar de a 100.
 - CSV: siempre `celdaCsv` (`utils/texto.js`) o `X.descargarCsv`. Conexiones con `jit=off`.
 - `integraciones.de()` devuelve claves vacías si no se pueden leer: nunca caer a las del servidor.

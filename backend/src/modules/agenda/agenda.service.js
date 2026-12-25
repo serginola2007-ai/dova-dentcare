@@ -123,6 +123,13 @@ async function actualizar(clinicaId, id, datos, usuario) {
   // Si cambia fecha/hora/odontólogo, revalidar solapamiento (evita doble reserva al reprogramar).
   const cambiaHorario = datos.fecha !== undefined || datos.horaInicio !== undefined
     || datos.duracionMinutos !== undefined || datos.odontologoId !== undefined || datos.sillonId !== undefined;
+  // Turno ya atendido: deshacerlo o corregirlo mueve su cargo, así que respeta el cierre contable.
+  const cargos = require('../finanzas-ext/cargo-atencion');
+  const cambia = (nuevo, viejo) => nuevo !== undefined && String(nuevo === null ? '' : nuevo).slice(0, 10) !== String(viejo === null ? '' : viejo).slice(0, 10);
+  const eraAtendido = actual.estado === 'atendido'; const sigueAtendido = eraAtendido && (!datos.estado || datos.estado === 'atendido');
+  const cambiaTratamiento = sigueAtendido && cambia(datos.tratamientoId, actual.tratamiento_id);
+  const cambiaDatosCargo = sigueAtendido && (cambia(datos.fecha, actual.fecha) || cambia(datos.odontologoId, actual.odontologo_id));
+  if ((eraAtendido && !sigueAtendido) || cambiaTratamiento || cambiaDatosCargo) await cargos.exigirPeriodoAbierto(clinicaId, Number(id));
   const guardar = async () => {
     if (cambiaHorario) {
       const solapa = await repo.existeSolapamiento(clinicaId, {
@@ -183,17 +190,28 @@ async function actualizar(clinicaId, id, datos, usuario) {
         }, usuario);
       } catch (e) { console.error('[recalls] no se pudo programar el recall automático:', e.message); }
       // Cargo a la cuenta del paciente si ese trabajo no está en un plan ni en un presupuesto (nunca bloquea el cambio).
-      const cargo = await require('../finanzas-ext/cargo-atencion').cargarAtencion(clinicaId, Number(id), usuario);
+      const cargo = await cargos.cargarAtencion(clinicaId, Number(id), usuario);
       if (turno && typeof turno === 'object') turno.cargoAtencion = cargo.monto ? { monto: cargo.monto, ajusteId: cargo.ajusteId } : null;
       // Insumos: kit del tratamiento + kit base de cada paciente (nunca bloquea el cambio).
       const kit = await require('../inventario/kits.service').aplicarATurno(clinicaId, Number(id), usuario);
       if (turno && typeof turno === 'object' && kit.aplicado) turno.insumos = { descontados: kit.descontados.length, faltantes: kit.faltantes };
     }
-    // Si un turno atendido vuelve a otro estado (se marcó por error), los insumos vuelven al stock.
+    // Si un turno atendido vuelve a otro estado (se marcó por error), se anula su cargo y los insumos vuelven al stock.
     if (actual.estado === 'atendido' && datos.estado !== 'atendido') {
+      const anulado = await cargos.anularAtencion(clinicaId, Number(id), usuario);
+      if (turno && typeof turno === 'object') turno.cargoAnulado = anulado;
       await require('../inventario/kits.service').revertirTurno(clinicaId, Number(id), usuario);
     }
   }
+  // Se corrigió el tratamiento de un turno atendido: el cargo y los insumos pasan a ser los del tratamiento correcto.
+  if (cambiaTratamiento) {
+    const kits = require('../inventario/kits.service');
+    await cargos.anularAtencion(clinicaId, Number(id), usuario, { siempre: true });
+    await kits.revertirTurno(clinicaId, Number(id), usuario);
+    const cargo = await cargos.cargarAtencion(clinicaId, Number(id), usuario);
+    await kits.aplicarATurno(clinicaId, Number(id), usuario);
+    if (turno && typeof turno === 'object') turno.cargoAtencion = cargo.monto ? { monto: cargo.monto, ajusteId: cargo.ajusteId } : null;
+  } else if (cambiaDatosCargo) await cargos.acompanarTurno(clinicaId, Number(id));
   if (Object.keys(cambiosRelevantes).length > 0) {
     await repo.registrarHistorial(id, usuario.id, cambiosRelevantes);
   }

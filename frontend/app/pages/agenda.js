@@ -243,7 +243,7 @@ const DovaAgenda = (() => {
     }
     try {
       const r = await DOVA.patch(`/agenda/${t.id}/estado`, { estado: nuevo });
-      toast(r && r.cargoAtencion ? `Turno atendido · se cargaron ${X.fmtGs(r.cargoAtencion.monto)} a la cuenta del paciente` : 'Turno actualizado', 'ok');
+      toast(r && r.cargoAtencion ? `Turno atendido · se cargaron ${X.fmtGs(r.cargoAtencion.monto)} a la cuenta del paciente` : r && r.cargoAnulado ? `Turno actualizado · se anuló el cargo de ${X.fmtGs(r.cargoAnulado.monto)}` : 'Turno actualizado', 'ok');
       alTerminar();
     } catch (ex) { toast(ex.message, 'error'); }
   }

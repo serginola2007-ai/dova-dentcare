@@ -83,7 +83,11 @@ async function abrirSinCandado(clinicaId, datos, usuario) {
   return { ...caja, pagosIncorporados: previos.length };
 }
 
+// Con el mismo candado que abrir, cobrar y cerrar: un movimiento nunca entra en una caja que se está cerrando.
 async function registrarMovimiento(clinicaId, datosIn, usuario) {
+  return conCandado(`caja:${clinicaId}`, () => registrarMovimientoSinCandado(clinicaId, datosIn, usuario));
+}
+async function registrarMovimientoSinCandado(clinicaId, datosIn, usuario) {
   const caja = await repo.obtenerAbierta(clinicaId);
   if (!caja) throw new ApiError(409, 'No hay una caja abierta. Abrí la caja antes de registrar movimientos.');
   // Devolución: sale plata de la caja (se guarda como egreso marcado "Devolución").
@@ -139,6 +143,9 @@ async function registrarDevolucionPago(clinicaId, pago, motivo, usuario) {
 }
 
 async function cerrar(clinicaId, id, datos, usuario) {
+  return conCandado(`caja:${clinicaId}`, () => cerrarSinCandado(clinicaId, id, datos, usuario));
+}
+async function cerrarSinCandado(clinicaId, id, datos, usuario) {
   const caja = await repo.obtenerPorId(clinicaId, id);
   if (!caja || caja.estado !== 'abierta') throw new ApiError(404, 'No hay una caja abierta con ese ID');
 

@@ -69,7 +69,11 @@ async function crear(clinicaId, datos, usuario) {
 
   // Todo el cobro (pago + cuota + caja + auditoría) en una sola transacción:
   // si algo falla, no queda un pago a medias.
-  return conCandado(datos.cuotaId ? `cuota:${datos.cuotaId}` : null, () => crearEnTransaccion(clinicaId, datos, usuario));
+  // Primero el presupuesto y después la cuota: el mismo orden que al cancelar un presupuesto (que anula su plan y sus cuotas).
+  return conCandado(datos.presupuestoId ? `presupuesto:cuenta:${Number(datos.presupuestoId)}` : null, async () => {
+    if (datos.presupuestoId && (await query("SELECT 1 FROM presupuestos WHERE id=$1 AND estado='cancelado'", [Number(datos.presupuestoId)])).rowCount) throw new ApiError(409, 'Ese presupuesto está cancelado: no se le pueden registrar cobros');
+    return conCandado(datos.cuotaId ? `cuota:${datos.cuotaId}` : null, () => crearEnTransaccion(clinicaId, datos, usuario));
+  });
 }
 
 async function crearEnTransaccion(clinicaId, datos, usuario) {

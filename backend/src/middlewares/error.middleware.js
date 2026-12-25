@@ -6,6 +6,10 @@ class ApiError extends Error {
   }
 }
 
+// La base no contesta (se reinicia, se venció, se cortó la red): no es un error de DOVA ni de quien usa la pantalla.
+const sinBase = (e) => e.syscall === 'connect' || ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'EAI_AGAIN', '57P01', '57P02', '57P03', '53300'].includes(e.code)
+  || /^08/.test(String(e.code || '')) || /Connection terminated|timeout exceeded when trying to connect|Client has encountered a connection error/i.test(e.message || '');
+
 function notFoundHandler(req, res, next) {
   next(new ApiError(404, 'Recurso no encontrado'));
 }
@@ -42,6 +46,19 @@ function errorHandler(err, req, res, next) {
     err.message = err.code === 'LIMIT_FILE_SIZE' ? 'El archivo supera el tamaño máximo permitido.' : 'El archivo enviado no es válido.';
   }
   if (!err.status && /^Tipo de archivo no permitido/.test(err.message || '')) err.status = 400;
+  if (!err.status && sinBase(err)) {
+    const ref = require('crypto').randomBytes(4).toString('hex');
+    console.error(`[sin base ${ref}] ${req.method} ${(req.originalUrl || '').split('?')[0]}`, err.code || '', err.message);
+    require('../utils/monitoreo').registrarError({ ref, metodo: req.method, ruta: req.originalUrl, error: err });
+    const texto = 'DOVA no puede acceder a los datos en este momento. Lo ya guardado no se pierde: probá de nuevo en un minuto.';
+    res.status(503).set('Retry-After', '30');
+    if (!(req.originalUrl || '').startsWith('/api') && req.accepts(['json', 'html']) === 'html') {
+      res.type('html').send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Volvé en un minuto</title><h1>Volvé en un minuto</h1><p>La página no está disponible en este momento.</p></html>`);
+      return;
+    }
+    res.json({ error: { message: texto, details: { codigo: 'SIN_BASE' } } });
+    return;
+  }
   const status = err.status || 500;
   if (status >= 500 && !(err instanceof ApiError)) {
     // El detalle queda en el registro del servidor; al cliente nunca le llegan

@@ -29,7 +29,7 @@ async function crear(clinicaId, datos, usuario) {
   // Un presupuesto tiene un solo plan vigente: dos planes serían las cuotas repetidas.
   const presupuestoId = datos.presupuestoId ? Number(datos.presupuestoId) : null;
   datos.presupuestoId = presupuestoId;
-  return conCandado(presupuestoId ? `planpago:presupuesto:${presupuestoId}` : null, async () => {
+  return conCandado(presupuestoId ? `presupuesto:cuenta:${presupuestoId}` : null, async () => {
     if (presupuestoId) {
       const pr = (await query('SELECT total, estado FROM presupuestos WHERE clinica_id=$1 AND id=$2 AND paciente_id=$3', [clinicaId, presupuestoId, Number(datos.pacienteId)])).rows[0];
       if (!pr) throw new ApiError(400, 'El presupuesto indicado no es de este paciente');

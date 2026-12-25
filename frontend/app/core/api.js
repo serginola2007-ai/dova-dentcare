@@ -70,11 +70,16 @@ const DOVA = (() => {
       if (!perfil) throw new Error('Sin sesión');
       // Migración: sesiones guardadas por versiones anteriores tenían el token en el navegador.
       const viejo = perfil.refreshToken;
-      const res = await fetch(`${apiBase}/auth/refresh`, {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', ...CSRF },
-        body: JSON.stringify(viejo ? { refreshToken: viejo } : {}),
-      });
+      let res;
+      try {
+        res = await fetch(`${apiBase}/auth/refresh`, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', ...CSRF },
+          body: JSON.stringify(viejo ? { refreshToken: viejo } : {}),
+        });
+      } catch (_e) { throw errorConexion(false); }
+      // El servidor o la base no responden: la sesión sigue siendo válida, no hay que sacar a la persona.
+      if (res.status >= 500 || res.status === 429) throw errorConexion(false);
       if (res.status === 423) { avisarBloqueo(); const e = new Error('La pantalla está bloqueada'); e.status = 423; throw e; }
       if (!res.ok) { clearSession(); throw new Error('Sesión expirada'); }
       const data = await res.json();
@@ -138,7 +143,7 @@ const DOVA = (() => {
   async function pedir(path, { method = 'GET', body, isForm = false, reintentar = true, raw = false, operacion = null } = {}) {
     if ((PADRE ? PADRE.estaBloqueada() : bloqueada) && !path.startsWith('/auth/')) throw errorBloqueo();
     if (!accessToken && getPerfil() && reintentar) {
-      try { await refrescarToken(); } catch (e) { if (e && e.status === 423) throw errorBloqueo(); /* si no, el pedido sigue y responderá 401 */ }
+      try { await refrescarToken(); } catch (e) { if (e && e.status === 423) throw errorBloqueo(); if (e && e.sinRespuesta) throw e; /* si no, el pedido sigue y responderá 401 */ }
     }
     const headers = {};
     if (!isForm) headers['Content-Type'] = 'application/json';
@@ -164,6 +169,7 @@ const DOVA = (() => {
         return pedir(path, { method, body, isForm, reintentar: false, raw, operacion });
       } catch (e) {
         if (e && e.status === 423) throw errorBloqueo();
+        if (e && e.sinRespuesta) throw e;
         clearSession();
         window.location.reload();
         throw new Error('Sesión expirada');

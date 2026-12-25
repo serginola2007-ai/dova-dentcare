@@ -49,6 +49,26 @@ const q1 = async (sql, p) => (await db.query(sql, p)).rows[0];
     cc = await req('GET', `/finanzas/cuenta-corriente/${p1}`, undefined, A);
     P('Con el pago queda en 0', cc.j.saldo === 0, cc.j.saldo);
 
+    // 3 bis. Se marcó atendido por error, o con el tratamiento equivocado
+    const pe = await nuevoPac('Error'); const te = await turno(pe, tr); const est = (id, estado) => req('PATCH', `/agenda/${id}/estado`, { estado }, A);
+    const debe = async (pac) => (await req('GET', `/finanzas/cuenta-corriente/${pac}`, undefined, A)).j.saldo;
+    await atender(te); r = await est(te, 'no_asistio');
+    P('Atendido por error y corregido: el cargo se anula y avisa', r.j.cargoAnulado && r.j.cargoAnulado.monto === 150000 && await debe(pe) === 0, r.j);
+    await est(te, 'confirmado'); await atender(te);
+    P('Si después sí vino, se carga de nuevo una sola vez', await debe(pe) === 150000 && (await cargos(pe)).filter((x) => !x.anulado).length === 1, await cargos(pe));
+    const tr2 = (await q1("INSERT INTO tratamientos (clinica_id, nombre, precio, categoria) VALUES (1,$1,90000,'General') RETURNING id", [`Otro prueba ${suf}`])).id; trats.push(tr2);
+    r = await req('PUT', `/agenda/${te}`, { tratamientoId: tr2 }, A);
+    P('Corregir el tratamiento de un turno atendido corrige el cargo', r.s === 200 && await debe(pe) === 90000, [r, await debe(pe)]);
+    r = await req('PUT', `/agenda/${te}`, { observaciones: 'Sin novedad', tratamientoId: tr2 }, A);
+    P('Guardar sin cambiar el tratamiento no toca el cargo', (await cargos(pe)).length === 3 && await debe(pe) === 90000, await cargos(pe));
+    const odo2 = (await q1('SELECT id FROM odontologos WHERE clinica_id=1 AND activo AND id<>$1 ORDER BY id LIMIT 1', [odo])).id;
+    r = await req('PUT', `/agenda/${te}`, { odontologoId: odo2, forzar: true }, A);
+    P('Corregir el odontólogo pasa la comisión al correcto', r.s === 200 && (await cargos(pe)).find((x) => !x.anulado).odontologo_id === odo2, r);
+    await db.query('UPDATE clinicas SET fecha_bloqueo_contable=$1 WHERE id=1', [hoy]);
+    r = await est(te, 'cancelado');
+    P('Con el mes cerrado no se puede deshacer: el turno y el cargo no cambian', r.s === 409 && (await q1('SELECT estado FROM turnos WHERE id=$1', [te])).estado === 'atendido' && await debe(pe) === 90000, r);
+    await db.query('UPDATE clinicas SET fecha_bloqueo_contable=NULL WHERE id=1');
+
     // 4. En plan de tratamiento: no se carga
     const p2 = await nuevoPac('Plan');
     await db.query("INSERT INTO planes_tratamiento (clinica_id, paciente_id, nombre, tratamiento_id, precio, estado) VALUES (1,$1,'Plan prueba',$2,500000,'en_proceso')", [p2, tr]);
