@@ -13,6 +13,7 @@ const DovaFinanzas = (() => {
     root.innerHTML = `<h2 class="dova-view-title">Finanzas</h2><div data-subs></div>`;
     X.subPestanas(root.querySelector('[data-subs]'), [
       { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: (c) => subDeuda(c) },
+      { id: 'compromisos', texto: 'Compromisos de pago', visible: puede('cobranza.manage', 'cuenta_corriente.view', 'pagos.create'), render: (c) => DovaCompromisos.seccion(c) },
       { id: 'cobro', texto: 'Avisos de cobro', visible: puede('cobranza.manage'), render: subCobro },
       { id: 'online', texto: 'Cobro online', visible: puede('cobro_online.manage'), render: (c) => DovaPlataforma.cobroOnline(c) },
       { id: 'comisiones', texto: 'Comisiones', visible: puede('comisiones.view', 'comisiones.manage'), render: subComisiones },
@@ -66,6 +67,7 @@ const DovaFinanzas = (() => {
       </div>
       ${puedeCfg ? dibujarCfg() : ''}
       <label class="dova-check"><input type="checkbox" data-solo-hoy/> Ver solo los que toca avisar hoy</label>
+      ${(l.compromisos || []).length ? `<h3 class="dova-section-title">Compromisos que vencen mañana</h3><div data-comp></div>` : ''}
       <h3 class="dova-section-title">Cuotas por vencer y vencidas</h3><div data-cuotas></div>
       <h3 class="dova-section-title">Presupuestos sin respuesta</h3><div data-press></div>
       <h3 class="dova-section-title">Atenciones sin pagar</h3><div data-atenc></div>`;
@@ -75,6 +77,7 @@ const DovaFinanzas = (() => {
       caja.innerHTML = html; X.filasPorPartes(caja.querySelector('tbody'), filas, fila, { columnas: 6 });
     };
     const pintar = (lista) => {
+      if (c.querySelector('[data-comp]')) tabla('data-comp', lista.compromisos || [], '<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Quedó en pagar</th><th>Fecha</th><th>Avisos</th><th></th></tr></thead><tbody></tbody></table>', (x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${fmtGs(x.monto)}</td><td>${fmtFecha(x.fecha)}</td><td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`, 'Ya se les recordó a todos.');
       tabla('data-cuotas', lista.cuotas, `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Cuota</th><th>Monto</th><th>Vence</th><th>Avisos</th><th></th></tr></thead><tbody></tbody></table>`, (x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${x.numero} de ${x.de}</td><td>${fmtGs(x.monto)}</td>
           <td>${fmtFecha(x.vencimiento)}${x.diasAtraso ? ` ${badge(`${x.diasAtraso} día${x.diasAtraso === 1 ? '' : 's'} de atraso`, 'critica')}` : ''}${x.enRevision ? ` ${badge('Comprobante en revisión', 'info')}` : ''}</td>
           <td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`, 'No hay cuotas por vencer ni vencidas.');
@@ -132,10 +135,11 @@ const DovaFinanzas = (() => {
       <div class="dova-ext-toolbar"><span class="dova-nota">${t.conDeudaVencida} paciente(s) con algo vencido. Las cuotas que todavía no vencen van aparte, en «A vencer». Los pagos se imputan primero a lo más antiguo.</span>
         <span class="dova-ext-toolbar-botones">${alDia ? `<button class="dova-btn-link" data-todos>${verTodos ? 'Ver solo lo vencido' : `Ver también ${alDia} al día con sus cuotas`}</button>` : ''}<button class="dova-btn-link" data-csv>Descargar lista (Excel)</button></span></div>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div>`;
-    X.filasPorPartes(c.querySelector('tbody'), filas, (f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${f.vencido > 0 && puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.vencido}">WhatsApp</button>` : ''}</td></tr>`, { columnas: cols.length + 1, vacio: 'No hay deudas vencidas.' });
+    X.filasPorPartes(c.querySelector('tbody'), filas, (f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${f.vencido > 0 && puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.vencido}">WhatsApp</button>` : ''}${puede('cobranza.manage', 'pagos.create') ? ` <button class="dova-btn-link" data-promesa="${f.paciente.id}" data-nom="${esc(`${f.paciente.nombre} ${f.paciente.apellido}`)}" data-monto="${f.vencido || f.aVencer}">Compromiso</button>` : ''}</td></tr>`, { columnas: cols.length + 1, vacio: 'No hay deudas vencidas.' });
     c.querySelector('[data-csv]').addEventListener('click', () => X.descargarCsv(`deudas-${X.hoy()}.csv`, filas, cols));
     const bt = c.querySelector('[data-todos]'); if (bt) bt.addEventListener('click', () => subDeuda(c, !verTodos));
     c.querySelector('tbody').addEventListener('click', async (ev) => {
+      const pr = ev.target.closest('[data-promesa]'); if (pr) { DovaCompromisos.nuevo({ pacienteId: Number(pr.dataset.promesa), paciente: pr.dataset.nom, monto: Number(pr.dataset.monto) }); return; }
       const b = ev.target.closest('[data-cobrar]'); if (!b) return;
       try {
         const m = await DOVA.post('/seguimiento/mensaje', { pacienteId: Number(b.dataset.cobrar), plantilla: 'cobranza', datos: { monto: Number(b.dataset.monto) } });

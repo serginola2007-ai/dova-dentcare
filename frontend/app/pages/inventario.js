@@ -14,6 +14,8 @@ const DovaInventario = (() => {
     X.subPestanas(root.querySelector('[data-subs]'), [
       { id: 'insumos', texto: 'Insumos', visible: true, render: insumos },
       { id: 'vencen', texto: 'Por vencer', visible: true, render: porVencer },
+      { id: 'comprar', texto: 'Qué comprar', visible: true, render: (c) => DovaOrdenes.comprar(c) },
+      { id: 'ordenes', texto: 'Órdenes de compra', visible: true, render: (c) => DovaOrdenes.ordenes(c) },
       { id: 'compras', texto: 'Registrar compra', visible: puede('proveedores.manage'), render: compra },
       { id: 'prov', texto: 'Proveedores', visible: true, render: proveedores },
       { id: 'kits', texto: 'Kits por tratamiento', visible: true, render: kits },
@@ -153,10 +155,11 @@ const DovaInventario = (() => {
         { k: 'nombre', label: 'Nombre', req: true, max: 150 },
         { k: 'categoria', label: 'Categoría', max: 80 },
         { k: 'stockMinimo', label: 'Avisar cuando queden menos de', tipo: 'numero', min: 0 },
+        { k: 'diasReposicion', label: 'Días que tarda en llegar', tipo: 'numero', min: 0, paso: '1' },
         { k: 'proveedorId', label: 'Proveedor', tipo: 'select', opciones: provs.map((p) => [p.id, p.nombre]) },
         { k: 'precioCompra', label: 'Precio de compra (Gs.)', tipo: 'numero', min: 0 },
         { k: 'activo', label: 'Estado', tipo: 'select', req: true, opciones: [['si', 'Activo'], ['no', 'Inactivo (no se ofrece en consultas)']] },
-      ], { nombre: i.nombre, categoria: i.categoria || '', stockMinimo: num(i.stock_minimo), proveedorId: i.proveedor_id || '', precioCompra: i.precio_compra !== null && i.precio_compra !== undefined ? num(i.precio_compra) : '', activo: i.activo === false ? 'no' : 'si' }, async (d) => {
+      ], { nombre: i.nombre, categoria: i.categoria || '', stockMinimo: num(i.stock_minimo), diasReposicion: num(i.dias_reposicion), proveedorId: i.proveedor_id || '', precioCompra: i.precio_compra !== null && i.precio_compra !== undefined ? num(i.precio_compra) : '', activo: i.activo === false ? 'no' : 'si' }, async (d) => {
         d.activo = d.activo !== 'no'; d.proveedorId = d.proveedorId ? Number(d.proveedorId) : null;
         await DOVA.put(`/inventario/insumos/${i.id}`, d); toast('Insumo actualizado', 'ok'); insumos(c, filtro);
       }, { extraHtml: '<p class="dova-nota">El stock no se edita acá: usá "Entrada / salida" para que quede registrado.</p>' });

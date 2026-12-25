@@ -8,6 +8,8 @@
    - Atenciones cargadas al atender (0063) sin pagar: primer aviso a los 7 días
      de la última atención y después igual que una cuota vencida (cada "repetir
      cada" días, hasta "max avisos"). Una atención nueva reinicia el ciclo.
+   - Compromisos de pago (compromisos.js): mientras el paciente tiene uno vigente no salen los demás avisos; se le
+     recuerda una sola vez, el día anterior.
    - Cada aviso lleva un enlace privado (página "Mi pago" de la web): ve lo
      que tiene pendiente, los datos para pagar, puede mandar el comprobante y,
      en un presupuesto, avisar que quiere empezar o que tiene una consulta.
@@ -32,7 +34,8 @@ const horaLocal = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ()
 const { urlWeb } = require('../../utils/enlaces');
 const PRESUPUESTO_SEGUNDO = 7; // el segundo aviso de un presupuesto, una semana después del primero
 const ATENCION_PLAZO = 7; // días que se dan para pagar una atención antes del primer aviso
-const TIPOS = ['cuota', 'presupuesto', 'atencion'];
+const TIPOS = ['cuota', 'presupuesto', 'atencion', 'compromiso'];
+const compromisos = require('./compromisos');
 
 /* ------------------------------------------------------------ configuración */
 const CFG_COLS = 'nombre, cobranza_auto, cobranza_hora, cobranza_dias_antes, cobranza_repetir_dias, cobranza_max_avisos, presupuesto_seguimiento, presupuesto_dias';
@@ -92,6 +95,7 @@ function textoAtencion({ nombre, clinica, monto, cantidad, fecha, enlace }) {
 // Detalle ({{3}}) para la plantilla de WhatsApp Business.
 const detalleCuota = (x, vencida) => `la cuota ${x.numero} de ${x.cantidad_cuotas} por ${gs(x.monto)} ${vencida ? 'venció' : 'vence'} el ${fmtDia(x.vencimiento)}`;
 const detallePresupuesto = (x) => `el presupuesto de tu tratamiento por ${gs(x.total)} está esperando tu respuesta`;
+const detalleCompromiso = (x) => `quedamos en el pago de ${gs(x.monto)} para el ${fmtDia(x.fecha)}`;
 const detalleAtencion = (x) => `tenés pendiente ${gs(x.monto)} ${x.cantidad > 1 ? 'de tus últimas atenciones' : `de tu atención del ${fmtDia(x.fecha)}`}`;
 
 /* ------------------------------------------------------------ qué toca avisar */
@@ -130,6 +134,15 @@ async function atencionesDe(clinicaId, pacienteId = null) {
   });
 }
 const atencionDePaciente = async (clinicaId, pacienteId) => (await atencionesDe(clinicaId, pacienteId))[0] || null;
+
+// Compromisos vigentes que vencen mañana (o el que se pide por id).
+async function compromisosDe(clinicaId, id = null) {
+  return (await query(`SELECT k.id, k.monto::float AS monto, k.fecha::text AS fecha, k.clinica_id, p.id AS paciente_id, p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_whatsapp, cl.nombre AS clinica_nombre,
+      (SELECT COALESCE(json_agg(json_build_object('etapa', e.etapa, 'estado', e.estado, 'canal', e.canal, 'en', e.creado_en, 'automatico', e.automatico, 'error', e.error)), '[]'::json) FROM cobranza_envios e WHERE e.tipo='compromiso' AND e.referencia_id=k.id) AS avisos
+      FROM compromisos_pago k JOIN pacientes p ON p.id=k.paciente_id JOIN clinicas cl ON cl.id=k.clinica_id
+     WHERE k.clinica_id=$1 AND k.cancelado_en IS NULL AND p.activo AND k.creado_en < now() - interval '12 hours' AND ${id ? 'k.id=$2' : 'k.fecha = $2::date + 1'}`, [clinicaId, id || hoyIso()])).rows;
+}
+const etapaCompromiso = (x) => (enviados(x).length ? { etapa: null, toca: false, motivo: 'Ya se le recordó' } : { etapa: 0, toca: true, motivo: null });
 
 function motivoNoEnviable(x) {
   if (x.acepta_whatsapp === false) return 'El paciente no acepta mensajes de WhatsApp';
@@ -184,22 +197,25 @@ async function listar(clinicaId, { soloHoy } = {}) {
   const c = await cfgClinica(clinicaId);
   const hoy = hoyIso();
   const hasta = sumarDias(hoy, Math.max(c.cobranza_dias_antes, 7));
-  const [cuotas, press, ats] = await Promise.all([
+  const [vig, comp, cuotas, press, ats] = await Promise.all([
+    compromisos.vigentes(clinicaId), compromisosDe(clinicaId),
     query(`${SELECT_CUOTAS} AND c.vencimiento <= $2 ORDER BY c.vencimiento, p.apellido LIMIT 5000`, [clinicaId, hasta]),
     query(`${SELECT_PRESUPUESTOS} ORDER BY pr.fecha LIMIT 5000`, [clinicaId]),
     atencionesDe(clinicaId),
   ]);
   const fmt = (x, e, tipo) => ({
     tipo, id: x.id, pacienteId: x.paciente_id, paciente: `${x.nombre} ${x.apellido}`, telefono: x.whatsapp || x.telefono || null,
-    noEnviable: motivoNoEnviable(x), etapa: e.etapa, toca: e.toca && !motivoNoEnviable(x), motivo: e.motivo,
+    noEnviable: motivoNoEnviable(x), etapa: e.etapa, toca: e.toca && !motivoNoEnviable(x) && (tipo === 'compromiso' || tipo === 'presupuesto' || !vig.has(x.paciente_id)),
+    motivo: vig.has(x.paciente_id) && !['compromiso', 'presupuesto'].includes(tipo) ? `Quedó en pagar ${gs(vig.get(x.paciente_id).monto)} el ${fmtDia(vig.get(x.paciente_id).fecha)}` : e.motivo,
     avisos: (x.avisos || []).map((a) => ({ etapa: a.etapa, estado: a.estado, canal: a.canal, en: a.en, automatico: a.automatico, error: a.error })),
   });
   let lc = cuotas.rows.map((x) => ({ ...fmt(x, etapaCuota(x, c, hoy), 'cuota'), numero: x.numero, de: x.cantidad_cuotas, monto: Number(x.monto), vencimiento: x.vencimiento, diasAtraso: Math.max(0, diasEntre(x.vencimiento, hoy)), enRevision: x.en_revision }));
   let lp = press.rows.map((x) => ({ ...fmt(x, etapaPresupuesto(x, c, hoy), 'presupuesto'), fecha: x.fecha, total: Number(x.total), odontologo: x.odontologo_nombre, dias: diasEntre(x.enviado_desde, hoy) }));
   let la = ats.map((x) => ({ ...fmt(x, etapaAtencion(x, c, hoy), 'atencion'), monto: x.monto, fecha: x.fecha, cantidad: x.cantidad, detalle: x.detalle.slice(0, 3), diasAtraso: Math.max(0, diasEntre(x.vencimiento, hoy)), enRevision: x.en_revision }))
     .sort((a, b) => b.diasAtraso - a.diasAtraso);
+  const lk = comp.filter((x) => vig.has(x.paciente_id) && vig.get(x.paciente_id).id === x.id).map((x) => ({ ...fmt(x, etapaCompromiso(x), 'compromiso'), monto: x.monto, fecha: x.fecha })).filter((x) => x.toca || !soloHoy);
   if (soloHoy) { lc = lc.filter((x) => x.toca); lp = lp.filter((x) => x.toca); la = la.filter((x) => x.toca); }
-  return { whatsappConectado: whatsapp.configurado(clinicaId), automatico: c.cobranza_auto, cuotas: lc, presupuestos: lp, atenciones: la, tocanHoy: lc.filter((x) => x.toca).length + lp.filter((x) => x.toca).length + la.filter((x) => x.toca).length };
+  return { whatsappConectado: whatsapp.configurado(clinicaId), automatico: c.cobranza_auto, cuotas: lc, presupuestos: lp, atenciones: la, compromisos: lk, tocanHoy: lk.filter((x) => x.toca).length + lc.filter((x) => x.toca).length + lp.filter((x) => x.toca).length + la.filter((x) => x.toca).length };
 }
 
 /* ------------------------------------------------------------ enlace privado */
@@ -219,6 +235,11 @@ async function cargar(clinicaId, tipo, id) {
     const a = (await query("SELECT paciente_id FROM ajustes_cuenta WHERE id=$1 AND clinica_id=$2 AND tipo='atencion' AND NOT anulado", [n, clinicaId])).rows[0];
     const x = a ? await atencionDePaciente(clinicaId, a.paciente_id) : null;
     if (!x || x.id !== n) throw new ApiError(404, 'Esa atención ya está paga o no corresponde avisarla');
+    return x;
+  }
+  if (tipo === 'compromiso') {
+    const x = (await compromisosDe(clinicaId, n))[0]; const v = x && (await compromisos.vigentes(clinicaId)).get(x.paciente_id);
+    if (!v || v.id !== n) throw new ApiError(404, 'Ese compromiso ya no está vigente');
     return x;
   }
   const r = tipo === 'cuota'
@@ -245,7 +266,7 @@ async function registrarComunicacion(x, tipo, contenido, usuarioId) {
      VALUES ($1,$2,'whatsapp','saliente','cobranza','enviado',$3,$4,$5,$6)`, [x.clinica_id, x.paciente_id, String(contenido).slice(0, 2000), tipo, x.id, usuarioId || null]);
 }
 function etapaDe(x, tipo, c, hoy, { manual }) {
-  const e = tipo === 'cuota' ? etapaCuota(x, c, hoy) : tipo === 'atencion' ? etapaAtencion(x, c, hoy) : etapaPresupuesto(x, c, hoy);
+  const e = tipo === 'compromiso' ? etapaCompromiso(x) : tipo === 'cuota' ? etapaCuota(x, c, hoy) : tipo === 'atencion' ? etapaAtencion(x, c, hoy) : etapaPresupuesto(x, c, hoy);
   if (e.etapa === null) throw new ApiError(409, e.motivo || 'No corresponde avisar');
   if (!e.toca) {
     if (!manual) throw new ApiError(409, e.motivo || 'Todavía no corresponde avisar');
@@ -256,6 +277,7 @@ function etapaDe(x, tipo, c, hoy, { manual }) {
   return e.etapa;
 }
 function textoDe(x, tipo, enlace) {
+  if (tipo === 'compromiso') return `Hola ${x.nombre}, te escribimos de ${x.clinica_nombre}. Te recordamos que ${detalleCompromiso(x)}. Acá podés ver los datos para pagar y mandarnos el comprobante: ${enlace}`;
   if (tipo === 'atencion') return textoAtencion({ nombre: x.nombre, clinica: x.clinica_nombre, monto: x.monto, cantidad: x.cantidad, fecha: x.fecha, enlace });
   return tipo === 'cuota'
     ? textoCuota({ nombre: x.nombre, clinica: x.clinica_nombre, numero: x.numero, de: x.cantidad_cuotas, monto: x.monto, vencimiento: x.vencimiento, vencida: x.vencimiento < hoyIso(), enlace })
@@ -272,7 +294,7 @@ async function enviarPorApi(x, tipo, { automatico = false, usuarioId = null, man
   if (!envioId) throw new ApiError(409, 'Ese aviso ya se envió');
   const enlace = await crearEnlace(x.clinica_id, x.paciente_id);
   const tel = normalizarTelefonoPy(x.whatsapp || x.telefono);
-  const detalle = tipo === 'cuota' ? detalleCuota(x, x.vencimiento < hoyIso()) : tipo === 'atencion' ? detalleAtencion(x) : detallePresupuesto(x);
+  const detalle = tipo === 'compromiso' ? detalleCompromiso(x) : tipo === 'cuota' ? detalleCuota(x, x.vencimiento < hoyIso()) : tipo === 'atencion' ? detalleAtencion(x) : detallePresupuesto(x);
   try {
     const id = await whatsapp.enviarPlantilla(tel, [x.nombre, x.clinica_nombre, detalle, enlace], { clinicaId: x.clinica_id, plantilla: tipo === 'presupuesto' ? whatsapp.cfg().plantillaPresupuesto : whatsapp.cfg().plantillaPago });
     await query("UPDATE cobranza_envios SET estado='enviado', proveedor_id=$2, remitente='Número de la clínica', actualizado_en=now() WHERE id=$1", [envioId, id]);
@@ -325,7 +347,7 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
         if (!whatsapp.configurado(c.id)) continue;
         const l = await listar(c.id, { soloHoy: true });
         let fallC = 0;
-        for (const x of [...l.cuotas, ...l.presupuestos, ...(l.atenciones || [])].slice(0, 300)) {
+        for (const x of [...l.compromisos, ...l.cuotas, ...l.presupuestos, ...(l.atenciones || [])].slice(0, 300)) {
           try {
             const det = await cargar(c.id, x.tipo, x.id);
             const r = await enviarPorApi(det, x.tipo, { automatico: true });

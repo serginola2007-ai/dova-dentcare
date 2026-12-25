@@ -14,6 +14,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Compromisos de pago, qué comprar y órdenes de compra (0078, 25/12/2026)
+- **Finanzas → Compromisos de pago** (también en la ficha y desde «Quién debe»): monto, fecha y responsable. DOVA calcula si cumplió con los cobros reales; si se anula un cobro, se corrige solo. Mientras está vigente no salen los avisos automáticos de deuda, se le recuerda el día anterior y se avisa al responsable si no cumple.
+- **Inventario → Qué comprar:** según el uso real, los turnos agendados, los lotes que van a vencer, lo ya pedido y lo que tarda en llegar cada insumo (nuevo dato en su ficha). Explica por qué lo pide y arma una orden por proveedor.
+- **Inventario → Órdenes de compra:** pide cualquiera que vea el inventario, aprueba quien tiene el permiso nuevo «Aprobar órdenes de compra» (administrador y gerente), y al recibir entra al stock con lote, vencimiento y precio. Acepta entregas en partes, faltantes y mercadería con problemas.
+- Pruebas: `compromisos-ordenes.test.js` (37), `ui-compromisos-ordenes.js` (14).
+
 ## Presupuestos que el paciente elige y acepta (0077, 25/12/2026)
 - **Desde su celular** (Mi pago) ve las piezas dibujadas, las imágenes que la clínica elija, cada precio, el descuento, el total y las cuotas estimadas. Marca lo que quiere hacerse y confirma con su nombre. El presupuesto queda aceptado solo por eso.
 - **Opciones alternativas:** el mismo número en la columna «Opción» (por ejemplo, implante o puente). Se elige una; la primera es la recomendada.

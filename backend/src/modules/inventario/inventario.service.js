@@ -154,6 +154,7 @@ async function actualizarInsumo(clinicaId, id, datos, usuario) {
   if (!antes) throw new ApiError(404, 'Insumo no encontrado');
   if (datos.nombre !== undefined && !String(datos.nombre).trim()) throw new ApiError(400, 'El nombre no puede quedar vacío');
   if (Number(datos.stockMinimo) < 0) throw new ApiError(400, 'El mínimo no puede ser negativo');
+  if (datos.diasReposicion !== undefined && datos.diasReposicion !== null && datos.diasReposicion !== '' && !(Number.isInteger(Number(datos.diasReposicion)) && Number(datos.diasReposicion) >= 0 && Number(datos.diasReposicion) <= 365)) throw new ApiError(400, 'Los días que tarda en llegar van de 0 a 365');
   await exigirProveedorPropio(clinicaId, datos.proveedorId);
   const despues = await repo.actualizarInsumo(clinicaId, id, datos);
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'editar_insumo', modulo: 'inventario', entidadId: id,

@@ -542,6 +542,7 @@ const DovaFichaOperativa = (() => {
         { id: 'cobros', texto: 'Cobros', visible: puede('pagos.view', 'pagos.create'), render: (c) => cobros(c, pid) },
         { id: 'pres', texto: 'Presupuestos', visible: puede('presupuestos.view'), render: (c) => presupuestos(c, pid) },
         { id: 'planes', texto: 'Planes de pago', visible: puede('planes_pago.manage', 'pagos.view'), render: (c) => planesDePago(c, pid) },
+        { id: 'compromisos', texto: 'Compromisos', visible: puede('cobranza.manage', 'cuenta_corriente.view', 'pagos.create'), render: (c) => DovaCompromisos.enFicha(c, pid) },
         { id: 'facturas', texto: 'Facturas', visible: puede('facturacion.ver', 'facturacion.ver_propias'), render: (c) => DovaFacturacion.panelPaciente(c, pid, navegar) },
       ]);
     });

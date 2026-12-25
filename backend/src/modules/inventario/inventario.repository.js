@@ -111,9 +111,9 @@ async function porVencer(clinicaId, dias) {
 
 async function actualizarInsumo(clinicaId, id, d) {
   const r = await query(`UPDATE insumos SET nombre=COALESCE($3,nombre), categoria=$4, stock_minimo=COALESCE($5,stock_minimo), proveedor_id=$6,
-                           precio_compra=$7, activo=COALESCE($8,activo) WHERE clinica_id=$1 AND id=$2 RETURNING *`,
+                           precio_compra=$7, activo=COALESCE($8,activo), dias_reposicion=COALESCE($9,dias_reposicion) WHERE clinica_id=$1 AND id=$2 RETURNING *`,
   [clinicaId, id, d.nombre || null, d.categoria || null, d.stockMinimo !== undefined && d.stockMinimo !== '' ? Number(d.stockMinimo) : null,
-    d.proveedorId || null, d.precioCompra !== undefined && d.precioCompra !== '' ? Number(d.precioCompra) : null, typeof d.activo === 'boolean' ? d.activo : null]);
+    d.proveedorId || null, d.precioCompra !== undefined && d.precioCompra !== '' ? Number(d.precioCompra) : null, typeof d.activo === 'boolean' ? d.activo : null, d.diasReposicion !== undefined && d.diasReposicion !== '' && d.diasReposicion !== null ? Number(d.diasReposicion) : null]);
   return r.rows[0] || null;
 }
 

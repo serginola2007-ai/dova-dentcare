@@ -19,7 +19,7 @@ const MODULOS = {
   facturacion: { nombre: 'Facturación', desde: 'base', permisos: ['facturacion.anular', 'facturacion.configurar', 'facturacion.crear', 'facturacion.descargar', 'facturacion.editar', 'facturacion.imprimir', 'facturacion.ver', 'facturacion.ver_propias', 'facturacion.ver_reportes'] },
   seguimiento: { nombre: 'Seguimiento de pacientes', desde: 'base', permisos: ['seguimiento.manage', 'seguimiento.view', 'recalls.manage', 'recalls.view', 'tareas.manage'] },
   web_portal: { nombre: 'Página web, reserva online y portal del paciente', desde: 'base', permisos: ['web.configurar', 'web.ver', 'pacientes_revision.manage'] },
-  inventario: { nombre: 'Inventario y proveedores', desde: 'base', permisos: ['inventario.manage', 'inventario.view', 'proveedores.manage'] },
+  inventario: { nombre: 'Inventario y proveedores', desde: 'base', permisos: ['compras.aprobar', 'inventario.manage', 'inventario.view', 'proveedores.manage'] },
   estadisticas: { nombre: 'Estadísticas e indicadores', desde: 'base', permisos: ['kpis.view'] },
   ayuda_tecnica: { nombre: 'Ayuda técnica dentro del sistema', desde: 'base', permisos: ['helpdesk.assign', 'helpdesk.create', 'helpdesk.reply', 'helpdesk.resolve', 'helpdesk.view', 'helpdesk.view_all'] },
   cuentas_cobrar: { nombre: 'Quién debe y desde cuándo', desde: 'completo', permisos: ['cuenta_corriente.view'] },

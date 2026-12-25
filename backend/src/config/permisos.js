@@ -45,6 +45,8 @@ const PERMISOS = [
   { codigo: 'inventario.manage', modulo: 'inventario', descripcion: 'Gestionar stock y movimientos' },
   { codigo: 'proveedores.manage', modulo: 'inventario', descripcion: 'Gestionar proveedores y compras' },
 
+  { codigo: 'compras.aprobar', modulo: 'inventario', descripcion: 'Aprobar, rechazar y cancelar órdenes de compra' },
+
   // Reportes / Auditoría
   { codigo: 'reportes.view', modulo: 'reportes', descripcion: 'Ver reportes' },
   { codigo: 'reportes.export', modulo: 'reportes', descripcion: 'Exportar reportes a PDF, Excel o CSV (queda en la auditoría)' },

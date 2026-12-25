@@ -63,6 +63,7 @@ const SIEMPRE = {
   precios: () => require('../modules/tratamientos/precios').aplicarProgramados(),
   sifen: () => require('../modules/sifen/sifen.service').reintentarPendientes(),
   copias: () => require('./copias').vigilar(),
+  compromisos: () => require('../modules/cobranza/compromisos').avisarVencidos(),
 };
 async function correrTodo() {
   const r = {};
@@ -73,6 +74,7 @@ function iniciar() {
   const MIN = 60 * 1000;
   programar('precios', SIEMPRE.precios, { primera: 15 * 1000, cada: 60 * MIN });
   programar('sifen', SIEMPRE.sifen, { primera: 30 * 1000, cada: 5 * MIN });
+  programar('compromisos', SIEMPRE.compromisos, { primera: 2 * MIN, cada: 60 * MIN });
   programar('copias', SIEMPRE.copias, { primera: 5 * MIN, cada: 6 * 60 * MIN });
   if (process.env.RECORDATORIOS_AUTOMATICOS !== 'false') {
     // Uno detrás del otro: así nunca ocupan más de un par de conexiones de la base.

@@ -26,6 +26,16 @@ router.get('/insumos/:id/movimientos', requirePermiso('inventario.view'), contro
 
 router.post('/compras', requirePermiso('proveedores.manage'), controller.crearCompra);
 
+// Órdenes de compra y qué comprar (ordenes.js).
+const ord = require('./ordenes');
+router.get('/pronostico', requirePermiso('inventario.view'), hk((req) => ord.pronostico(req.clinicaId, req.query)));
+router.get('/ordenes', requirePermiso('inventario.view'), hk((req) => ord.listar(req.clinicaId, req.query)));
+router.get('/ordenes/:id', requirePermiso('inventario.view'), hk((req) => ord.obtener(req.clinicaId, req.params.id)));
+router.post('/ordenes', requirePermiso('inventario.view'), hk((req) => ord.crear(req.clinicaId, req.body || {}, req.usuario)));
+router.put('/ordenes/:id', requirePermiso('inventario.manage', 'proveedores.manage', 'compras.aprobar'), hk((req) => ord.editar(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
+router.post('/ordenes/:id/resolver', requirePermiso('compras.aprobar'), hk((req) => ord.resolver(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
+router.post('/ordenes/:id/recibir', requirePermiso('inventario.manage', 'proveedores.manage'), hk((req) => ord.recibir(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
+
 // Consumo al atender: kit base, insumos de un turno, consumo por mes y kits sugeridos.
 router.get('/kit-base', requirePermiso('inventario.view'), hk((req) => kits.obtenerBase(req.clinicaId)));
 router.put('/kit-base', requirePermiso('inventario.manage'), hk((req) => kits.guardarBase(req.clinicaId, (req.body || {}).items, req.usuario)));

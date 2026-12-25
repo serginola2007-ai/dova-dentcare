@@ -867,3 +867,4 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-pres-elegir label strong { white-space: nowrap; }
 .dova-pres-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
 .dova-pres-versiones section + section { margin-top: 20px; }
+.dova-oc-rec { margin: 4px 0 12px; padding-left: 20px; }

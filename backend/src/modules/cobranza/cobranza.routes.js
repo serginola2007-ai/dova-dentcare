@@ -16,6 +16,11 @@ interno.use(authMiddleware, resolverClinicaMiddleware);
 interno.get('/config', requirePermiso('cobranza.manage'), h((req) => s.configuracion(req.clinicaId)));
 interno.put('/config', requirePermiso('clinica.config.manage'), h((req) => s.guardarConfiguracion(req.clinicaId, req.body, req.usuario)));
 interno.get('/pendientes', requirePermiso('cobranza.manage'), h((req) => s.listar(req.clinicaId, { soloHoy: req.query.soloHoy === '1' })));
+const comp = require('./compromisos');
+const PAGOS = ['cobranza.manage', 'cuenta_corriente.view', 'pagos.create'];
+interno.get('/compromisos', requirePermiso(...PAGOS), h((req) => comp.listar(req.clinicaId, req.query)));
+interno.post('/compromisos', requirePermiso('cobranza.manage', 'pagos.create'), h((req) => comp.crear(req.clinicaId, req.body || {}, req.usuario)));
+interno.post('/compromisos/:id/cancelar', requirePermiso('cobranza.manage', 'pagos.create'), h((req) => comp.cancelar(req.clinicaId, req.params.id, req.body, req.usuario)));
 interno.post('/:tipo/:id/enviar', requirePermiso('cobranza.manage'), h((req) => s.enviarAhora(req.clinicaId, req.params.tipo, req.params.id, req.usuario)));
 interno.post('/:tipo/:id/enlace', requirePermiso('cobranza.manage'), h((req) => s.enlaceManual(req.clinicaId, req.params.tipo, req.params.id, req.usuario)));
 
