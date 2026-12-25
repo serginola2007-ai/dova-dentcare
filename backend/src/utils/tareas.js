@@ -65,6 +65,7 @@ const SIEMPRE = {
   copias: () => require('./copias').vigilar(),
   bandeja: () => require('../modules/bandeja/bandeja.service').avisarSinContestar(),
   compromisos: () => require('../modules/cobranza/compromisos').avisarVencidos(),
+  privacidad: () => require('../modules/privacidad/privacidad.service').vigilar(),
   interesados: () => require('../modules/interesados/interesados.service').avisarProximos(),
 };
 async function correrTodo() {
@@ -79,6 +80,7 @@ function iniciar() {
   programar('bandeja', SIEMPRE.bandeja, { primera: 90 * 1000, cada: 5 * MIN });
   programar('compromisos', SIEMPRE.compromisos, { primera: 2 * MIN, cada: 60 * MIN });
   programar('interesados', SIEMPRE.interesados, { primera: 3 * MIN, cada: 60 * MIN });
+  programar('privacidad', SIEMPRE.privacidad, { primera: 4 * MIN, cada: 12 * 60 * MIN });
   programar('copias', SIEMPRE.copias, { primera: 5 * MIN, cada: 6 * 60 * MIN });
   if (process.env.RECORDATORIOS_AUTOMATICOS !== 'false') {
     // Uno detrás del otro: así nunca ocupan más de un par de conexiones de la base.

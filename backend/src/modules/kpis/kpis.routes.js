@@ -160,10 +160,11 @@ router.get('/exportar-paciente/:pacienteId', requirePermiso('pacientes.export'),
        AND table_name IN (SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='clinica_id')
      ORDER BY table_name`);
   const datos = {};
+  const { COLUMNA_SECRETA, EXCLUIR } = require('../clinica/exportar-todo');
   for (const { table_name: t } of tablas.rows) {
-    if (!/^[a-z_]+$/.test(t)) continue;
+    if (!/^[a-z_]+$/.test(t) || EXCLUIR.has(t) || t === 'ficha_accesos') continue;
     const r = await query(`SELECT * FROM ${t} WHERE clinica_id=$1 AND paciente_id=$2 ORDER BY id`, [c, p]);
-    if (r.rowCount) datos[t] = r.rows.map((row) => { const { firma, firma_paciente, firma_odontologo, ...resto } = row; return { ...resto, ...(firma || firma_paciente || firma_odontologo ? { tiene_firma: true } : {}) }; });
+    if (r.rowCount) datos[t] = r.rows.map((row) => { const { firma, firma_paciente, firma_odontologo, ...resto } = row; for (const k of Object.keys(resto)) if (COLUMNA_SECRETA.test(k)) delete resto[k]; return { ...resto, ...(firma || firma_paciente || firma_odontologo ? { tiene_firma: true } : {}) }; });
   }
   // Tablas hijas sin clinica_id
   if (datos.endodoncias) datos.endo_conductos = (await query('SELECT * FROM endo_conductos WHERE endodoncia_id = ANY($1::int[])', [datos.endodoncias.map((e) => e.id)])).rows;

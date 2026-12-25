@@ -14,6 +14,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Centro de privacidad (0086, 25/12/2026)
+- **Privacidad** (menú Administración; administrador y gerente): pedidos sobre datos personales con su plazo de 30 días (el que promete la página), aviso antes de que venza y respuesta guardada.
+- **Quién abrió cada ficha:** una fila por persona y por día, con el soporte de DOVA identificado.
+- **Datos de una persona:** copia en Excel legible (sin claves ni notas internas), dejar de contactar, y eliminación definitiva **solo si no hay nada que conservar**: si se atendió o pagó, DOVA explica qué impide borrarla.
+- **El paciente, desde Mi cuenta → Mis datos:** apaga los mensajes y hace un pedido, y ve la respuesta.
+- Interesados que no siguieron: se pueden borrar solos después de los meses que elija la clínica (de fábrica, no se borran).
+- **Corregido, seguridad:** el expediente en JSON incluía la clave cifrada de la cuenta web del paciente.
+- **Corregido:** los mensajes «no hay nada» de algunas tablas quedaban apretados en la primera columna.
+- Pruebas: `privacidad.test.js` (21), `ui-privacidad.js` (14).
+
 ## Panel del dueño, calidad clínica y otros costos (0085, 25/12/2026)
 - **Informes → Panel del dueño** (administrador y gerente): el mes hasta hoy contra el mismo tramo del anterior, agenda ocupada, metas, por odontólogo, y **qué conviene mirar** con un botón que lleva a donde se resuelve. Usa los mismos cálculos que las demás pantallas: los números coinciden.
 - **Informes → Calidad clínica:** atenciones sin historia, tratamientos sin consentimiento firmado (se marcan en el catálogo), pacientes sin antecedentes, tratamientos repetidos, molestias después y controles vencidos; con los casos para completarlos y la comparación con el período anterior. Cada odontólogo ve solo lo suyo.

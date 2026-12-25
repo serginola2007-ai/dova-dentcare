@@ -59,6 +59,7 @@ const DovaApp = (() => {
     { grupo: 'administracion', ruta: 'configuracion', label: 'Configuración', permiso: null },
     { grupo: 'administracion', ruta: 'usuarios', label: 'Usuarios', permiso: 'usuarios.manage' },
     { grupo: 'administracion', ruta: 'auditoria', label: 'Historial de cambios', permiso: 'auditoria.view' },
+    { grupo: 'administracion', ruta: 'privacidad', label: 'Privacidad', permiso: 'privacidad.manage', subs: [['pedidos', 'Pedidos'], ['accesos', 'Quién abrió cada ficha'], ['datos', 'Datos de una persona']] },
     { grupo: 'administracion', ruta: 'helpdesk', label: 'Ayuda técnica', permiso: 'helpdesk.view' },
     { grupo: 'administracion', ruta: 'plataforma', label: 'Plataforma', permiso: 'plataforma.manage', subs: [['resumen', 'Resumen'], ['clinicas', 'Clínicas'], ['cobros', 'Cobros del mes'], ['sistema', 'Estado del sistema']] },
   ];

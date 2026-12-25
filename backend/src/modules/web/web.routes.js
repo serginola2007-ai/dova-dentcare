@@ -9,6 +9,7 @@ const { requirePermiso } = require('../../middlewares/rbac.middleware');
 const multer = require('multer');
 const s = require('./web.service');
 const portal = require('./portal.service');
+const privacidad = require('../privacidad/privacidad.service');
 const { ApiError } = require('../../middlewares/error.middleware');
 const { str } = require('../../utils/texto');
 
@@ -102,6 +103,9 @@ cuenta.get('/estado', h((req) => portal.cuenta(req.portal)));
 const pc = require('./portal.clinico');
 const pdf = (fn) => async (req, res, next) => { try { await fn(req.portal, req.params.id, res); } catch (e) { next(e); } };
 cuenta.put('/yo', h((req) => pc.actualizarDatos(req.portal, req.body || {})));
+cuenta.get('/privacidad', h((req) => privacidad.preferencias(req.portal)));
+cuenta.put('/privacidad', h((req) => privacidad.guardarPreferencias(req.portal, req.body || {})));
+cuenta.post('/privacidad/pedidos', h((req) => privacidad.desdePortal(req.portal, req.body || {})));
 cuenta.get('/antecedentes', h((req) => pc.antecedentes(req.portal)));
 cuenta.put('/antecedentes', h((req) => pc.guardarAntecedentes(req.portal, req.body || {})));
 cuenta.get('/clinico', h((req) => pc.clinico(req.portal)));

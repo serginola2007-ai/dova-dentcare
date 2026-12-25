@@ -47,6 +47,7 @@ async function listar(req, res, next) {
 async function obtener(req, res, next) {
   try {
     const paciente = await service.obtener(req.clinicaId, req.params.id);
+    if (req.method === 'GET') require('../privacidad/privacidad.service').anotarAcceso(req, paciente.id);
     res.json(filtrar(req, paciente));
   } catch (err) { next(err); }
 }

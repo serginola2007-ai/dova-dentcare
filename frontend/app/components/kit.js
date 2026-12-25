@@ -108,7 +108,7 @@ const DovaExt = (() => {
 
   // Modal con formulario; onGuardar recibe los datos y debe devolver una promesa.
   function modalForm(titulo, campos, valores, onGuardar, { editando, textoBoton = 'Guardar', ancho, extraHtml = '' } = {}) {
-    modal(titulo, `
+    const caja = modal(titulo, `
       <form class="dova-ext-modal-form">
         ${formHtml(campos, valores || {})}
         ${extraHtml}
@@ -118,7 +118,7 @@ const DovaExt = (() => {
           <button type="submit" class="dova-btn-primary">${esc(textoBoton)}</button>
         </div>
       </form>`, { ancho: ancho || (campos.length > 6 ? 'ancho' : undefined) });
-    const form = document.querySelector('.dova-ext-modal-form');
+    const form = (caja || document).querySelector('.dova-ext-modal-form');
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = form.querySelector('[data-error]');

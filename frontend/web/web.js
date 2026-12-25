@@ -1150,7 +1150,7 @@
   }
 
   async function panelDatos(p) {
-    const [y, ant] = await Promise.all([cuentaApi('/yo'), cuentaApi('/antecedentes')]);
+    const [y, ant, pri] = await Promise.all([cuentaApi('/yo'), cuentaApi('/antecedentes'), cuentaApi('/privacidad')]);
     const fila = (t, v) => `<div><dt>${t}</dt><dd>${esc(v || '—')}</dd></div>`;
     p.innerHTML = `<h2>Mis datos</h2>
       <dl class="mis-datos">${fila('Nombre', `${y.nombre} ${y.apellido}`)}${fila('Cédula', y.ci)}${fila('Nacimiento', y.fecha_nacimiento ? fechaCorta(y.fecha_nacimiento) : '')}</dl>
@@ -1176,7 +1176,25 @@
         <div class="campo-fila"><div class="campo"><label for="c-n1">Nueva contraseña</label><input id="c-n1" name="nueva" type="password" autocomplete="new-password" required /></div>
         <div class="campo"><label for="c-n2">Repetila</label><input id="c-n2" name="nueva2" type="password" autocomplete="new-password" required /></div></div>
         <p class="error" data-error role="alert" hidden></p>
-        <div><button class="boton" type="submit">Cambiar contraseña</button></div></form>`;
+        <div><button class="boton" type="submit">Cambiar contraseña</button></div></form>
+      <form class="formulario" data-f-pri style="margin-top:28px"><h2>Mensajes y privacidad</h2>
+        <label class="casilla"><input type="checkbox" name="recordatorios" ${pri.recordatorios ? 'checked' : ''}/> <span>Quiero que me recuerden mis turnos</span></label>
+        <label class="casilla"><input type="checkbox" name="mensajes" ${pri.mensajes ? 'checked' : ''}/> <span>Pueden escribirme por WhatsApp (cuidados, controles, pagos)</span></label>
+        <div><button class="boton" type="submit">Guardar</button></div></form>
+      <form class="formulario" data-f-ped style="margin-top:28px"><h2>Pedidos sobre mis datos</h2>
+        <p class="ayuda">Podés pedir una copia, una corrección o que se eliminen. Te respondemos dentro de los ${pri.plazo} días. <a href="privacidad.html">Cómo cuidamos tus datos</a>.</p>
+        <div class="campo"><label for="p-tipo">Qué necesitás</label><select id="p-tipo" name="tipo">${Object.entries(pri.tipos).filter(([k]) => k !== 'mensajes').map(([k, t]) => `<option value="${k}">${esc(t.replace(/\bsus\b/, 'mis'))}</option>`).join('')}</select></div>
+        <div class="campo"><label for="p-det">Detalle <span class="opcional">(qué hay que corregir, o lo que quieras aclarar)</span></label><textarea id="p-det" name="detalle" rows="2" maxlength="1000"></textarea></div>
+        <p class="error" data-error role="alert" hidden></p>
+        <div><button class="boton" type="submit">Enviar pedido</button></div>
+        ${pri.pedidos.length ? `<ul class="lista-cuenta lista-simple">${pri.pedidos.map((x) => `<li><span>${esc(fechaCorta(x.creadoEn.slice(0, 10)))}</span><span><strong>${esc(pri.tipos[x.tipo].replace(/\bsus\b/, 'mis'))}</strong> · ${x.estado === 'pendiente' ? `en curso, antes del ${esc(fechaCorta(x.vence))}` : x.estado === 'resuelta' ? 'resuelto' : 'no correspondía'}${x.respuesta ? `<br><span class="ayuda">${esc(x.respuesta)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}</form>`;
+    const fpr = $('[data-f-pri]', p);
+    fpr.addEventListener('submit', async (ev) => { ev.preventDefault(); try { await cuentaApi('/privacidad', { method: 'PUT', body: { mensajes: fpr.mensajes.checked, recordatorios: fpr.recordatorios.checked } }); aviso('Preferencias guardadas'); } catch (e) { aviso(e.message); } });
+    const fpe = $('[data-f-ped]', p);
+    fpe.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); const err = $('[data-error]', fpe); err.hidden = true; const b = $('button[type=submit]', fpe); b.disabled = true;
+      try { await cuentaApi('/privacidad/pedidos', { method: 'POST', body: { tipo: fpe.tipo.value, detalle: fpe.detalle.value } }); aviso('Pedido enviado'); await panelDatos(p); } catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; }
+    });
     const fd = $('[data-f-datos]', p);
     fd.addEventListener('submit', async (ev) => {
       ev.preventDefault(); const err = $('[data-error]', fd); err.hidden = true;

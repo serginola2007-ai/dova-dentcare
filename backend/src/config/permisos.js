@@ -56,6 +56,7 @@ const PERMISOS = [
   { codigo: 'usuarios.manage', modulo: 'administracion', descripcion: 'Crear/editar usuarios y permisos' },
   { codigo: 'roles.manage', modulo: 'administracion', descripcion: 'Gestionar roles' },
   { codigo: 'clinica.config.manage', modulo: 'administracion', descripcion: 'Editar configuración/branding de la clínica' },
+  { codigo: 'privacidad.manage', modulo: 'administracion', descripcion: 'Atender pedidos sobre datos personales y ver quién abrió cada ficha' },
   { codigo: 'backup.manage', modulo: 'administracion', descripcion: 'Descargar todos los datos de la clínica (Excel)' },
 
   // WhatsApp / Seguimiento

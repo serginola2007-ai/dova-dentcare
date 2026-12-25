@@ -461,3 +461,5 @@ input[type=file] { padding: 10px; background: var(--porcelana); }
 .seguis-dolor .nps-n:has(:checked), .seguis-op label:has(:checked) { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
 .seguis-dolor .nps-n:has(:focus-visible), .seguis-op label:has(:focus-visible) { outline: 3px solid var(--tinta); outline-offset: 2px; }
 .seguis + .campo { margin-top: 20px; }
+.casilla { display: flex; gap: 10px; align-items: flex-start; min-height: 32px; }
+.formulario .casilla input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; flex: none; align-self: flex-start; accent-color: var(--cobalto); }

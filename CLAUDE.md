@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0085 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0086 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -369,3 +369,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Panel del dueño, calidad y costos (0085, 25/12/2026)
 - `reportes/propietario.js`: nada se calcula dos veces; un aviso nuevo se suma en `avisos` con `ruta` y `sub`. `reportes/calidad.js`: una medida = una consulta que devuelve una fila por caso con `mal`; quien no tiene `rentabilidad.view` ve solo lo suyo.
 - `rentabilidad`: siempre calcula toda la clínica y después filtra (los costos por mes se reparten entre todos). Insumos = `sesion_materiales` + `consumos_turno` neto. En `tablaCrud`, `alGuardar` REEMPLAZA la recarga: hay que volver a dibujar la tabla.
+
+## Privacidad (0086, 25/12/2026)
+- `modules/privacidad/`: `anotarAcceso` se llama en `GET /pacientes/:id` (sin frenar). Tabla nueva con `paciente_id`: decidir si va en la copia (`INTERNAS` si no), si obliga a conservar (`CONSERVAR`) y qué hace al borrar la ficha. Una exportación nueva filtra SIEMPRE con `COLUMNA_SECRETA`.
+- No usar la clase `dova-ext-modal-form` fuera de un cuadro. El plazo de 30 días está en `PLAZO` y en `web/privacidad.html`: cambian juntos.
