@@ -1,6 +1,6 @@
 /* global document, DovaApp */
 // Pantallas del cobro online: "Pagar ahora" en Mi pago (paciente) y Finanzas → Cobro online (clínica).
-// Requiere el servidor con la pasarela falsa configurada (PAGOPAR_API_URL=http://localhost:4700).
+// Requiere el servidor con la pasarela falsa configurada (PAGOPAR_API_URL=http://localhost:4700) y WEB_CLINICA_ID=1.
 const os = require('os');
 const crypto = require('crypto');
 const http = require('http');

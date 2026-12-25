@@ -1,7 +1,7 @@
 /* global DOVA, DovaApp */
 /* Pantallas: pedido de ayuda (ver, tomar, responder, resolver), nueva contraseña de un usuario y manuales por rol.
-   Uso: DOVA_URL, PLAYWRIGHT_MODULE, CHROMIUM_PATH, SLUG, USUARIO (gerente), CLAVE, USUARIO_SOPORTE, USUARIO_CAMBIO (se le cambia la clave). */
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+   Uso: DOVA_URL, DATABASE_URL, PLAYWRIGHT_MODULE, CHROMIUM_PATH, SLUG, USUARIO (gerente), CLAVE, USUARIO_SOPORTE, USUARIO_CAMBIO (se le cambia la clave). */
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright'); const { Client } = require('pg');
 const URL = process.env.DOVA_URL || 'http://localhost:4500'; const SLUG = process.env.SLUG || 'san-roque'; const CLAVE = process.env.CLAVE || 'admin';
 let ok = 0; let mal = 0; const t = (n, c, x = '') => { c ? ok++ : mal++; console.log(`${c ? 'OK ' : 'MAL'} ${n}${c ? '' : ` ${x}`}`); };
 (async () => {
@@ -29,9 +29,15 @@ let ok = 0; let mal = 0; const t = (n, c, x = '') => { c ? ok++ : mal++; console
   t('el gerente no puede cambiar la clave de un administrador', await fila('m_admin').locator('[data-clave-usuario]').count() === 0);
   t('ni la propia desde ahí', await fila('m_gerente').locator('[data-clave-usuario]').count() === 0);
   const cambio = process.env.USUARIO_CAMBIO || 'm_helpdesk';
+  // La clave se cambia de verdad: se guarda la anterior y se repone, para que la prueba se pueda repetir.
+  const db = new Client({ connectionString: process.env.DATABASE_URL }); await db.connect();
+  const previo = (await db.query('SELECT u.id, u.password_hash h, u.debe_cambiar_clave d FROM usuarios u JOIN clinicas c ON c.id=u.clinica_id WHERE u.username=$1 AND c.slug=$2', [cambio, SLUG])).rows[0];
+  const reponer = async () => { await db.query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=$3 WHERE id=$1', [previo.id, previo.h, previo.d]); await db.end(); };
+  try {
   await fila(cambio).locator('[data-clave-usuario]').click(); await g.fill('#cu-clave', 'Temporal.2026x'); await caja(g).locator('button[type=submit]').click(); await g.waitForTimeout(1200);
   t('guarda la contraseña temporal', await g.locator('.dova-modal-box').count() === 0);
   const n = await entrar(cambio, 'Temporal.2026x'); t('la persona entra y tiene que cambiarla', /contraseña/i.test(await n.locator('body').innerText()) && await n.locator('#menu-root [data-ruta]').count() === 0);
+  } finally { await reponer(); }
   const m = await entrar(process.env.USUARIO_RECEPCION || 'm_recepcion'); await ir(m, 'configuracion'); await m.waitForTimeout(1200);
   const links = await m.locator('#cfg-guias a').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
   t('seis manuales, el propio primero', links.length === 6 && /manual-recepcion/.test(links[0]), links.join());

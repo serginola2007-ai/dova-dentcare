@@ -38,6 +38,13 @@ const pedir = async (m, ruta, { slug, body, cookie } = {}) => {
     if (esencial) P('Plan sin página web: no disponible', (await pedir('GET', '/publico/info', { slug: esencial.slug })).s === 503);
     await db.query('UPDATE clinicas SET activa=false WHERE id=$1', [B.id]);
     P('Clínica suspendida: sin página', (await pedir('GET', '/publico/info', { slug: B.slug })).s === 404); await db.query('UPDATE clinicas SET activa=true WHERE id=$1', [B.id]);
+    // ---------- vista previa al compartir ----------
+    await db.query('UPDATE web_config SET titulo=$2 WHERE clinica_id=$1', [A.id, `Sonrisa "Ñu" <b> & Cía $& ${suf}`]);
+    const prev = await (await fetch(`${URL}/c/${A.slug}/`)).text(); const priv = await (await fetch(`${URL}/c/${A.slug}/mi-pago.html`)).text();
+    P('El enlace compartido muestra el nombre, escapado', prev.includes(`<title data-nombre-listo>Sonrisa &quot;Ñu&quot; &lt;b&gt; &amp; Cía $&amp; ${suf} — Clínica odontológica</title>`) && /og:title/.test(prev) && !/noindex/.test(prev), prev.slice(0, 600));
+    P('Las páginas privadas no se indexan', /name="robots" content="noindex"/.test(priv));
+    P('Clínica inventada: 404 también en la página', (await fetch(`${URL}/c/no-existe-xyz/`)).status === 404);
+    await db.query('UPDATE web_config SET titulo=$2 WHERE clinica_id=$1', [A.id, `Web A ${suf}`]);
     // ---------- QR ----------
     const qr = async (c) => (await fetch(`${URL}/api/web/publico/qr?clinica=${c.slug}`)).text();
     P('El QR de pago es el de cada clínica', /qr-A/.test(await qr(A)) && /qr-B/.test(await qr(B)));

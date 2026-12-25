@@ -160,7 +160,7 @@
 
   function pintarDatos() {
     const pagina = document.title.trim();
-    document.title = pagina && pagina !== 'Clínica odontológica' ? `${pagina} — ${info.nombre}` : `${info.nombre} — Clínica odontológica`;
+    if (!$('title[data-nombre-listo]')) document.title = pagina && pagina !== 'Clínica odontológica' ? `${pagina} — ${info.nombre}` : `${info.nombre} — Clínica odontológica`;
     $$('[data-nombre]').forEach((e) => { e.textContent = info.nombre; });
     $('[data-marca]').textContent = info.nombre;
     if (info.eslogan && hay('[data-eslogan]')) $('[data-eslogan]').textContent = info.eslogan;

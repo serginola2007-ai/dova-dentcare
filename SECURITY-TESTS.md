@@ -67,6 +67,26 @@ Notas para correrlas:
 | **Bloqueo de pantalla** | `sesiones-bloqueo.test.js`: 423 en la API y en la renovación; desbloqueo sin CSRF (403), sin cookie (401), cookie rotada (401); 5 fallos cierran la sesión y avisan. `ui-seguridad-cuenta.js`: recargar no lo saltea, sin pedidos con el candado, bloqueo real a los 15 min (reloj adelantado), no antes. |
 | **Intrusión desde afuera (sin credenciales)** | `intrusion-externa.test.js`: archivos del servidor (25 rutas con `../` codificado), API sin sesión, tokens falsificados y cookies inventadas, inyección SQL y de objetos en el ingreso del personal y del portal, JSON roto/anidado/enorme, fuerza bruta, relleno de credenciales, enumeración de usuarios por mensaje y por tiempo, CORS, `TRACE` y cabeceras. |
 
+## Resultados de la 4.ª ronda (24 de diciembre de 2026)
+
+Servidor local, base de prueba, después de dar página propia a cada clínica.
+
+| Prueba | Resultado |
+|---|---|
+| `barrido-rutas.js` | 657 rutas; 2 avisos esperados (`/api/soporte/estado` y `/salir`) |
+| `idor-clinicas.js` | ninguna tabla de la otra clínica cambió |
+| `inyeccion-fk.js` | terminó sin error |
+| `integridad-clinicas.js` | 222 relaciones; 3 cruzadas, todas acciones del dueño de DOVA sobre sus clientes |
+| `multiclinica.test.js` | 23/23 |
+| `permisos-por-rol.test.js` | 65/65 |
+| `vinculo-odontologo.test.js` | 14/14 |
+| `eliminar-usuario.test.js` | 15/15 |
+| `sesiones-bloqueo.test.js` | 28/28 |
+| `auditoria2.test.js` | 74/74 |
+| `endurecimiento.test.js` | 64/64 con `NODE_ENV=production` |
+
+Hallazgo corregido: con más de una clínica, los datos para transferir, el QR de pago, el correo de «Recibimos tu pago» y la reserva desde un control salían de la primera clínica. Lo cubre `tests/web-clinicas.test.js`.
+
 ## Resultados de la 3.ª ronda (11 de octubre de 2026)
 
 Servidor local, `NODE_ENV=production`, aplicación conectada como **`dova_app`**, migraciones 0043 y 0044 aplicadas.

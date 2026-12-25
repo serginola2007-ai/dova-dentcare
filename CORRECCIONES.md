@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Enlace de la clínica con su nombre y manuales al día (24/12/2026)
+- Al compartir la página de una clínica (`/c/<código>/`), la vista previa y los buscadores muestran el nombre y el eslogan de esa clínica (`modules/web/web.compartir.js`). Las páginas de una persona (mi turno, mi pago, mi cuenta…) llevan `noindex`. Un código que no existe responde 404.
+- Manuales por rol regenerados con las pantallas nuevas.
+- Batería de seguridad repetida: ver `SECURITY-TESTS.md`.
+- `tests/ui-ayuda-usuarios.js` repone la contraseña que cambia: antes solo pasaba la primera vez.
+- Pruebas: `tests/web-clinicas.test.js` (28).
+
 ## Página propia para cada clínica y primer día (24/12/2026)
 - **Cada clínica tiene su página web y su portal** en `/c/<código>/`. Antes una instalación atendía una sola: con dos clínicas, los datos para transferir, el QR de pago, el correo de «Recibimos tu pago» y la reserva de controles salían de la primera. Ahora todo sale de la clínica del paciente, y una cuenta de una clínica no sirve en otra.
 - Los mensajes a pacientes (turno, pago, control, encuesta, indicaciones) llevan la dirección de su clínica. `/web/` sin código solo funciona si hay una única clínica o `WEB_CLINICA_ID`.

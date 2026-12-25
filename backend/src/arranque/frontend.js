@@ -20,6 +20,15 @@ function servirFrontend(app) {
     });
     // Página propia de cada clínica: /c/<código>/ son los mismos archivos de /web/ (web.js toma el código de la dirección).
     app.get(/^\/c\/([a-z0-9][a-z0-9-]*)$/i, (req, res) => res.redirect(301, `/c/${req.params[0].toLowerCase()}/`));
+    // El HTML sale con el nombre de la clínica: así se ve bien al compartir el enlace por WhatsApp y en los buscadores.
+    app.get(/^\/c\/([a-z0-9][a-z0-9-]*)\/([a-z-]+\.html)?$/, async (req, res, next) => {
+      try {
+        const archivo = path.join(carpetaFrontend, 'web', req.params[1] || 'index.html');
+        if (!fs.existsSync(archivo)) return next();
+        const { html, encontrada } = await require('../modules/web/web.compartir').conNombre(await fs.promises.readFile(archivo, 'utf8'), req.params[0], req.params[1] || '');
+        return res.status(encontrada ? 200 : 404).type('html').set('Cache-Control', 'no-cache').send(html);
+      } catch (e) { return next(e); }
+    });
     app.use(/^\/c\/[a-z0-9][a-z0-9-]*(?=\/)/, express.static(path.join(carpetaFrontend, 'web'), {
       index: 'index.html', redirect: false,
       setHeaders: (res, archivo) => res.setHeader('Cache-Control', archivo.endsWith('.html') ? 'no-cache' : 'public, max-age=300'),

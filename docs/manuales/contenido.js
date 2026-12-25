@@ -76,7 +76,7 @@ const plataRec = (r) => [
   ], nota: 'Si se cobró con la caja cerrada, esos cobros se suman al abrirla.' },
   { t: 'Cobrar a un paciente', img: `${r}-cobro`, chica: 1, pie: 'Registrar un cobro.', pasos: [
     'En la ficha, entrá en **Pagos y presupuestos** y tocá **+ Registrar cobro**.',
-    'Escribí el monto y elegí el medio de pago.',
+    'DOVA propone lo que el paciente debe hoy. Dejalo o escribí otro monto, y elegí el medio de pago.',
     'Si paga una cuota, elegila en **Aplicar a una cuota**: queda marcada como pagada.',
     'Dejá tildado **Generar factura** si corresponde y completá RUC y razón social si los pide.',
     'Tocá **Registrar cobro**. El **Recibo PDF** queda disponible en la lista de cobros.',
@@ -165,7 +165,7 @@ const gestion = (r) => [
     ['Soporte técnico', 'Los pedidos de ayuda del equipo. No ve pacientes.'],
   ], nota: 'En **Editar permisos** se ajusta un rol completo. Para una sola persona, usá **Permisos** en su fila. Con **+ Nuevo rol** se crea uno a medida.' },
   { t: 'Tratamientos y precios', img: `${r}-catalogo`, pie: 'Tratamientos → Tratamientos y precios.', pasos: [
-    'Con **+ Nuevo tratamiento** se carga nombre, categoría, precio y duración. Con **Importar desde Excel** se suben todos juntos.',
+    'Para empezar, tocá **Lista sugerida**: trae los tratamientos más comunes y solo hay que escribir el precio de los que hacen. Si ya tenés tu lista, usá **Importar desde Excel**; para uno suelto, **+ Nuevo tratamiento**.',
     'Para un aumento general, tocá **Actualizar precios**: elegí porcentaje o monto, a qué categoría, el redondeo y si es ahora o desde una fecha.',
     'Antes de aplicar se ven los precios nuevos uno por uno. Desde **Historial de precios** se puede deshacer.',
   ], nota: 'Los presupuestos y cuotas ya hechos conservan su precio.' },
@@ -185,7 +185,7 @@ const gestion = (r) => [
   { t: 'Informes', img: `${r}-informes`, pie: 'Informes → Del mes.', p: 'Resumen del día, la semana, el mes o el año, comparado con el período anterior: cobrado, facturado, atendidos, ausencias y tratamientos más realizados. Se imprime o se descarga. En **Estadísticas** hay más indicadores.' },
   { t: 'Cerrar meses', img: `${r}-cierre`, pie: 'Finanzas → Cerrar meses.', p: 'Al cerrar un mes, nadie puede cambiar cobros ni ajustes de esas fechas. Hacelo cuando el contador ya tiene los números. En la misma pantalla se decide si el tratamiento atendido se carga solo a la cuenta del paciente.' },
   { t: 'Datos de facturación', img: `${r}-faccfg`, pie: 'Facturación → Configuración.', p: 'Acá se cargan RUC, razón social, timbrado, numeración, logo y métodos de pago. También la factura electrónica (SIFEN): hace falta el certificado digital y el código de seguridad de la DNIT. Anular facturas y hacer notas de crédito se hace desde el detalle de cada factura.', ojo: 'Mientras no se active la factura electrónica, lo que emite DOVA es un comprobante interno y no reemplaza a la factura legal.' },
-  { t: 'Página web de la clínica', img: `${r}-webcfg`, pie: 'Página web → Configurar la página.', p: 'Se elige si los pacientes pueden reservar solos, con qué horarios y con cuánta anticipación, y los textos y fotos que se muestran.' },
+  { t: 'Página web de la clínica', img: `${r}-webcfg`, pie: 'Página web → Configurar la página.', p: 'Cada clínica tiene su propia dirección, que figura arriba en esta sección: es la que se comparte con los pacientes. Acá se elige si pueden reservar solos, con qué horarios y con cuánta anticipación, y los textos y fotos que se muestran.' },
   { t: 'Mensajes automáticos', img: `${r}-cfg-mensajes`, pie: 'Configuración → Mensajes automáticos.', p: 'Se enciende uno por uno: turnos liberados, controles, encuesta después de la atención e indicaciones. Cada uno muestra el texto que recibe el paciente. Necesitan WhatsApp Business conectado; sin eso, los mensajes se mandan a mano con un toque.' },
   { t: 'Resumen del día', img: `${r}-cfg-resumen`, pie: 'Configuración → Resumen del día.', p: 'Al terminar la jornada, DOVA puede mandarte por correo o WhatsApp lo cobrado, los atendidos, las ausencias y lo que quedó pendiente. Con **Ver el de hoy** se prueba antes de activarlo.' },
   { t: 'Historial de cambios', img: `${r}-auditoria`, pie: 'Historial de cambios.', p: 'Registra quién hizo qué y cuándo: ingresos, cobros, anulaciones, cambios de precio y de permisos. No se puede borrar ni editar. Sirve para aclarar una diferencia o revisar un acceso.' },
@@ -294,7 +294,7 @@ module.exports = {
       { t: 'Los pasos, en orden', p: 'Inicio muestra esta lista y marca sola lo que ya está completo.', pasos: [
         '**Datos de la clínica**: dirección, teléfono y horario, en Configuración.',
         '**Odontólogos y su horario**, en Tratamientos → Odontólogos.',
-        '**Tratamientos y precios**, con Importar desde Excel si ya tenés la lista.',
+        '**Tratamientos y precios**, con Lista sugerida o con Importar desde Excel si ya tenés la tuya.',
         '**Sillones**, en Clínica → Sillones y días bloqueados.',
         '**Usuarios del personal**, uno por persona.',
         '**Datos de facturación**: RUC y razón social.',
