@@ -15,6 +15,7 @@ const auditoria = require('../../utils/auditoria');
 
 // Tablas que no son datos de la clínica sino del funcionamiento del sistema.
 const EXCLUIR = new Set([
+  'api_claves', 'api_registros',
   'sesiones', 'login_intentos', 'push_suscripciones', 'seed_historial', 'pgmigrations',
   'cobranza_enlaces', 'avisos_enlaces', 'turno_enlaces', 'web_codigos', 'refresh_tokens', 'limites_pedidos',
 ]);

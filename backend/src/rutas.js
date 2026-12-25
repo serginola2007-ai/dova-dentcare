@@ -56,6 +56,8 @@ const RUTAS = [
   ['/api/bandeja', './modules/bandeja/bandeja.routes'],
   ['/api/cobranza', './modules/cobranza/cobranza.routes', 'interno'],
   ['/api/mensajes', './modules/mensajes/mensajes.routes', 'interno'],
+  ['/api/publica', './modules/api-publica/api.publica', 'router'],
+  ['/api/api-claves', './modules/api-publica/claves.routes', 'router'],
   ['/api/automatizaciones', './modules/automatizaciones/automatizaciones.routes'],
   ['/api/capacitacion', './modules/capacitacion/capacitacion.routes', 'router'],
   ['/api/privacidad', './modules/privacidad/privacidad.routes'],

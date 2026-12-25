@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API para integraciones — DOVA</title>
+  <meta name="description" content="Cómo conectar otro sistema con DOVA: claves, permisos, límites y operaciones." />
+  <meta name="theme-color" content="#24292C" />
+  <link rel="icon" type="image/png" href="/iconos/favicon-32.png" />
+  <link rel="stylesheet" href="/dova/dova.css" />
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <header class="cab">
+    <a class="marca" href="/dova/" aria-label="DOVA, inicio"><img class="marca-palabra" src="/iconos/logo-palabra.svg" alt="DOVA" width="92" height="34" /></a>
+    <div class="cab-acciones"><a class="btn btn-linea" href="/mecanico/">Ingresar</a></div>
+  </header>
+  <main id="contenido" class="legal api-doc">
+    <p class="etiqueta">Versión 1</p>
+    <h1>API para integraciones</h1>
+    <p>Permite que otro sistema lea o cargue datos de una clínica en DOVA. No comparte datos clínicos.</p>
+
+    <h2>Empezar</h2>
+    <p>La clínica crea la clave en Integraciones, elige qué puede hacer y la muestra una sola vez. Va en cada pedido:</p>
+    <pre><code>curl <span data-base>https://…</span>/api/publica/v1/clinica \
+  -H "Authorization: Bearer dova_…"</code></pre>
+    <p>La clave se usa de servidor a servidor. No la pongas en una página web ni en una aplicación de celular: cualquiera podría copiarla.</p>
+
+    <h2>Cómo responde</h2>
+    <ul>
+      <li>Todo es JSON en UTF-8. Las fechas van como AAAA-MM-DD, las horas como HH:MM en hora de Paraguay, y los montos en guaraníes.</li>
+      <li>Las listas traen <code>datos</code> y <code>siguiente</code>. Para la página que sigue, mandá ese valor en <code>despues_de</code>. Cuando es <code>null</code>, terminó.</li>
+      <li>Un dato que no existe en la operación se rechaza: así un error de tipeo no pasa inadvertido.</li>
+      <li>Al guardar, mandá <code>Idempotency-Key</code> con un valor único. Si se corta la conexión, repetí el pedido con el mismo valor: no se guarda dos veces.</li>
+    </ul>
+    <h2>Errores y límites</h2>
+    <p>El motivo está en <code>error.message</code>.</p>
+    <ul>
+      <li><strong>400</strong> un dato no es válido. <strong>401</strong> la clave no sirve. <strong>403</strong> falta un permiso. <strong>404</strong> no existe. <strong>409</strong> choca con algo ya cargado, como un horario ocupado.</li>
+      <li><strong>429</strong> demasiados pedidos: esperá los segundos que indica <code>Retry-After</code>. El límite de la clave viene en <code>RateLimit-Limit</code> y lo que queda en <code>RateLimit-Remaining</code>.</li>
+    </ul>
+    <h2>Versiones</h2>
+    <p>En la versión 1 se pueden sumar operaciones y campos; tu sistema tiene que ignorar los que no conozca. Quitar o cambiar uno sería una versión 2, con otra dirección, y la 1 seguiría funcionando.</p>
+
+    <h2>Permisos</h2>
+    <dl id="api-permisos" class="api-permisos"></dl>
+    <h2>Operaciones</h2>
+    <p>También en formato OpenAPI: <a href="/api/publica/v1/openapi.json">openapi.json</a>.</p>
+    <div id="api-operaciones" aria-live="polite"><p>Cargando…</p></div>
+  </main>
+  <script src="/dova/api.js"></script>
+</body>
+</html>

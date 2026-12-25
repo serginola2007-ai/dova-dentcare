@@ -7,7 +7,7 @@
    - Pantallas, scripts y estilos: primero la red (siempre la versión
      nueva); si no hay conexión, la copia guardada.
    - Lo que viene de otros sitios (fuentes de Google) no se intercepta. */
-const VERSION = 'dova-v130';
+const VERSION = 'dova-v131';
 const PRECARGA = [
   '/mecanico/',
   '/app/styles/base.css',
@@ -67,7 +67,7 @@ const PRECARGA = [
   '/app/pages/plataforma.js',
   '/app/pages/ortodoncia.js',
   '/app/pages/ordenes-compra.js',
-  '/app/pages/whatsapp.js', '/app/pages/interesados.js', '/app/pages/privacidad.js', '/app/components/recorridos.js', '/app/pages/automatizaciones.js',
+  '/app/pages/whatsapp.js', '/app/pages/interesados.js', '/app/pages/privacidad.js', '/app/components/recorridos.js', '/app/pages/automatizaciones.js', '/app/pages/integraciones.js',
   '/app/pages/avisos.js',
   '/app/core/pwa.js',
   '/app/components/seguridad-cuenta.js',

@@ -30,6 +30,7 @@ const MODULOS = {
   automatizaciones: { nombre: 'Automatizaciones: reglas propias de la clínica', desde: 'completo', permisos: ['automatizaciones.manage'] },
   ortodoncia: { nombre: 'Ortodoncia', desde: 'completo', permisos: ['ortodoncia.manage', 'ortodoncia.view'] },
   cobro_online: { nombre: 'Cobro online', desde: 'completo', permisos: ['cobro_online.manage'] },
+  api: { nombre: 'Integraciones: conectar otros sistemas (API)', desde: 'premium', permisos: ['api.manage'] },
   sedes: { nombre: 'Varias sedes', desde: 'premium', permisos: [] },
 };
 const PERMISO_A_MODULO = {};

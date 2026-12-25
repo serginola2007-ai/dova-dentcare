@@ -198,3 +198,20 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* Logo: la palabra «dova» con la o abierta (/iconos/logo-palabra.svg) */
 .marca-palabra { display: block; height: 30px; width: auto; }
+
+/* Documentación de la API */
+.api-doc pre { overflow-x: auto; padding: 14px 16px; border-radius: 6px; background: #24292C; color: #F1F3F3; font-size: 14px; }
+.api-doc code { font-family: Consolas, 'SFMono-Regular', Menlo, monospace; font-size: .92em; }
+.api-permisos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; }
+.api-permisos dd { margin: 0; }
+.api-op { border-top: 1px solid #D5D9DA; padding: 4px 0; }
+.api-op summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 12px 0; cursor: pointer; }
+.api-op summary:focus-visible { outline: 2px solid #3E7C62; outline-offset: 2px; }
+.api-op code { overflow-wrap: anywhere; }
+.api-met { min-width: 46px; font-weight: 700; font-size: 13px; color: #2F6650; }
+.api-post { color: #7A4B00; }
+.api-op h4 { margin: 16px 0 6px; }
+.api-tabla { overflow-x: auto; margin-bottom: 12px; }
+.api-tabla table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.api-tabla th, .api-tabla td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #E3E6E6; }
+@media (max-width: 640px) { .api-permisos { grid-template-columns: 1fr; gap: 2px; } .api-permisos dd { margin-bottom: 10px; } }

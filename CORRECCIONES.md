@@ -14,6 +14,15 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## API para integraciones (0089, 25/12/2026)
+
+- **Nuevo:** `/api/publica/v1`, para conectar otros sistemas. 14 operaciones: tratamientos, profesionales, pacientes (datos de contacto), horarios libres, turnos (reservar, confirmar, cancelar), cobros e interesados. **Nunca entrega datos clínicos.**
+- Menú «Integraciones» (permiso `api.manage`, plan Premium): cada sistema tiene su clave, con permisos, vencimiento y pedidos por minuto. La clave se ve una sola vez; en la base queda su huella. Darla de baja corta en el momento. Crear una avisa a los administradores, y el soporte de DOVA no puede crearlas.
+- Registro de 90 días por pedido (operación, resultado, demora, IP), sin los datos que viajaron. Lo que carga un sistema queda en el historial como «API: nombre».
+- `Idempotency-Key` para que un reintento no guarde dos veces. Límite por clave y freno a quien prueba claves.
+- Documentación en `/dova/api.html` y `openapi.json`: salen del mismo código que atiende los pedidos.
+- Migración 0089: `api_claves` y `api_registros`. Pruebas: `api-publica.test.js` (39), `ui-integraciones.js` (14).
+
 ## Automatizaciones configurables (0088, 25/12/2026)
 
 - **Nuevo:** menú «Automatizaciones» (permiso `automatizaciones.manage`: administrador y gerente; plan Completo). Reglas «cuándo → solo si → hacer»: 11 disparadores (falta, turno atendido o cancelado, paciente nuevo o que no vuelve, presupuesto sin respuesta o aceptado, cuota vencida, interesado nuevo, laboratorio atrasado, insumo en el mínimo), condiciones, días de espera, y tres acciones: crear una tarea, avisar a una persona o un rol, y mandar un correo al paciente.
