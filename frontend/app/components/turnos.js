@@ -147,7 +147,10 @@ const DovaTurnos = (() => {
       form.insertAdjacentHTML('afterbegin', campoPacienteHtml());
       activarBuscadorPaciente(form);
       if (fijo.pacienteId) fijarPaciente(form, fijo.pacienteId, fijo.pacienteNombre);
+      if (fijo.tratamientoId) form.querySelector('[name="tratamientoId"]').value = String(fijo.tratamientoId);
+      if (fijo.duracion) form.querySelector('[name="duracionMinutos"]').value = fijo.duracion;
     }
+    if (!turno && window.DovaAgendaInteligente) DovaAgendaInteligente.enFormulario(form);
     let revisarDisponibles = () => {};
     if (soloDisponibles) revisarDisponibles = activarDisponibles(form, v.odontologoId);
     // Al elegir tratamiento, propone su duración.

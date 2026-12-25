@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Agenda: sugerencias, huecos y posibles faltas (0080, 25/12/2026)
+- **«Sugerir horarios»** en el turno nuevo: hasta 6 opciones que respetan horario, descansos, bloqueos, sillones y minutos entre pacientes, y prefieren las que completan un hueco, al profesional que ya lo atiende y la especialidad. Dice el motivo de cada una.
+- **Agenda → Llenar y confirmar:** a quién conviene llamar porque podría faltar (con las razones) y los huecos de los próximos días con a quién ofrecérselos: lista de espera según su preferencia, tratamientos sin turno y controles vencidos.
+- La pantalla **comprueba si las señales aciertan** en esa clínica con los últimos 90 días, y avisa si no. Los puntos de cada señal se ajustan.
+- Son propuestas: ningún turno se mueve, cancela ni rechaza solo.
+- Pruebas: `agenda-inteligente.test.js` (20; reserva de verdad cada horario sugerido), `ui-agenda-inteligente.js` (10).
+
 ## Bandeja de WhatsApp (0079, 25/12/2026)
 - **Movimientos → WhatsApp:** los mensajes de los pacientes llegan a DOVA y se contestan desde ahí. Reconoce al paciente por su teléfono, sugiere el tema (turno, pago, urgencia…), permite asignar, dejar pendiente, cerrar, crear una tarea y ver fotos, audios y documentos.
 - **Que nadie quede sin respuesta:** vista «Sin contestar», aviso a los minutos que elija la clínica y respuesta automática opcional fuera de horario (una vez por conversación; no cuenta como contestada). Si dos personas responden a la vez, avisa a la segunda.

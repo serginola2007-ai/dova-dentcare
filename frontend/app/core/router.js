@@ -28,7 +28,7 @@ const DovaApp = (() => {
   const GRUPOS = [['movimientos', 'Movimientos'], ['reportes', 'Reportes'], ['administracion', 'Administración']];
   const MENU = [
     // Movimientos: el trabajo del día. (Inicio no va en el menú: queda siempre de fondo.)
-    { grupo: 'movimientos', ruta: 'agenda', label: 'Agenda', permiso: 'agenda.view', subs: [['dia', 'Turnos'], ['espera', 'Lista de espera', 'lista_espera.manage']] },
+    { grupo: 'movimientos', ruta: 'agenda', label: 'Agenda', permiso: 'agenda.view', subs: [['dia', 'Turnos'], ['huecos', 'Llenar y confirmar', 'agenda.edit'], ['espera', 'Lista de espera', 'lista_espera.manage']] },
     { grupo: 'movimientos', ruta: 'presupuestos', label: 'Presupuestos', permiso: 'presupuestos.view' },
     { grupo: 'movimientos', ruta: 'caja', label: 'Caja', permiso: ['caja.view', 'caja.manage'], subs: [['hoy', 'Caja del día'], ['hist', 'Cierres anteriores']] },
     { grupo: 'movimientos', ruta: 'facturacion', label: 'Facturación', permiso: ['facturacion.ver', 'facturacion.ver_propias', 'facturacion.crear', 'facturacion.configurar', 'facturacion.ver_reportes'],

@@ -900,3 +900,10 @@ a.dova-btn-link[download] { text-decoration: underline; }
   .wab { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; } .wab-lista { border-right: 0; } .wab-lista ul { overflow: visible; }
   .wab-charla { display: none; } .wab.abierta .wab-lista { display: none; } .wab.abierta .wab-charla { display: flex; } .wab-volver { display: inline; } .wab-mensajes { max-height: 48vh; }
 }
+/* Sugerencias de horario y huecos */
+.dova-sug { margin: 0 0 14px; } .dova-sug-cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .dova-sug-cab select { width: auto; }
+.dova-sug-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+.dova-sug-lista button { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--white); color: var(--ink); font: inherit; cursor: pointer; }
+.dova-sug-lista button:hover { background: var(--mec-hover); } .dova-sug-lista button[aria-pressed="true"] { border-color: var(--mec-primario); background: var(--mec-activo); }
+.dova-sug-lista small { color: var(--ink-soft); }
+.dova-hueco-c { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; } .dova-hueco-c + .dova-hueco-c { border-top: 1px solid var(--border); }

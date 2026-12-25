@@ -17,6 +17,7 @@ const DovaAgenda = (() => {
     try { vista = localStorage.getItem('dova-agenda-vista') || vista; } catch (_e) { /* sin almacenamiento */ }
     X.subPestanas(root.querySelector('[data-subs]'), [
       { id: 'dia', texto: 'Turnos', visible: true, render: (c) => agendaVista(c, navegar, { fecha: hoy(), vista }) },
+      { id: 'huecos', texto: 'Llenar y confirmar', visible: puede('agenda.edit'), render: (c) => DovaAgendaInteligente.seccion(c, navegar) },
       { id: 'espera', texto: 'Lista de espera', visible: puede('lista_espera.manage'), render: (c) => listaEspera(c, navegar) },
     ]);
   }
