@@ -34,7 +34,7 @@ node tests/seguridad/eliminar-usuario.test.js && node tests/seguridad/vinculo-od
 npm run lint && npm run build && npm audit
 ```
 
-Última corrida completa: 25/12/2026 (0081), todo en verde; 696 rutas, 236 relaciones, 106 altas con IDs ajenos.
+Última corrida completa: 25/12/2026 (0091), todo en verde; 759 rutas, 266 relaciones, 115 altas con IDs ajenos y `npm audit` sin vulnerabilidades.
 
 Notas para correrlas:
 - El servidor de prueba necesita `WEB_CLINICA_ID=1` y las pruebas `DOVA_LOG=<archivo de registro del servidor>`. `preparar.js` deja la clave de `admin` en «admin»: solo en una base de prueba. Correrlo antes de cada archivo si se corren sueltos.

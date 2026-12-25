@@ -28,6 +28,7 @@ Ninguna es obligatoria en la instalación actual de Render.
 | `PGSSL_SIN_VERIFICAR` | `true` acepta un certificado sin validar en una base **por internet**. Solo de paso. |
 | `DOVA_VARIAS_INSTANCIAS` | `true` cuando hay más de un servidor: los límites de ingreso se cuentan en la base. |
 | `DB_CONEXIONES` | Conexiones por servidor (10). Servidores × conexiones tiene que ser menor que el máximo de la base. |
+| `DOVA_TOPE_REGLA` | Acciones que una automatización puede hacer en 24 horas antes de frenarse (300). |
 | `WHATSAPP_REINTENTOS_MS` | Esperas entre reintentos (`1000,4000`). |
 
 **SSL de la base.** Red interna del hosting: cifrada, sin validar (ese nombre no puede tener certificado público). Base por internet: cifrada y **validada**; si el certificado no se puede validar, DOVA no se conecta y el registro lo dice.
