@@ -18,7 +18,7 @@ const DovaExt = (() => {
     prevencion: 'Prevención', planes_pago: 'Planes de pago', planes_tratamiento: 'Planes de tratamiento', listas_precios: 'Listas de precios', helpdesk: 'Ayuda técnica',
     protesis: 'Prótesis', cirugia: 'Cirugía', observacion: 'Observación', produccion: 'Trabajos realizados (Gs.)', tasa_aceptacion: 'Presupuestos aceptados (%)',
     recomendacion_paciente: 'Recomendación de un paciente', recomendacion_profesional: 'Recomendación de un profesional', seguro_convenio: 'Seguro o convenio',
-    paso_por_la_zona: 'Pasó por la zona', campana: 'Campaña', tiktok: 'TikTok', aspiracion: 'Aspiración', lampara_fotocurado: 'Lámpara de fotocurado',
+    paso_por_la_zona: 'Pasó por la zona', campana: 'Campaña', pagina_web: 'Página web', tiktok: 'TikTok', aspiracion: 'Aspiración', lampara_fotocurado: 'Lámpara de fotocurado',
     escaner_intraoral: 'Escáner intraoral', sensor_rx: 'Sensor de rayos X', rayos_x: 'Rayos X', sillon: 'Sillón', motor_endo: 'Motor de endodoncia',
     recall: 'Control periódico', recalls: 'Controles periódicos', recordatorio_turno: 'Recordatorio de turno', confirmacion: 'Confirmación', cumpleanos: 'Cumpleaños',
     reactivacion: 'Paciente que no volvió', tratamiento_pendiente: 'Tratamiento pendiente', cobranza: 'Cobranza', fichaje: 'Asistencia del personal',

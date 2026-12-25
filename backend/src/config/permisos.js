@@ -62,6 +62,7 @@ const PERMISOS = [
   { codigo: 'whatsapp.send', modulo: 'comunicacion', descripcion: 'Preparar mensajes de WhatsApp' },
   { codigo: 'recordatorios.propios', modulo: 'comunicacion', descripcion: 'Mandar los recordatorios de sus propios turnos (odontólogos) y registrar su WhatsApp' },
   { codigo: 'seguimiento.view', modulo: 'comunicacion', descripcion: 'Ver seguimiento/CRM de pacientes' },
+  { codigo: 'interesados.manage', modulo: 'comunicacion', descripcion: 'Gestionar interesados: quien preguntó y todavía no es paciente' },
   { codigo: 'lista_espera.manage', modulo: 'agenda', descripcion: 'Gestionar lista de espera' },
 
   // Helpdesk (fase futura, ya reservado)
@@ -162,6 +163,7 @@ const PERMISOS_POR_ROL = {
     'recordatorios.propios',
   ],
   recepcion: [
+    'interesados.manage',
     'pacientes.view', 'pacientes.create', 'pacientes.edit',
     'agenda.view', 'agenda.create', 'agenda.edit', 'agenda.delete',
     // Recepción cierra presupuestos con el paciente y arma los planes de pago;

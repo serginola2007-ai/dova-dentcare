@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Interesados: quien preguntó y todavía no es paciente (0084, 25/12/2026)
+- Pantalla **Interesados** (menú Movimientos): tablero por etapa (nuevo, contactado, lo está pensando, es paciente, no siguió), con su historia, quién lo sigue y qué toca hacer. El día que toca, DOVA avisa una vez.
+- Las **consultas de la página web entran solas**; desde una conversación de WhatsApp se guarda con un toque. Un teléfono no se repite, y si ya es paciente lo dice.
+- **Ya es paciente** crea la ficha con su teléfono y cómo llegó, o la vincula si existe.
+- **De dónde vienen:** por origen, cuántos llegaron, cuántos se hicieron pacientes, en cuántos días y cuánto pagaron; y por qué no siguieron los demás.
+- Permiso `interesados.manage`: administrador, gerente y recepción. Pruebas: `interesados.test.js` (23), `ui-interesados.js` (10).
+
 ## Lista de espera con criterios y cómo sigue el paciente (0082 y 0083, 25/12/2026)
 - **Lista de espera:** al liberarse un turno se ofrece a quien le sirve (duración del tratamiento, día y horario que pidió) y en el orden que la clínica elige (Agenda → Lista de espera → Ajustar el orden). Cada candidato muestra por qué está ahí.
 - **Corregido:** quien tomaba un turno liberado quedaba con el **motivo del paciente que había cancelado**. Ahora lleva el suyo, con su tratamiento y duración.

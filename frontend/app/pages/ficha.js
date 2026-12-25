@@ -846,7 +846,7 @@ const DovaFicha = (() => {
   async function datosSeguimientoPaciente(cont, pid) {
     const [p, listas] = await Promise.all([DOVA.get(`/pacientes/${pid}`), puede('listas_precios.manage', 'presupuestos.view', 'tratamientos.view') ? X.catalogo('listasPrecios', '/finanzas/listas-precios').catch(() => []) : []]);
     const campos = [
-      { k: 'fuenteReferencia', label: '¿Cómo nos conoció?', tipo: 'select', opciones: OPC(['recomendacion_paciente', 'recomendacion_profesional', 'redes_sociales', 'google', 'instagram', 'facebook', 'tiktok', 'cartel', 'seguro_convenio', 'paso_por_la_zona', 'campana', 'otro']) },
+      { k: 'fuenteReferencia', label: '¿Cómo nos conoció?', tipo: 'select', opciones: OPC(['recomendacion_paciente', 'recomendacion_profesional', 'redes_sociales', 'google', 'instagram', 'facebook', 'tiktok', 'cartel', 'seguro_convenio', 'paso_por_la_zona', 'campana', 'pagina_web', 'whatsapp', 'otro']) },
       { k: 'grupoSanguineo', label: 'Grupo sanguíneo', tipo: 'select', opciones: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => [g, g]) },
       { k: 'responsableNombre', label: 'Responsable / tutor' }, { k: 'responsableParentesco', label: 'Parentesco' }, { k: 'responsableTelefono', label: 'Teléfono del responsable' }, { k: 'responsableCi', label: 'C.I. del responsable' },
       { k: 'grupoFamiliar', label: 'Grupo familiar', ayuda: 'Mismo texto para toda la familia (ej. "Familia Benítez")' },

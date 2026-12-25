@@ -22,7 +22,7 @@
   ];
   // Ícono de cada sección (menú Inicio, barra de tareas y barra de título de las ventanas).
   const ICONO_RUTA = {
-    dashboard: 'inicio', agenda: 'calendario', presupuestos: 'tarjeta', caja: 'caja', facturacion: 'comprobante', seguimiento: 'telefono', whatsapp: 'mensaje',
+    dashboard: 'inicio', agenda: 'calendario', presupuestos: 'tarjeta', caja: 'caja', facturacion: 'comprobante', seguimiento: 'telefono', whatsapp: 'mensaje', interesados: 'persona',
     ortodoncia: 'diente', web: 'celular', operaciones: 'llave', pacientes: 'pacientes', paciente: 'pacientes', consulta: 'evolucion',
     inventario: 'lista', catalogo: 'curacion', indicadores: 'grafico', finanzas: 'efectivo', informes: 'documento',
     configuracion: 'herramienta', usuarios: 'persona', auditoria: 'historial', helpdesk: 'ticket', plataforma: 'escudo',

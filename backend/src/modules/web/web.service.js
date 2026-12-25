@@ -455,6 +455,7 @@ async function consultar(d, ip, ref) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, 'El email no es válido');
   const sol = await query(`INSERT INTO web_solicitudes (clinica_id, tipo, nombre, telefono, email, mensaje, ip) VALUES ($1,'consulta',$2,$3,$4,$5,$6) RETURNING id`, [c.id, nombre, telefono, email, mensaje, ip]);
   await notificarRecepcion(c.id, { tipo: 'consulta_web', titulo: `Consulta desde la web: ${nombre}`, mensaje: mensaje.slice(0, 140), entidad: 'web_solicitud', entidadId: sol.rows[0].id, ruta: 'web' });
+  await require('../interesados/interesados.service').desdeWeb(c.id, { id: sol.rows[0].id, nombre, telefono, email, mensaje });
   return { ok: true };
 }
 

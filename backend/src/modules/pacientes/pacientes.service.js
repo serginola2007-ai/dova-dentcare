@@ -16,7 +16,7 @@ async function obtener(clinicaId, id) {
 
 const CAMPOS_EXTRA = ['fuenteReferencia', 'referidoPorPacienteId', 'responsablePacienteId', 'responsableNombre', 'responsableParentesco',
   'responsableTelefono', 'responsableCi', 'grupoFamiliar', 'aceptaWhatsapp', 'aceptaRecordatorios', 'grupoSanguineo', 'listaPrecioId'];
-const FUENTES = ['recomendacion_paciente', 'recomendacion_profesional', 'redes_sociales', 'google', 'instagram', 'facebook', 'tiktok', 'cartel', 'seguro_convenio', 'paso_por_la_zona', 'campana', 'otro'];
+const FUENTES = ['recomendacion_paciente', 'recomendacion_profesional', 'redes_sociales', 'google', 'instagram', 'facebook', 'tiktok', 'cartel', 'seguro_convenio', 'paso_por_la_zona', 'campana', 'pagina_web', 'whatsapp', 'otro'];
 const GRUPOS_SANGUINEOS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 // Valida los datos de seguimiento del paciente (migración 0020).

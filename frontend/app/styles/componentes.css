@@ -917,3 +917,19 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-post-control .dova-ext-acciones { justify-content: flex-start; text-align: left; }
 .dova-post-reglas { margin: 8px 0 12px; }
 .dova-post-reglas p { margin: 6px 0; }
+
+/* Interesados: tablero por etapa */
+.dova-int-tablero { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 0; overflow-x: auto; border-top: 1px solid var(--border); }
+.dova-int-col { padding: 10px 12px; border-left: 1px solid var(--border); min-width: 0; }
+.dova-int-col:first-child { border-left: 0; padding-left: 0; }
+.dova-int-col h3 { font-size: 14px; margin: 0 0 8px; }
+.dova-int-tarjeta { display: grid; gap: 3px; width: 100%; text-align: left; background: var(--white); color: var(--ink); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.dova-int-tarjeta:hover, .dova-int-tarjeta:focus-visible { border-color: var(--terracotta); }
+.dova-int-acciones { justify-content: flex-start; margin: 8px 0; }
+.dova-int-historia { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.dova-int-historia li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.dova-int-historia p { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .dova-int-tablero { grid-template-columns: 1fr; overflow: visible; border: 0; }
+  .dova-int-col { border: 0; padding: 0 0 14px; }
+}

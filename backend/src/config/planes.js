@@ -17,7 +17,7 @@ const MODULOS = {
   lista_espera: { nombre: 'Lista de espera', desde: 'base', permisos: ['lista_espera.manage'] },
   derivaciones: { nombre: 'Derivaciones y controles después del tratamiento', desde: 'base', permisos: ['derivaciones.manage', 'controles_postoperatorios.manage'] },
   facturacion: { nombre: 'Facturación', desde: 'base', permisos: ['facturacion.anular', 'facturacion.configurar', 'facturacion.crear', 'facturacion.descargar', 'facturacion.editar', 'facturacion.imprimir', 'facturacion.ver', 'facturacion.ver_propias', 'facturacion.ver_reportes'] },
-  seguimiento: { nombre: 'Seguimiento de pacientes', desde: 'base', permisos: ['seguimiento.manage', 'seguimiento.view', 'recalls.manage', 'recalls.view', 'tareas.manage'] },
+  seguimiento: { nombre: 'Seguimiento de pacientes e interesados', desde: 'base', permisos: ['interesados.manage', 'seguimiento.manage', 'seguimiento.view', 'recalls.manage', 'recalls.view', 'tareas.manage'] },
   web_portal: { nombre: 'Página web, reserva online y portal del paciente', desde: 'base', permisos: ['web.configurar', 'web.ver', 'pacientes_revision.manage'] },
   inventario: { nombre: 'Inventario y proveedores', desde: 'base', permisos: ['compras.aprobar', 'inventario.manage', 'inventario.view', 'proveedores.manage'] },
   estadisticas: { nombre: 'Estadísticas e indicadores', desde: 'base', permisos: ['kpis.view'] },
