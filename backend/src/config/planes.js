@@ -27,6 +27,7 @@ const MODULOS = {
   comisiones: { nombre: 'Comisiones y metas', desde: 'completo', permisos: ['comisiones.manage', 'comisiones.view', 'metas.manage', 'rentabilidad.view'] },
   whatsapp_auto: { nombre: 'WhatsApp automático (recordatorios, cobros, mensajes y resumen del día)', desde: 'completo', permisos: ['cobranza.manage'] },
   gestion_clinica: { nombre: 'Laboratorio, esterilización, equipos y asistencia del personal', desde: 'completo', permisos: ['equipos.manage', 'esterilizacion.manage', 'laboratorio.manage', 'fichaje.use', 'fichaje.view_all'] },
+  automatizaciones: { nombre: 'Automatizaciones: reglas propias de la clínica', desde: 'completo', permisos: ['automatizaciones.manage'] },
   ortodoncia: { nombre: 'Ortodoncia', desde: 'completo', permisos: ['ortodoncia.manage', 'ortodoncia.view'] },
   cobro_online: { nombre: 'Cobro online', desde: 'completo', permisos: ['cobro_online.manage'] },
   sedes: { nombre: 'Varias sedes', desde: 'premium', permisos: [] },

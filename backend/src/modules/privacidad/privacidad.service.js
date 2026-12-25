@@ -76,7 +76,7 @@ async function tablasDePaciente() {
 }
 const HOJA = { turnos: 'Turnos', historia_clinica: 'Historia clínica', presupuestos: 'Presupuestos', pagos: 'Pagos', planes_tratamiento: 'Tratamientos', planes_pago: 'Planes de pago', facturas: 'Comprobantes', recetas: 'Recetas', estudios: 'Estudios', consentimientos: 'Consentimientos', comunicaciones: 'Mensajes y llamadas', paciente_alergias: 'Alergias', paciente_medicacion: 'Medicación', paciente_condiciones: 'Condiciones', odontograma_piezas: 'Odontograma', ajustes_cuenta: 'Cargos y ajustes', signos_vitales: 'Signos vitales', anamnesis: 'Anamnesis', postratamientos: 'Después del tratamiento' };
 // Notas internas del equipo y trabajo administrativo: no son datos que la persona aportó ni parte de su historia.
-const INTERNAS = new Set(['paciente_notas', 'pacientes_revision', 'tareas', 'seguimiento_casos', 'compromisos_pago', 'cobranza_envios', 'recordatorios_envios', 'avisos_envios', 'privacidad_solicitudes', 'ofertas_turno', 'whatsapp_historial']);
+const INTERNAS = new Set(['automatizacion_ejecuciones', 'paciente_notas', 'pacientes_revision', 'tareas', 'seguimiento_casos', 'compromisos_pago', 'cobranza_envios', 'recordatorios_envios', 'avisos_envios', 'privacidad_solicitudes', 'ofertas_turno', 'whatsapp_historial']);
 const titulo = (c) => c.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
 function celda(v) {
   if (v === null || v === undefined) return null; if (v instanceof Date) return v; if (Buffer.isBuffer(v)) return `[archivo de ${v.length} bytes: pedilo a la clínica]`;

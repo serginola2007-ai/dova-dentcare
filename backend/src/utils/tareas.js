@@ -65,6 +65,7 @@ const SIEMPRE = {
   copias: () => require('./copias').vigilar(),
   bandeja: () => require('../modules/bandeja/bandeja.service').avisarSinContestar(),
   compromisos: () => require('../modules/cobranza/compromisos').avisarVencidos(),
+  automatizaciones: () => require('../modules/automatizaciones/automatizaciones.service').procesar(),
   privacidad: () => require('../modules/privacidad/privacidad.service').vigilar(),
   interesados: () => require('../modules/interesados/interesados.service').avisarProximos(),
 };
@@ -78,6 +79,7 @@ function iniciar() {
   programar('precios', SIEMPRE.precios, { primera: 15 * 1000, cada: 60 * MIN });
   programar('sifen', SIEMPRE.sifen, { primera: 30 * 1000, cada: 5 * MIN });
   programar('bandeja', SIEMPRE.bandeja, { primera: 90 * 1000, cada: 5 * MIN });
+  programar('automatizaciones', SIEMPRE.automatizaciones, { primera: 100 * 1000, cada: 5 * MIN });
   programar('compromisos', SIEMPRE.compromisos, { primera: 2 * MIN, cada: 60 * MIN });
   programar('interesados', SIEMPRE.interesados, { primera: 3 * MIN, cada: 60 * MIN });
   programar('privacidad', SIEMPRE.privacidad, { primera: 4 * MIN, cada: 12 * 60 * MIN });

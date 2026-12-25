@@ -952,3 +952,17 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-rec-botones span { display: flex; gap: 8px; }
 .dova-rec-opciones { display: grid; gap: 8px; margin-bottom: 10px; }
 .dova-rec-opciones button { text-align: left; white-space: normal; height: auto; }
+
+/* Automatizaciones */
+.dova-auto-form h4 { margin: 18px 0 8px; font-size: 15px; }
+.dova-auto-cond { display: grid; grid-template-columns: 1fr 110px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.dova-auto-dias { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.dova-auto-dias label { display: inline-flex; align-items: center; gap: 6px; }
+.dova-auto-vars { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.dova-auto-prev { border-left: 3px solid var(--terracotta); padding: 8px 12px; margin: 12px 0; }
+.dova-auto-prev ul { margin: 8px 0 0; padding-left: 18px; }
+.dova-auto-modelos { list-style: none; margin: 0; padding: 0; }
+.dova-auto-modelos li { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 768px) { .dova-auto-cond { grid-template-columns: 1fr 1fr; } }
+.dova-auto-dias input { margin: 0; }
+.dova-primer-recorrido { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 12px 16px; margin-bottom: 16px; background: var(--white); border-left: 3px solid var(--terracotta); border-radius: 4px; }

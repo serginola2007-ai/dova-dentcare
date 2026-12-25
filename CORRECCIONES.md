@@ -14,6 +14,15 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Automatizaciones configurables (0088, 25/12/2026)
+
+- **Nuevo:** menú «Automatizaciones» (permiso `automatizaciones.manage`: administrador y gerente; plan Completo). Reglas «cuándo → solo si → hacer»: 11 disparadores (falta, turno atendido o cancelado, paciente nuevo o que no vuelve, presupuesto sin respuesta o aceptado, cuota vencida, interesado nuevo, laboratorio atrasado, insumo en el mínimo), condiciones, días de espera, y tres acciones: crear una tarea, avisar a una persona o un rol, y mandar un correo al paciente.
+- Días y horario por regla, botón «Probar» (qué habría hecho en 30 días, sin hacer nada), interruptor, cinco modelos para empezar e historial con «Reintentar».
+- Seguridad de uso: solo actúa sobre lo que pasa desde que se enciende; un hecho nunca dispara dos veces; reintenta a los 5, 30 y 120 minutos; si una regla pasa de 300 acciones en 24 h se frena sola y avisa; el correo respeta a quien pidió no recibir mensajes.
+- No manda WhatsApp solo: fuera de las 24 horas Meta exige plantillas aprobadas. La tarea deja el mensaje listo para hacerlo a mano.
+- **Nuevo:** a quien entra por primera vez, Inicio le ofrece los recorridos de su rol.
+- Migración 0088: `automatizaciones` y `automatizacion_ejecuciones`. Pruebas: `automatizaciones.test.js` (29), `ui-automatizaciones.js` (18).
+
 ## Aprender DOVA: recorridos guiados por rol (0087, 25/12/2026)
 
 - **Nuevo:** menú «Aprender DOVA». Doce recorridos cortos sobre las pantallas de verdad; cada persona ve los que corresponden a sus permisos. Señalan el botón, explican para qué sirve y cierran con una pregunta de repaso.

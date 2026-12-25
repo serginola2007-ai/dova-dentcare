@@ -10,6 +10,7 @@ const DovaInicioExtras = (() => {
   // Panel: resumen de seguimiento para quien lo puede ver.
   async function extenderDashboard(elMain, nav) {
     await puestaEnMarcha(elMain, nav);
+    await primerRecorrido(elMain, nav);
     // El odontólogo ve su propio día; los números de toda la clínica son para recepción y administración.
     if (DovaInicio.enMiDia()) return;
     if (!puede('seguimiento.view', 'recalls.view')) return;
@@ -24,6 +25,15 @@ const DovaInicioExtras = (() => {
       fila(p.tratamientosSinTurno, 'Tratamientos sin turno', 'sinturno', 'aviso'),
       fila(p.cumpleanosHoy, 'Cumpleaños hoy', 'cumpleanos'),
     ].join(''));
+  }
+
+  // Quien entra por primera vez: DOVA le ofrece aprender con los recorridos de su rol. Se va al terminar uno o al decir que no.
+  async function primerRecorrido(elMain, nav) {
+    const clave = `dova-sin-recorrido-${(DOVA.usuarioActual() || {}).id}`; try { if (localStorage.getItem(clave)) return; } catch (_e) { /* sin almacenamiento */ }
+    let r; try { r = await DOVA.get('/capacitacion'); } catch (_e) { return; } if (!r.nuevo || elMain.querySelector('[data-primer-recorrido]')) return;
+    const c = document.createElement('div'); c.className = 'dova-primer-recorrido'; c.dataset.primerRecorrido = '';
+    c.innerHTML = '<span><strong>¿Primera vez en DOVA?</strong> Hay recorridos cortos con lo que hacés vos. No guardan nada.</span><span><button type="button" class="dova-btn-primary" data-si-recorrido>Empezar</button> <button type="button" class="dova-btn-link" data-no-recorrido>Ahora no</button></span>';
+    elMain.prepend(c); c.querySelector('[data-si-recorrido]').addEventListener('click', () => nav('aprender')); c.querySelector('[data-no-recorrido]').addEventListener('click', () => { try { localStorage.setItem(clave, '1'); } catch (_e) { /* sin almacenamiento */ } c.remove(); });
   }
 
   // Mi WhatsApp: cada odontólogo registra su celular para los recordatorios de sus pacientes.

@@ -10,13 +10,14 @@ const { LECCIONES } = require('../src/modules/capacitacion/capacitacion.routes')
     const ids = (await db.query("SELECT u.id FROM usuarios u JOIN clinicas c ON c.id=u.clinica_id WHERE c.slug=$1 AND u.username IN ('m_admin','m_recepcion','m_odontologo')", [SLUG])).rows.map((x) => x.id); await db.query('DELETE FROM capacitacion_avance WHERE usuario_id = ANY($1::int[])', [ids]);
     const adm = await entrar('m_admin'); const rec = await entrar('m_recepcion'); const odo = await entrar('m_odontologo'); let r;
     r = await rec('GET', '/'); P('Empieza sin recorridos', r.st === 200 && !r.d.terminadas.length, r);
-    r = await rec('POST', '/agenda'); P('Termina uno', r.st === 200, r); await rec('POST', '/agenda'); r = await rec('GET', '/'); P('Repetirlo no lo duplica', r.d.terminadas.length === 1 && r.d.terminadas[0].leccion === 'agenda', r);
+    await db.query("UPDATE usuarios SET creado_en=now() WHERE id=ANY($1::int[])", [ids]); P('A quien recién entra se le ofrece', (await rec('GET', '/')).d.nuevo === true);
+    r = await rec('POST', '/agenda'); P('Al terminar uno, ya no', (await rec('GET', '/')).d.nuevo === false); P('Termina uno', r.st === 200, r); await rec('POST', '/agenda'); r = await rec('GET', '/'); P('Repetirlo no lo duplica', r.d.terminadas.length === 1 && r.d.terminadas[0].leccion === 'agenda', r);
     r = await rec('POST', '/inventada'); P('Uno que no existe: 404', r.st === 404, r); r = await odo('GET', '/'); P('Cada uno ve lo suyo', !r.d.terminadas.length, r);
     r = await odo('GET', '/equipo'); P('El equipo no lo ve cualquiera', r.st === 403, r); r = await adm('GET', '/equipo'); P('El administrador ve el avance', r.st === 200 && r.d.some((u) => u.terminadas.includes('agenda')) && r.d.some((u) => !u.terminadas.length), r);
     const cid = (await db.query('SELECT id FROM clinicas WHERE slug=$1', [SLUG])).rows[0].id; const propios = new Set((await db.query('SELECT id FROM usuarios WHERE clinica_id=$1', [cid])).rows.map((x) => x.id)); P('Solo gente de su clínica', r.d.every((u) => propios.has(u.id)));
     P('Sin sesión: 401', (await fetch(`${U}/api/capacitacion`)).status === 401);
     const js = fs.readFileSync(path.join(__dirname, '../../frontend/app/components/recorridos.js'), 'utf8'); const enFrente = [...js.matchAll(/\{ id: '([a-z]+)', titulo: '[^']+', permisos/g)].map((x) => x[1]); P('Los recorridos del frente y del servidor son los mismos', enFrente.sort().join() === [...LECCIONES].sort().join(), { enFrente });
     const usados = [...js.matchAll(/(?:permisos: \['|solo: ')([a-z_.]+)'/g)].map((x) => x[1]); const hay = new Set((await db.query('SELECT codigo FROM permisos')).rows.map((x) => x.codigo)); P('Todos sus permisos existen', usados.length > 8 && usados.every((x) => hay.has(x)), usados.filter((x) => !hay.has(x)));
-    await db.query('DELETE FROM capacitacion_avance WHERE usuario_id = ANY($1::int[])', [ids]);
+    await db.query("UPDATE usuarios SET creado_en=now() - interval '200 days' WHERE id=ANY($1::int[])", [ids]); await db.query('DELETE FROM capacitacion_avance WHERE usuario_id = ANY($1::int[])', [ids]);
   } catch (e) { P('error inesperado', false, e.stack); } finally { await db.end(); console.log(`\n${res.filter(Boolean).length}/${res.length}`); process.exit(res.every(Boolean) ? 0 : 1); }
 })();
