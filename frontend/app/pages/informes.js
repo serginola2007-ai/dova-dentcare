@@ -34,7 +34,7 @@ const DovaInformes = (() => {
     const bueno = menosEsMejor ? p < 0 : p > 0;
     return `<span class="dova-inf-var ${bueno ? 'sube' : 'baja'}">${p > 0 ? '+' : ''}${p}%</span>`;
   }
-  const kpi = (valor, label, sub) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${valor}</div><div class="dova-ext-kpi-label">${esc(label)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</div>`;
+  const kpi = (valor, label, sub) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-valor${String(valor ?? '').length > 15 ? ' largo' : ''}">${valor}</div><div class="dova-ext-kpi-label">${esc(label)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</div>`;
 
   async function periodo(c, tipo) {
     const def = TIPOS.find((t) => t.id === tipo);
@@ -86,7 +86,9 @@ const DovaInformes = (() => {
   async function seccion(root, navegar, subInicial) {
     root.innerHTML = '<h2 class="dova-view-title">Informes</h2><div data-subs></div>';
     X.subPestanas(root.querySelector('[data-subs]'), [
+      { id: 'dueno', texto: 'Panel del dueño', visible: X.puede('rentabilidad.view'), render: (c) => DovaPanelDueno.panel(c, navegar) },
       ...TIPOS.map((t) => ({ id: t.id, texto: t.texto, render: (c) => periodo(c, t.id) })),
+      { id: 'calidad', texto: 'Calidad clínica', visible: X.puede('kpis.view'), render: (c) => DovaPanelDueno.calidad(c, navegar) },
       { id: 'detalle', texto: 'Reportes detallados', render: (c) => DovaReportes.reportes(c, navegar, undefined, { sinTitulo: true }) },
     ], { inicial: subInicial || undefined });
   }

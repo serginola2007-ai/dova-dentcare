@@ -205,31 +205,42 @@ const DovaFinanzas = (() => {
     const inicio = `${X.hoy().slice(0, 7)}-01`;
     c.innerHTML = `<form class="dova-ext-filtros" data-f><div><label>Desde</label><input type="date" name="desde" value="${inicio}"/></div><div><label>Hasta</label><input type="date" name="hasta" value="${X.hoy()}"/></div>
       <div><label>Odontólogo</label><select name="odontologoId"><option value="">Todos</option>${ods.map(([i, n]) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div><button class="dova-btn-secundario">Calcular</button></form>
-      <p class="dova-nota">Lo ganado = sesiones realizadas × (precio neto del plan ÷ sesiones). Se descuentan los insumos usados en cada sesión (a su precio de compra), el laboratorio y la comisión de los odontólogos. El laboratorio no está atado a un tratamiento: por eso aparece por odontólogo y en el total, no en cada tratamiento.</p>
-      <div data-res></div>`;
+      <p class="dova-nota">Lo ganado = sesiones realizadas × (precio neto del plan ÷ sesiones). Se descuentan los insumos usados en cada sesión (a su precio de compra), el laboratorio y la comisión de los odontólogos. El laboratorio no está atado a un tratamiento: por eso aparece por odontólogo y en el total, no en cada tratamiento. Los insumos de una atención son los que se descontaron al marcarla atendida.</p>
+      <div data-res></div><div data-costos style="margin-top:24px"></div>`;
     const f = c.querySelector('[data-f]');
     const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
     const cls = (v) => (v < 0 ? 'dova-ext-neg' : '');
     const calcular = async () => {
       const q = new URLSearchParams(Object.fromEntries(Array.from(new FormData(f)).filter(([, v]) => v))).toString();
       const r = await DOVA.get(`/finanzas/rentabilidad?${q}`);
-      const t = r.totales;
+      const t = r.totales; const ot = r.otros.length > 0;
       c.querySelector('[data-res]').innerHTML = `<div class="dova-ext-kpis">
           <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t.produccion)}</div><div class="dova-ext-kpi-label">Trabajos realizados</div></div>
-          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t.costoInsumos + t.costoLaboratorio + t.comision)}</div><div class="dova-ext-kpi-label">Costos (insumos, laboratorio, comisión)</div></div>
+          <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t.costoInsumos + t.costoLaboratorio + t.otrosCostos + t.comision)}</div><div class="dova-ext-kpi-label">Costos (insumos, laboratorio, comisión${t.otrosCostos ? ' y otros' : ''})</div></div>
           <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor ${cls(t.margen)}">${fmtGs(t.margen)}</div><div class="dova-ext-kpi-label">Margen (${pct(t.margenPct)})</div></div></div>
         ${r.avisos.insumosSinPrecio ? `<p class="dova-nota">${r.avisos.insumosSinPrecio} uso${r.avisos.insumosSinPrecio === 1 ? '' : 's'} de insumos sin precio de compra cargado: se contaron a cero. Cargá el precio en Inventario para que el margen sea real.</p>` : ''}
+        ${r.avisos.mensualSinRepartir ? '<p class="dova-nota">Los costos por mes no se descontaron: no hubo trabajos entre los que repartirlos.</p>' : ''}
         <h3 class="dova-section-title">Por tratamiento</h3>
-        <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Tratamiento</th><th>Sesiones</th><th>Realizado</th><th>Insumos</th><th>Comisión</th><th>Margen</th><th>%</th></tr></thead><tbody>
-          ${r.porTratamiento.map((x) => `<tr><td><strong>${esc(x.tratamiento)}</strong></td><td>${x.sesiones}</td><td>${fmtGs(x.produccion)}</td><td>${fmtGs(x.costoInsumos)}</td><td>${fmtGs(x.comision)}</td><td class="${cls(x.margen)}"><strong>${fmtGs(x.margen)}</strong></td><td>${pct(x.margenPct)}</td></tr>`).join('') || '<tr><td colspan="7" class="dova-vacio">No hay sesiones realizadas en ese período.</td></tr>'}
+        <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Tratamiento</th><th>Sesiones</th><th>Realizado</th><th>Insumos</th>${ot ? '<th>Otros costos</th>' : ''}<th>Comisión</th><th>Margen</th><th>%</th></tr></thead><tbody>
+          ${r.porTratamiento.map((x) => `<tr><td><strong>${esc(x.tratamiento)}</strong></td><td>${x.sesiones}</td><td>${fmtGs(x.produccion)}</td><td>${fmtGs(x.costoInsumos)}</td>${ot ? `<td>${fmtGs(x.otrosCostos)}</td>` : ''}<td>${fmtGs(x.comision)}</td><td class="${cls(x.margen)}"><strong>${fmtGs(x.margen)}</strong></td><td>${pct(x.margenPct)}</td></tr>`).join('') || '<tr><td colspan="8" class="dova-vacio">No hay sesiones realizadas en ese período.</td></tr>'}
         </tbody></table></div>
         <h3 class="dova-section-title">Por odontólogo</h3>
-        <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Odontólogo</th><th>Sesiones</th><th>Realizado</th><th>Insumos</th><th>Laboratorio</th><th>Comisión</th><th>Margen</th><th>%</th></tr></thead><tbody>
-          ${r.porOdontologo.map((x) => `<tr><td><strong>${esc(x.odontologo)}</strong></td><td>${x.sesiones}</td><td>${fmtGs(x.produccion)}</td><td>${fmtGs(x.costoInsumos)}</td><td>${fmtGs(x.costoLaboratorio)}</td><td>${fmtGs(x.comision)}</td><td class="${cls(x.margen)}"><strong>${fmtGs(x.margen)}</strong></td><td>${pct(x.margenPct)}</td></tr>`).join('') || '<tr><td colspan="8" class="dova-vacio">No hay sesiones realizadas en ese período.</td></tr>'}
+        <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Odontólogo</th><th>Sesiones</th><th>Realizado</th><th>Insumos</th><th>Laboratorio</th>${ot ? '<th>Otros costos</th>' : ''}<th>Comisión</th><th>Margen</th><th>%</th></tr></thead><tbody>
+          ${r.porOdontologo.map((x) => `<tr><td><strong>${esc(x.odontologo)}</strong></td><td>${x.sesiones}</td><td>${fmtGs(x.produccion)}</td><td>${fmtGs(x.costoInsumos)}</td><td>${fmtGs(x.costoLaboratorio)}</td>${ot ? `<td>${fmtGs(x.otrosCostos)}</td>` : ''}<td>${fmtGs(x.comision)}</td><td class="${cls(x.margen)}"><strong>${fmtGs(x.margen)}</strong></td><td>${pct(x.margenPct)}</td></tr>`).join('') || '<tr><td colspan="8" class="dova-vacio">No hay sesiones realizadas en ese período.</td></tr>'}
         </tbody></table></div>`;
     };
     f.addEventListener('submit', (e) => { e.preventDefault(); calcular().catch((x) => X.toast(x.message, 'error')); });
     await calcular();
+    const trats = await X.catalogo('tratamientos', '/tratamientos').catch(() => []); const TIPO = { por_sesion: 'Por sesión', porcentaje: 'Porcentaje de lo realizado', mensual: 'Por mes' };
+    const costos = () => X.tablaCrud({
+      root: c.querySelector('[data-costos]'), titulo: 'Otros costos', endpoint: '/finanzas/costos', puedeCrear: true, puedeEditar: true, puedeBorrar: true, nuevoTexto: '+ Agregar costo', tituloModal: 'Costo',
+      descripcion: 'Opcional. Lo que quieras descontar además: material descartable por sesión, la comisión de la tarjeta como porcentaje, o el alquiler por mes (se reparte según los minutos de cada tratamiento).',
+      vacio: 'No hay otros costos cargados.', claseFila: (r) => (r.activo === false ? 'dova-op-fila-apagada' : ''),
+      columnas: [{ t: 'Costo', v: (r) => esc(r.nombre) }, { t: 'Cómo se cuenta', v: (r) => TIPO[r.tipo] }, { t: 'Valor', v: (r) => (r.tipo === 'porcentaje' ? `${Number(r.valor)}%` : fmtGs(r.valor)) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'Todos') }, { t: 'Estado', v: (r) => (r.activo === false ? badge('Quitado', 'critica') : badge('Activo', 'ok')) }],
+      campos: [{ k: 'nombre', label: 'Nombre', req: true, max: 120 }, { k: 'tipo', label: 'Cómo se cuenta', tipo: 'select', req: true, opciones: Object.entries(TIPO) }, { k: 'valor', label: 'Valor (Gs. o %)', tipo: 'numero', req: true, min: 0 }, { k: 'tratamientoId', label: 'Tratamiento (vacío = todos)', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
+      alGuardar: () => { costos(); calcular().catch((x) => X.toast(x.message, 'error')); },
+    });
+    costos();
   }
 
   async function subMetas(c) {

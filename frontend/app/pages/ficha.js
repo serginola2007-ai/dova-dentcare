@@ -265,7 +265,7 @@ const DovaFicha = (() => {
 
   function indicesHtml(ix) {
     if (!ix) return '';
-    const k = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${v ?? '—'}</div><div class="dova-ext-kpi-label">${l}</div></div>`;
+    const k = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor${String(v ?? '').length > 15 ? ' largo' : ''}">${v ?? '—'}</div><div class="dova-ext-kpi-label">${l}</div></div>`;
     return `<div class="dova-ext-kpis">
       ${k(`${ix.sangradoPct}%`, 'Sangrado al sondaje (BOP)', ix.sangradoPct >= 10)}${k(`${ix.placaPct}%`, 'Índice de placa', ix.placaPct >= 20)}
       ${k(ix.psMedia, 'PS media (mm)')}${k(ix.nicMedio, 'NIC medio (mm)')}${k(ix.sitiosPs4a5, 'Sitios PS 4–5 mm', ix.sitiosPs4a5 > 0)}${k(ix.sitiosPs6oMas, 'Sitios PS ≥ 6 mm', ix.sitiosPs6oMas > 0)}

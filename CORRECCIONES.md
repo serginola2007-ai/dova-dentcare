@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Panel del dueño, calidad clínica y otros costos (0085, 25/12/2026)
+- **Informes → Panel del dueño** (administrador y gerente): el mes hasta hoy contra el mismo tramo del anterior, agenda ocupada, metas, por odontólogo, y **qué conviene mirar** con un botón que lleva a donde se resuelve. Usa los mismos cálculos que las demás pantallas: los números coinciden.
+- **Informes → Calidad clínica:** atenciones sin historia, tratamientos sin consentimiento firmado (se marcan en el catálogo), pacientes sin antecedentes, tratamientos repetidos, molestias después y controles vencidos; con los casos para completarlos y la comparación con el período anterior. Cada odontólogo ve solo lo suyo.
+- **Rentabilidad → Otros costos** (opcional): por sesión, porcentaje o por mes, que se reparte según los minutos de sillón.
+- **Corregido:** la rentabilidad contaba **cero insumos** en las atenciones que no vienen de un plan, aunque se descontaban del stock al atender. Ahora entran, con sus correcciones y devoluciones.
+- **Corregido:** los importes de miles de millones se cortaban con puntos suspensivos en las casillas de resumen.
+- Pruebas: `costos-calidad.test.js` (22), `ui-panel-dueno.js` (10).
+
 ## Interesados: quien preguntó y todavía no es paciente (0084, 25/12/2026)
 - Pantalla **Interesados** (menú Movimientos): tablero por etapa (nuevo, contactado, lo está pensando, es paciente, no siguió), con su historia, quién lo sigue y qué toca hacer. El día que toca, DOVA avisa una vez.
 - Las **consultas de la página web entran solas**; desde una conversación de WhatsApp se guarda con un toque. Un teléfono no se repite, y si ya es paciente lo dice.

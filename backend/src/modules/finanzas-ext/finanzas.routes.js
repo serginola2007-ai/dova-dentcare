@@ -22,6 +22,20 @@ router.use('/aseguradoras', crearRecurso({
   },
 }));
 
+router.use('/costos', crearRecurso({
+  tabla: 'costos_clinica', modulo: 'finanzas', permisos: { ver: ['rentabilidad.view'], editar: ['rentabilidad.view'] }, borrado: 'logico:activo', orden: 't.nombre',
+  selectExtra: 'tr.nombre AS tratamiento_nombre', joins: 'LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id',
+  campos: {
+    nombre: { tipo: 'texto', requerido: true, max: 120 }, tipo: { tipo: 'enum', valores: ['por_sesion', 'porcentaje', 'mensual'], requerido: true },
+    valor: { tipo: 'numero', requerido: true, min: 0.01, maxNum: 1000000000 }, tratamientoId: { tipo: 'id', ref: 'tratamientos' }, activo: { tipo: 'bool' },
+  },
+  antesDeGuardar: async (d, x) => {
+    const antes = x.previo || {}; const tipo = d.tipo || antes.tipo; const valor = d.valor === undefined ? antes.valor : d.valor;
+    if (tipo === 'porcentaje' && Number(valor) > 100) throw new ApiError(400, 'El porcentaje va hasta 100');
+    if (tipo === 'mensual' && (d.tratamiento_id === undefined ? antes.tratamiento_id : d.tratamiento_id)) throw new ApiError(400, 'Un costo por mes se reparte entre todos: no lleva tratamiento');
+  },
+}));
+
 router.use('/planes-cobertura', crearRecurso({
   tabla: 'aseguradora_planes', modulo: 'aseguradoras', permisos: ASEG, borrado: 'logico:activo', orden: 'a.nombre, t.nombre',
   selectExtra: 'a.nombre AS aseguradora_nombre', joins: 'JOIN aseguradoras a ON a.id=t.aseguradora_id',

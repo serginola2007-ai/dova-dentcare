@@ -14,7 +14,7 @@ const DovaSeccionBase = (() => {
 
   function kpi(valor, label, { alerta, sub, ir } = {}) {
     const tag = ir ? 'button' : 'div';
-    return `<${tag} class="dova-ext-kpi ${alerta ? 'alerta' : ''}" ${ir ? `data-ir-sub="${ir}"` : ''}><div class="dova-ext-kpi-valor">${valor ?? '—'}</div><div class="dova-ext-kpi-label">${esc(label)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</${tag}>`;
+    return `<${tag} class="dova-ext-kpi ${alerta ? 'alerta' : ''}" ${ir ? `data-ir-sub="${ir}"` : ''}><div class="dova-ext-kpi-valor${String(valor ?? '').length > 15 ? ' largo' : ''}">${valor ?? '—'}</div><div class="dova-ext-kpi-label">${esc(label)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</${tag}>`;
   }
   function montar(root, nav) {
     navegar = nav;

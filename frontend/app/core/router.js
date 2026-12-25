@@ -54,7 +54,7 @@ const DovaApp = (() => {
       subs: [['deuda', 'Quién debe y desde cuándo', ['cuenta_corriente.view', 'reportes.view']], ['compromisos', 'Compromisos de pago', ['cobranza.manage', 'cuenta_corriente.view', 'pagos.create']], ['cobro', 'Avisos de cobro', 'cobranza.manage'], ['banco', 'Conciliación bancaria', 'conciliacion.manage'], ['online', 'Cobro online', 'cobro_online.manage'], ['comisiones', 'Comisiones', ['comisiones.view', 'comisiones.manage']], ['rentabilidad', 'Rentabilidad', 'rentabilidad.view'], ['metas', 'Metas', ['metas.manage', 'kpis.view', 'comisiones.view']],
         ['seguros', 'Seguros y convenios', 'aseguradoras.manage'], ['listas', 'Listas de precios', 'listas_precios.manage'], ['cierre', 'Cerrar meses', 'clinica.config.manage']] },
     { grupo: 'reportes', ruta: 'informes', label: 'Informes', permiso: 'reportes.view',
-      subs: [['dia', 'Del día'], ['semana', 'De la semana'], ['mes', 'Del mes'], ['anio', 'Del año'], ['detalle', 'Reportes detallados']] },
+      subs: [['dueno', 'Panel del dueño', 'rentabilidad.view'], ['dia', 'Del día'], ['semana', 'De la semana'], ['mes', 'Del mes'], ['anio', 'Del año'], ['calidad', 'Calidad clínica', 'kpis.view'], ['detalle', 'Reportes detallados']] },
     // Administración. "Configuración" no pide permiso: cada uno cambia su propio diseño.
     { grupo: 'administracion', ruta: 'configuracion', label: 'Configuración', permiso: null },
     { grupo: 'administracion', ruta: 'usuarios', label: 'Usuarios', permiso: 'usuarios.manage' },

@@ -44,9 +44,10 @@ const DovaCatalogo = (() => {
         { k: 'descripcion', label: 'Descripción', tipo: 'textarea' },
         { k: 'indicaciones', label: 'Indicaciones para después (las recibe el paciente por WhatsApp)', tipo: 'textarea' },
         { k: 'seguimientoDias', label: 'Preguntarle cómo sigue (días después)', max: 40, ayuda: 'Ej.: 1, 3, 7. Vacío: no se pregunta. Se ve en Seguimiento → Cómo siguen los pacientes.' },
+        { k: 'pideConsentimiento', label: 'Consentimiento', tipo: 'bool', textoCheck: 'No se hace sin consentimiento firmado' },
         { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true },
       ],
-      valoresEditar: (r) => ({ seguimientoDias: (r.seguimiento_dias || []).join(', '), nombre: r.nombre, categoria: r.categoria, precio: num(r.precio), duracionMinutos: r.duracion_minutos, recallTipoId: r.recall_tipo_id, descripcion: r.descripcion, indicaciones: r.indicaciones || '', activo: r.activo !== false }),
+      valoresEditar: (r) => ({ pideConsentimiento: r.pide_consentimiento, seguimientoDias: (r.seguimiento_dias || []).join(', '), nombre: r.nombre, categoria: r.categoria, precio: num(r.precio), duracionMinutos: r.duracion_minutos, recallTipoId: r.recall_tipo_id, descripcion: r.descripcion, indicaciones: r.indicaciones || '', activo: r.activo !== false }),
       preparar: (d) => { if (d.recallTipoId !== undefined) d.recallTipoId = d.recallTipoId ? Number(d.recallTipoId) : null; if (d.seguimientoDias === null) d.seguimientoDias = []; if (typeof d.indicaciones === 'string') d.indicaciones = d.indicaciones.trim() || null; },
       alGuardar: () => { X.olvidarCatalogo('tratamientos'); tratamientos(c); },
     });

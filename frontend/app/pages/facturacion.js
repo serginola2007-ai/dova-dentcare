@@ -175,7 +175,7 @@ const DovaFacturacion = (() => {
   async function tablero(c, navegar) {
     X.vivo(c, ['facturas', 'pagos'], () => tablero(c, navegar));
     const e = await DOVA.get('/facturacion/estadisticas');
-    const kpi = (v, t, sub, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${v}</div><div class="dova-ext-kpi-label">${esc(t)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</div>`;
+    const kpi = (v, t, sub, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor${String(v ?? '').length > 15 ? ' largo' : ''}">${v}</div><div class="dova-ext-kpi-label">${esc(t)}</div>${sub ? `<div class="dova-ext-kpi-sub">${sub}</div>` : ''}</div>`;
     if (!e.emitidas && !e.anuladas) {
       c.innerHTML = `<div class="dova-fac-vacio"><h3>Todavía no hay facturas</h3>
         <p class="dova-nota">Cuando emitas la primera, acá vas a ver lo facturado del día y del mes, lo cobrado y lo pendiente.</p>
@@ -623,7 +623,7 @@ const DovaFacturacion = (() => {
     let rep;
     try { rep = await DOVA.get(`/facturacion/reporte?${q}`); } catch (e) { r.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; return; }
     const t = rep.totales;
-    const kpi = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${v}</div><div class="dova-ext-kpi-label">${esc(l)}</div></div>`;
+    const kpi = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor${String(v ?? '').length > 15 ? ' largo' : ''}">${v}</div><div class="dova-ext-kpi-label">${esc(l)}</div></div>`;
     r.innerHTML = `
       <p class="dova-nota">${desde ? `Del ${fmtFecha(desde)} al ${fmtFecha(hasta)}` : 'Desde el inicio'}</p>
       <div class="dova-ext-kpis">${kpi(fmtGs(t.facturado), 'Total facturado')}${kpi(fmtGs(t.cobrado), 'Total cobrado')}${kpi(fmtGs(t.pendiente), 'Total pendiente', t.pendiente > 0)}${kpi(t.emitidas, 'Facturas emitidas')}${kpi(t.pendientes, 'Facturas pendientes', t.pendientes > 0)}${kpi(`${t.anuladas}`, `Anuladas (${fmtGs(t.totalAnulado)})`)}</div>
@@ -735,7 +735,7 @@ const DovaFacturacion = (() => {
   // =================================================================
   async function panelPaciente(c, pid, navegar) {
     const r = await DOVA.get(`/facturacion/paciente/${pid}/resumen`);
-    const kpi = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor">${v}</div><div class="dova-ext-kpi-label">${esc(l)}</div></div>`;
+    const kpi = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor${String(v ?? '').length > 15 ? ' largo' : ''}">${v}</div><div class="dova-ext-kpi-label">${esc(l)}</div></div>`;
     c.innerHTML = `
       <div class="dova-toolbar"><h3 class="dova-section-title" style="margin:0">Facturación</h3>${puede('facturacion.crear') ? '<button class="dova-btn-primary" data-nueva>+ Nueva factura</button>' : ''}</div>
       <div class="dova-ext-kpis">${kpi(fmtGs(r.totalFacturado), 'Total facturado')}${kpi(fmtGs(r.totalPagado), 'Total pagado')}${kpi(fmtGs(r.totalPendiente), 'Total pendiente', r.totalPendiente > 0)}${kpi(r.anuladas, 'Facturas anuladas')}</div>

@@ -933,3 +933,10 @@ a.dova-btn-link[download] { text-decoration: underline; }
   .dova-int-tablero { grid-template-columns: 1fr; overflow: visible; border: 0; }
   .dova-int-col { border: 0; padding: 0 0 14px; }
 }
+
+/* Panel del dueño y calidad clínica */
+.dova-dueno-avisos { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--border); }
+.dova-dueno-avisos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.dova-cal-medida { border-top: 1px solid var(--border); padding: 12px 0; }
+.dova-cal-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.dova-cal-cab h3 { margin: 0; font-size: 15px; }

@@ -307,9 +307,26 @@ async function verificarBloqueoContable(clinicaId, fecha) {
 
 /** Rentabilidad del período: lo producido menos insumos, laboratorio y comisión.
  *  Por tratamiento no incluye laboratorio (el trabajo de laboratorio no está atado a un tratamiento): ese costo se muestra por odontólogo y en el total. */
+// Costos que carga la clínica: por sesión, porcentaje de lo realizado, o por mes (repartido según los minutos de sillón de TODA la clínica).
+function mesesDe(desde, hasta) {
+  let n = 0;
+  for (let d = new Date(`${desde}T12:00:00Z`); d.toISOString().slice(0, 10) <= hasta; d.setUTCDate(d.getUTCDate() + 1)) n += 1 / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return n;
+}
 async function rentabilidad(clinicaId, { desde, hasta, odontologoId }) {
-  const com = await calcularComisiones(clinicaId, { odontologoId, desde, hasta });
-  const sesIds = com.odontologos.flatMap((o) => o.detalle.filter((d) => d.sesionId).map((d) => d.sesionId));
+  // Se calcula siempre toda la clínica: lo mensual se reparte entre todos aunque se mire a un solo odontólogo.
+  const entera = await calcularComisiones(clinicaId, { desde, hasta });
+  const com = odontologoId ? { ...entera, odontologos: entera.odontologos.filter((o) => o.odontologoId === Number(odontologoId)) } : entera;
+  const [costos, dura, delTurno] = await Promise.all([
+    query('SELECT nombre, tipo, valor::float AS valor, tratamiento_id FROM costos_clinica WHERE clinica_id=$1 AND activo ORDER BY id', [clinicaId]),
+    query('SELECT id, COALESCE(duracion_minutos,30) AS m FROM tratamientos WHERE clinica_id=$1', [clinicaId]),
+    // Lo descontado al atender (kit del tratamiento y kit base, con sus correcciones y devoluciones).
+    query(`SELECT t.odontologo_id, t.tratamiento_id, sum((CASE WHEN ct.origen='devolucion' THEN -1 ELSE 1 END) * ct.cantidad * COALESCE(i.precio_compra,0))::float AS costo,
+                  count(DISTINCT i.id) FILTER (WHERE i.precio_compra IS NULL)::int AS sin_precio
+             FROM consumos_turno ct JOIN turnos t ON t.id=ct.turno_id JOIN insumos i ON i.id=ct.insumo_id
+            WHERE ct.clinica_id=$1 AND t.estado='atendido' AND t.fecha BETWEEN $2 AND $3 GROUP BY 1,2`, [clinicaId, desde, hasta])]);
+  const minDe = Object.fromEntries(dura.rows.map((t) => [t.id, Number(t.m)]));
+  const sesIds = entera.odontologos.flatMap((o) => o.detalle.filter((d) => d.sesionId).map((d) => d.sesionId));
   const redondear = (n) => Math.round(n * 100) / 100;
   const info = sesIds.length ? (await query(
     `SELECT s.id, COALESCE(t.id,0) AS tratamiento_id, COALESCE(t.nombre, 'Sin tratamiento del catálogo') AS tratamiento,
@@ -320,26 +337,33 @@ async function rentabilidad(clinicaId, { desde, hasta, odontologoId }) {
   const porSes = Object.fromEntries(info.map((x) => [x.id, x]));
   const trat = {}; const odo = [];
   let insumosSinPrecio = 0;
+  const idTrat = (d) => (d.atencionId ? d.tratamientoId || 0 : (porSes[d.sesionId] || {}).tratamiento_id || 0);
+  const minutos = (o) => o.detalle.reduce((a, d) => a + (minDe[idTrat(d)] || 30), 0);
+  const totalMin = entera.odontologos.reduce((a, o) => a + minutos(o), 0);
+  const mensual = costos.rows.filter((k) => k.tipo === 'mensual').reduce((a, k) => a + k.valor, 0) * mesesDe(desde, hasta);
+  const otrosDe = (t, valor) => costos.rows.reduce((a, k) => a + (k.tratamiento_id && k.tratamiento_id !== t ? 0 : k.tipo === 'por_sesion' ? k.valor : k.tipo === 'porcentaje' ? (valor * k.valor) / 100 : 0), 0) + (totalMin ? (mensual * (minDe[t] || 30)) / totalMin : 0);
   for (const o of com.odontologos) {
-    let insumos = 0;
+    let insumos = 0; let otros = 0;
     for (const d of o.detalle) {
       const x = d.atencionId ? { tratamiento_id: d.tratamientoId || 0, tratamiento: d.tratamiento, costo_insumos: 0, insumos_sin_precio: 0 } : porSes[d.sesionId]; if (!x) continue;
       const ci = Number(x.costo_insumos); insumos += ci; insumosSinPrecio += x.insumos_sin_precio;
-      const t = trat[x.tratamiento_id] || (trat[x.tratamiento_id] = { tratamientoId: x.tratamiento_id || null, tratamiento: x.tratamiento, sesiones: 0, produccion: 0, costoInsumos: 0, comision: 0 });
+      const t = trat[x.tratamiento_id] || (trat[x.tratamiento_id] = { tratamientoId: x.tratamiento_id || null, tratamiento: x.tratamiento, sesiones: 0, produccion: 0, costoInsumos: 0, otrosCostos: 0, comision: 0 });
+      const ot = otrosDe(x.tratamiento_id, d.valor); otros += ot; t.otrosCostos += ot;
       t.sesiones += 1; t.produccion += d.valor; t.costoInsumos += ci; t.comision += d.comision;
     }
+    for (const k of delTurno.rows.filter((y) => y.odontologo_id === o.odontologoId)) { insumos += k.costo; insumosSinPrecio += k.sin_precio; if (trat[k.tratamiento_id]) trat[k.tratamiento_id].costoInsumos += k.costo; }
     const comision = o.comision; // ya descontado el laboratorio si la regla lo indica
-    const margen = o.produccion - insumos - o.costoLaboratorio - comision;
-    odo.push({ odontologoId: o.odontologoId, odontologo: o.odontologo, sesiones: o.sesiones, produccion: redondear(o.produccion), costoInsumos: redondear(insumos), costoLaboratorio: redondear(o.costoLaboratorio), comision: redondear(comision), margen: redondear(margen), margenPct: o.produccion > 0 ? redondear((margen / o.produccion) * 100) : null });
+    const margen = o.produccion - insumos - o.costoLaboratorio - otros - comision;
+    odo.push({ odontologoId: o.odontologoId, odontologo: o.odontologo, sesiones: o.sesiones, produccion: redondear(o.produccion), costoInsumos: redondear(insumos), costoLaboratorio: redondear(o.costoLaboratorio), otrosCostos: redondear(otros), comision: redondear(comision), margen: redondear(margen), margenPct: o.produccion > 0 ? redondear((margen / o.produccion) * 100) : null });
   }
   const porTratamiento = Object.values(trat).map((t) => {
-    const margen = t.produccion - t.costoInsumos - t.comision;
-    return { ...t, produccion: redondear(t.produccion), costoInsumos: redondear(t.costoInsumos), comision: redondear(t.comision), margen: redondear(margen), margenPct: t.produccion > 0 ? redondear((margen / t.produccion) * 100) : null };
+    const margen = t.produccion - t.costoInsumos - t.otrosCostos - t.comision;
+    return { ...t, produccion: redondear(t.produccion), costoInsumos: redondear(t.costoInsumos), otrosCostos: redondear(t.otrosCostos), comision: redondear(t.comision), margen: redondear(margen), margenPct: t.produccion > 0 ? redondear((margen / t.produccion) * 100) : null };
   }).sort((a, b) => b.margen - a.margen);
   const sum = (arr, k) => redondear(arr.reduce((acc, x) => acc + x[k], 0));
-  const totales = { sesiones: sum(odo, 'sesiones'), produccion: sum(odo, 'produccion'), costoInsumos: sum(odo, 'costoInsumos'), costoLaboratorio: sum(odo, 'costoLaboratorio'), comision: sum(odo, 'comision'), margen: sum(odo, 'margen') };
+  const totales = { sesiones: sum(odo, 'sesiones'), produccion: sum(odo, 'produccion'), costoInsumos: sum(odo, 'costoInsumos'), costoLaboratorio: sum(odo, 'costoLaboratorio'), otrosCostos: sum(odo, 'otrosCostos'), comision: sum(odo, 'comision'), margen: sum(odo, 'margen') };
   totales.margenPct = totales.produccion > 0 ? redondear((totales.margen / totales.produccion) * 100) : null;
-  return { desde, hasta, totales, porTratamiento, porOdontologo: odo.sort((a, b) => b.margen - a.margen), avisos: { insumosSinPrecio } };
+  return { desde, hasta, totales, porTratamiento, porOdontologo: odo.sort((a, b) => b.margen - a.margen), otros: costos.rows.map((k) => k.nombre), avisos: { insumosSinPrecio, mensualSinRepartir: mensual > 0 && !totalMin } };
 }
 
 module.exports = { rentabilidad, cuentaCorriente, reporteAntiguedad, antiguedadPaciente, calcularComisiones, progresoMetas, precioParaPaciente, verificarBloqueoContable, movimientos, AJUSTES_CREDITO, AJUSTES_DEBITO };
