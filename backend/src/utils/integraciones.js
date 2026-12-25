@@ -38,10 +38,14 @@ async function cargar() {
   }
 }
 
-async function refrescar(clinicaId) {
+async function refrescar(clinicaId, deOtraInstancia = false) {
   const r = await query('SELECT * FROM clinica_integraciones WHERE clinica_id=$1', [Number(clinicaId)]);
   if (r.rowCount) cache.set(Number(clinicaId), armar(r.rows[0])); else cache.delete(Number(clinicaId));
+  if (!deOtraInstancia) await instancias.avisar('integraciones', Number(clinicaId));
 }
+const instancias = require('./instancias');
+instancias.alRecibir('integraciones', (id) => { refrescar(id, true).catch((e) => console.error('[integraciones]', e.message)); });
+instancias.alOlvidar(() => { if (cargado) cargar(); });
 
 const de = (clinicaId) => {
   if (!clinicaId) return { wa: null, pp: null };

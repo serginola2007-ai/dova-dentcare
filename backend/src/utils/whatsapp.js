@@ -42,7 +42,21 @@ const algunoConfigurado = () => configurado() || integraciones.hayAlgunaWhatsapp
 
 /* Envía la plantilla con sus valores ({{1}}, {{2}}…). Devuelve el id del
    mensaje que da Meta (sirve para seguir si se entregó y se leyó). */
-async function enviarPlantilla(telefono, valores, { numeroId, plantilla, clinicaId } = {}) {
+async function enviarPlantilla(telefono, valores, opciones = {}) {
+  return conReintentos(() => mandarPlantilla(telefono, valores, opciones));
+}
+/* Reintenta (1 s y 4 s) solo cuando es SEGURO que Meta no aceptó el mensaje: saturación (429), error suyo (5xx) o
+   sin conexión. Un tiempo agotado no se reintenta: pudo haber salido y el paciente lo recibiría dos veces. */
+const ESPERAS = (process.env.WHATSAPP_REINTENTOS_MS || '1000,4000').split(',').map(Number).filter((n) => n >= 0);
+async function conReintentos(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (!e.transitorio || i >= ESPERAS.length) throw e;
+      await new Promise((ok) => { setTimeout(ok, ESPERAS[i]); });
+    }
+  }
+}
+async function mandarPlantilla(telefono, valores, { numeroId, plantilla, clinicaId } = {}) {
   const c = cfg(clinicaId);
   if (!c.token || !c.numeroId) throw new Error('WhatsApp no está configurado');
   // Números de la clínica de demostración (0900…): nunca se les manda nada.
@@ -66,11 +80,14 @@ async function enviarPlantilla(telefono, valores, { numeroId, plantilla, clinica
     const datos = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = (datos.error && (datos.error.error_user_msg || datos.error.message)) || `HTTP ${r.status}`;
-      throw new Error(`WhatsApp rechazó el mensaje: ${String(msg).slice(0, 300)}`);
+      const err = new Error(`WhatsApp rechazó el mensaje: ${String(msg).slice(0, 300)}`);
+      err.transitorio = r.status === 429 || r.status >= 500;
+      throw err;
     }
     return (datos.messages && datos.messages[0] && datos.messages[0].id) || null;
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('WhatsApp no respondió a tiempo');
+    if (e.cause && ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(e.cause.code)) { const err = new Error('No se pudo conectar con WhatsApp'); err.transitorio = true; throw err; }
     throw e;
   } finally { clearTimeout(corte); }
 }

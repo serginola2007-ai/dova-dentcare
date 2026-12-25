@@ -44,7 +44,15 @@ async function permisosSoporte(clinicaId) {
 }
 
 // Para que un cambio de usuario (baja, permisos) se note al instante en este servidor.
-function olvidarUsuario(id) { if (id === undefined) cache.clear(); else cache.delete(Number(id)); }
+// Las demás instancias se enteran por la base (utils/instancias.js).
+function olvidarUsuario(id, deOtraInstancia = false) {
+  if (id === undefined) cache.clear(); else cache.delete(Number(id));
+  cacheSoporte.clear();
+  if (!deOtraInstancia) instancias.avisar('permisos', id === undefined ? '*' : Number(id)).catch(() => {});
+}
+const instancias = require('../utils/instancias');
+instancias.alRecibir('permisos', (id) => olvidarUsuario(id === '*' ? undefined : id, true));
+instancias.alOlvidar(() => { cache.clear(); cacheSoporte.clear(); });
 
 async function authMiddleware(req, res, next) {
   const header = req.headers.authorization || '';

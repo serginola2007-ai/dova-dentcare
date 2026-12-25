@@ -115,8 +115,8 @@ async function reservarEnvio(t, { canal, automatico, usuarioId, reintentar }) {
   if (ins.rowCount) return ins.rows[0].id;
   if (!reintentar) return null;
   // Reintento manual: solo si el anterior falló o quedó colgado.
-  const up = await query(`UPDATE recordatorios_envios SET estado='enviando', error=NULL, canal=$2, telefono=$3, usuario_id=$4, automatico=false, actualizado_en=now()
-      WHERE turno_id=$1 AND tipo='turno' AND (estado='fallo' OR (estado='enviando' AND actualizado_en < now() - interval '10 minutes')) RETURNING id`, [t.id, canal, tel, usuarioId || null]);
+  const up = await query(`UPDATE recordatorios_envios SET estado='enviando', error=NULL, canal=$2, telefono=$3, usuario_id=$4, automatico=$5, intentos=intentos+1, reintentar=false, actualizado_en=now()
+      WHERE turno_id=$1 AND tipo='turno' AND (estado='fallo' OR (estado='enviando' AND actualizado_en < now() - interval '10 minutes')) RETURNING id`, [t.id, canal, tel, usuarioId || null, !!automatico]);
   return up.rowCount ? up.rows[0].id : null;
 }
 
@@ -144,7 +144,7 @@ async function enviarPorApi(t, { automatico = false, usuarioId = null, reintenta
     await registrarComunicacion(t, textoRecordatorio({ nombre: t.nombre, clinica: t.clinica_nombre, fecha: t.fecha, hora: t.hora, odontologo: t.odontologo_nombre, enlace: '(enlace privado)' }), usuarioId);
     return { ok: true, estado: 'enviado' };
   } catch (e) {
-    await query("UPDATE recordatorios_envios SET estado='fallo', error=$2, actualizado_en=now() WHERE id=$1", [envioId, String(e.message).slice(0, 500)]);
+    await query("UPDATE recordatorios_envios SET estado='fallo', error=$2, reintentar=$3, actualizado_en=now() WHERE id=$1", [envioId, String(e.message).slice(0, 500), !!e.transitorio]);
     return { ok: false, estado: 'fallo', error: e.message };
   }
 }
@@ -242,11 +242,12 @@ async function ejecutarAutomaticos({ ignorarHora = false } = {}) {
         if (!whatsapp.configurado(c.id)) continue;
         const fecha = sumarDias(hoyIso(), c.recordatorio_dias);
         const pend = await query(`${SELECT_TURNO} WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado IN ('reservado','confirmado') AND t.confirmacion <> 'confirmado'
-            AND NOT EXISTS (SELECT 1 FROM recordatorios_envios e WHERE e.turno_id=t.id AND e.tipo='turno') ORDER BY t.hora_inicio LIMIT 300`, [c.id, fecha]);
+            AND NOT EXISTS (SELECT 1 FROM recordatorios_envios e WHERE e.turno_id=t.id AND e.tipo='turno'
+              AND NOT (e.estado='fallo' AND e.reintentar AND e.intentos < 4 AND e.actualizado_en < now() - interval '15 minutes')) ORDER BY t.hora_inicio LIMIT 300`, [c.id, fecha]);
         let fallC = 0;
         for (const t of pend.rows) {
           if (motivoNoEnviable(t)) continue;
-          try { const r = await enviarPorApi(t, { automatico: true }); if (r.ok) enviados += 1; else fallC += 1; } catch (_e) { fallC += 1; }
+          try { const r = await enviarPorApi(t, { automatico: true, reintentar: true }); if (r.ok) enviados += 1; else fallC += 1; } catch (_e) { fallC += 1; }
         }
         fallidos += fallC;
         if (fallC) await avisarRecepcion(c.id, { titulo: `${fallC} recordatorio${fallC === 1 ? '' : 's'} de turno no se pudo enviar`, mensaje: 'Revisalos en Seguimiento → Recordatorios de turnos y mandalos a mano.' });

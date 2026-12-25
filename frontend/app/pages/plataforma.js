@@ -527,6 +527,20 @@ const DovaPlataforma = (() => {
     });
   }
 
+  const cuando = (f) => (f ? esc(X.fmtFechaHora(f)) : '-');
+  function copiasHtml(c) {
+    if (!c || !c.ultimas.length) return '<p class="dova-nota dova-nota-alerta">Todavía no hay ninguna copia registrada. Los pasos para activarlas están en docs/COPIAS.md.</p>';
+    return `<p>${c.alDia ? X.badge('Al día', 'ok') : X.badge('Atrasada', 'critica')} Última copia buena: <strong>${cuando(c.ultimaOk)}</strong>. Última restauración probada: <strong>${cuando(c.ultimaRestauracion)}</strong>.</p>
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla" data-sis-copias><thead><tr><th>Fecha</th><th>Copia</th><th>Restauración</th><th>Contenido</th></tr></thead><tbody>
+      ${c.ultimas.map((x) => `<tr><td>${cuando(x.fecha)}</td><td>${x.ok ? X.badge('Hecha', 'ok') : X.badge('Falló', 'critica')}</td><td>${x.restauracion_ok === null ? '-' : x.restauracion_ok ? X.badge('Probada', 'ok') : X.badge('Falló', 'critica')}</td><td>${x.tablas ? `${x.tablas} tablas, ${x.pacientes} pacientes, ${x.turnos} turnos` : `<span class="dova-nota">${esc(x.detalle || '-')}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const TAREA = { recordatorios: 'Recordatorios de turnos', cobranza: 'Avisos de cobro', mensajes: 'Mensajes a pacientes', resumen: 'Resumen del día', precios: 'Precios programados', sifen: 'Factura electrónica', copias: 'Control de copias' };
+  function tareasHtml(l) {
+    if (!l.length) return '<p class="dova-vacio">Todavía no corrió ninguno.</p>';
+    return `<div class="dova-ext-tabla-wrap"><table class="dova-tabla" data-sis-tareas><thead><tr><th>Proceso</th><th>Última vez</th><th>Resultado</th></tr></thead><tbody>
+      ${l.map((t) => `<tr><td>${esc(TAREA[t.nombre] || t.nombre)}</td><td>${cuando(t.inicio)}</td><td>${t.interrumpida ? X.badge('Se interrumpió', 'atencion') : t.ok === null ? X.badge('En curso', 'info') : t.ok ? X.badge('Bien', 'ok') : `${X.badge(`Falló${t.fallos_seguidos > 1 ? ` ${t.fallos_seguidos} veces` : ''}`, 'critica')} <span class="dova-nota">${esc(t.error || '')}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+
   // Estado del sistema: base, versión, memoria, servicios configurados y últimos errores.
   async function sistemaEn(c) {
     c.innerHTML = '<div data-sis>Cargando…</div>';
@@ -549,6 +563,10 @@ const DovaPlataforma = (() => {
           <tr><td>Avisos al celular (push)</td><td>${si(e.avisosPush)}</td></tr>
           <tr><td>Cobro online (Pagopar)</td><td>${si(e.cobroOnline)}</td></tr>
         </tbody></table>
+        <h3 class="dova-section-title">Copias de seguridad</h3>
+        ${copiasHtml(e.copias)}
+        <h3 class="dova-section-title">Procesos automáticos</h3>
+        ${tareasHtml(e.tareas || [])}
         ${(e.clavesIlegibles || []).length ? `<h3 class="dova-section-title">Claves para volver a cargar</h3>
           <p class="dova-nota">Cambió la clave de cifrado del servidor y estas claves ya no se pueden leer. Hasta cargarlas de nuevo, esa función queda sin conectar en esa clínica.</p>
           <table class="dova-tabla" data-sis-claves><tbody>${e.clavesIlegibles.map((x) => `<tr><td>${esc(x.clinica)}</td><td>${esc(x.que.join(', '))}</td></tr>`).join('')}</tbody></table>` : ''}

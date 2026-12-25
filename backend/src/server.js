@@ -12,29 +12,10 @@ const server = app.listen(env.port, () => {
   tiempoReal.conectar();
   // Credenciales de WhatsApp y Pagopar de cada clínica (cargadas desde el panel).
   require('./utils/integraciones').cargar();
-  // Ajustes de precios programados (p. ej. «desde el 1 de enero»): al arrancar y cada hora.
-  const precios = () => require('./modules/tratamientos/precios').aplicarProgramados().then((r) => { if (r.aplicados) console.log(`[precios] ajustes aplicados: ${r.aplicados}`); }).catch((e) => console.error('[precios]', e.message));
-  setTimeout(precios, 15 * 1000).unref();
-  setInterval(precios, 60 * 60 * 1000).unref();
-  // Facturas electrónicas que quedaron sin respuesta del SIFEN: se reintentan cada 5 minutos.
-  const sifen = () => require('./modules/sifen/sifen.service').reintentarPendientes().then((r) => { if (r.revisadas) console.log(`[sifen] revisadas ${r.revisadas}, aprobadas ${r.aprobadas}`); }).catch((e) => console.error('[sifen]', e.message));
-  setTimeout(sifen, 30 * 1000).unref();
-  setInterval(sifen, 5 * 60 * 1000).unref();
-  // Recordatorios de turnos y avisos de cobro por WhatsApp: se revisa cada 10 minutos si toca
-  // mandarlos (además del disparo externo por /api/recordatorios/cron).
-  if (process.env.RECORDATORIOS_AUTOMATICOS !== 'false') {
-    const rec = require('./modules/recordatorios/recordatorios.service');
-    const cob = require('./modules/cobranza/cobranza.service');
-    const correr = () => {
-      rec.ejecutarAutomaticos().then((r) => { if (r.enviados || r.fallidos) console.log(`[recordatorios] enviados ${r.enviados}, fallidos ${r.fallidos}`); }).catch((e) => console.error('[recordatorios]', e.message))
-        .then(() => cob.ejecutarAutomaticos()).then((r) => { if (r && (r.enviados || r.fallidos)) console.log(`[cobranza] enviados ${r.enviados}, fallidos ${r.fallidos}`); }).catch((e) => console.error('[cobranza]', e.message))
-        .then(() => require('./modules/mensajes/mensajes.service').ejecutarAutomaticos()).then((r) => { if (r && (r.enviados || r.fallidos)) console.log(`[mensajes] enviados ${r.enviados}, fallidos ${r.fallidos}`); }).catch((e) => console.error('[mensajes]', e.message))
-        .then(() => require('./modules/resumen/resumen.service').ejecutarAutomaticos()).then((r) => { if (r && (r.enviados || r.fallidos)) console.log(`[resumen] enviados ${r.enviados}, fallidos ${r.fallidos}`); }).catch((e) => console.error('[resumen]', e.message));
-    };
-    setTimeout(correr, 60 * 1000).unref();
-    setInterval(correr, 10 * 60 * 1000).unref();
-  }
+  // Precios programados, SIFEN, recordatorios, avisos de cobro, mensajes y resumen del día.
+  require('./utils/tareas').iniciar();
 });
+
 // Errores que se escaparon de un pedido: quedan en el registro y en el monitoreo
 // (Plataforma → Sistema) en vez de pasar inadvertidos.
 process.on('unhandledRejection', (e) => {
@@ -44,3 +25,30 @@ process.on('unhandledRejection', (e) => {
 // Las conexiones de tiempo real quedan abiertas: que el servidor no las corte.
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
+
+/* Apagado ordenado (cada actualización de Render manda SIGTERM): no entran pedidos nuevos, terminan los que
+   están guardando, terminan los envíos en curso y recién ahí se cierran las conexiones con la base. */
+let apagando = false;
+async function apagar(motivo, codigo = 0) {
+  if (apagando) return; apagando = true;
+  console.log(`[servidor] apagado ordenado (${motivo})`);
+  setTimeout(() => { console.error('[servidor] el apagado tardó demasiado: se cierra igual'); process.exit(codigo || 1); }, 25000).unref();
+  const cerrado = new Promise((ok) => { server.close(ok); });
+  tiempoReal.apagar();
+  server.closeIdleConnections();
+  const libres = setInterval(() => server.closeIdleConnections(), 500);
+  await Promise.all([cerrado, require('./utils/tareas').detener()]);
+  clearInterval(libres);
+  await require('./config/db').pool.end().catch(() => {});
+  console.log('[servidor] apagado');
+  process.exit(codigo);
+}
+process.on('SIGTERM', () => apagar('SIGTERM'));
+process.on('SIGINT', () => apagar('SIGINT'));
+// Una excepción que nadie atajó puede dejar el proceso en mal estado: se anota y se reinicia ordenadamente.
+process.on('uncaughtException', (e) => {
+  console.error('[error sin capturar] excepción', e);
+  require('./utils/monitoreo').registrarError({ ref: 'proceso', metodo: '-', ruta: 'excepción sin capturar', error: e });
+  apagar('excepción sin capturar', 1);
+});
+server.on('error', (e) => { console.error('[servidor]', e.message); process.exit(1); });

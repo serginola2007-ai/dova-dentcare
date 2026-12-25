@@ -2,8 +2,13 @@
 const num = (v, def, min, max) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
 const prod = (process.env.NODE_ENV || 'development') === 'production';
 
+// DOVA_VARIAS_INSTANCIAS=true: hay más de un servidor atendiendo la misma base (ver docs/DESPLIEGUE.md).
+const varias = process.env.DOVA_VARIAS_INSTANCIAS === 'true';
+const almacenPorDefecto = varias ? 'postgres' : 'memoria';
+
 module.exports = {
   prod,
+  variasInstancias: varias,
   sesion: {
     // Duración del token de acceso (se guarda solo en memoria del navegador).
     accesoExpira: process.env.JWT_EXPIRES_IN || '15m',
@@ -29,8 +34,8 @@ module.exports = {
     // contraseña, portal): memoria (un solo servidor, el caso de Render) o postgres
     // (varias instancias, sin infraestructura extra). La interfaz del almacén
     // (middlewares/limite.middleware.js) admite agregar Redis sin tocar las rutas.
-    almacen: ['memoria', 'postgres'].includes(process.env.RATE_LIMIT_STORE) ? process.env.RATE_LIMIT_STORE : 'memoria',
-    almacenPedido: process.env.RATE_LIMIT_STORE || 'memoria',
+    almacen: ['memoria', 'postgres'].includes(process.env.RATE_LIMIT_STORE) ? process.env.RATE_LIMIT_STORE : almacenPorDefecto,
+    almacenPedido: process.env.RATE_LIMIT_STORE || almacenPorDefecto,
     // [máximo, ventana en segundos]
     loginUsuario: [num(process.env.LOGIN_LIMITE_USUARIO_POR_MINUTO, 10, 1, 1000), 60],
     loginIp: [num(process.env.LOGIN_LIMITE_IP_POR_MINUTO, 60, 1, 10000), 60],

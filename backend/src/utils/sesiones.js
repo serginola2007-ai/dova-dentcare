@@ -7,6 +7,7 @@
    - Lista de bloqueo de tokens de acceso (jti) al cerrar sesión. */
 const { query } = require('../config/db');
 const { ApiError } = require('../middlewares/error.middleware');
+const instancias = require('./instancias');
 
 const COMUNES = new Set(['admin', 'administrador', 'password', 'contraseña', 'contrasena', 'dova', '12345678', '123456789', '1234567890',
   'qwerty123', 'password1', 'admin123', 'admin1234', 'clave123', 'clave1234', 'abc12345', 'asuncion1', 'paraguay1', '11111111', '00000000']);
@@ -33,6 +34,7 @@ async function invalidarSesiones(usuarioId, motivo = 'invalidacion') {
   await query('UPDATE refresh_tokens SET revocado=true, revocado_en=COALESCE(revocado_en, now()), motivo=COALESCE(motivo, $2) WHERE usuario_id=$1 AND revocado=false', [Number(usuarioId), String(motivo).slice(0, 30)]);
   require('../middlewares/auth.middleware').olvidarUsuario(Number(usuarioId));
   require('./tiempoReal').cerrarUsuario(Number(usuarioId));
+  await instancias.avisar('usuario', Number(usuarioId));
 }
 
 // ---- jti revocados (cierre de sesión) ----
@@ -43,6 +45,7 @@ async function revocarJti(jti, expSeg) {
   revocados.set(jti, vence.getTime());
   require('./tiempoReal').cerrarJti(jti);
   await query('INSERT INTO tokens_revocados (jti, expira_en) VALUES ($1,$2) ON CONFLICT (jti) DO NOTHING', [String(jti).slice(0, 64), vence]);
+  await instancias.avisar('jti', jti, vence.getTime());
   if (Math.random() < 0.05) await query('DELETE FROM tokens_revocados WHERE expira_en < now()');
 }
 const consultados = new Map(); // jti -> { t, revocado }
@@ -96,22 +99,32 @@ async function cerrarSesion(sid, motivo = 'cerrada') {
   await query('UPDATE sesiones SET cerrada_en=COALESCE(cerrada_en, now()), motivo=COALESCE(motivo, $2) WHERE id=$1', [String(sid), String(motivo).slice(0, 30)]);
   await query('UPDATE refresh_tokens SET revocado=true, revocado_en=COALESCE(revocado_en, now()), motivo=COALESCE(motivo, $2) WHERE sesion_id=$1 AND revocado=false', [String(sid), String(motivo).slice(0, 30)]);
   estados.delete(String(sid));
+  await instancias.avisar('sesion', String(sid));
 }
 async function bloquearSesion(sid, bloqueada) {
   await query(`UPDATE sesiones SET bloqueada=$2, bloqueada_en=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1 AND cerrada_en IS NULL`, [String(sid), !!bloqueada]);
   estados.delete(String(sid));
+  await instancias.avisar('sesion', String(sid));
 }
 
 // Entrar o salir de una clínica como soporte (null = volver al panel).
 async function ponerSoporte(sid, clinicaId) {
   await query('UPDATE sesiones SET soporte_clinica_id=$2 WHERE id=$1', [String(sid), clinicaId ? Number(clinicaId) : null]);
   estados.delete(String(sid));
+  await instancias.avisar('sesion', String(sid));
 }
 // La clínica quitó el permiso: todas las sesiones de soporte adentro de ella vuelven al panel.
 async function sacarSoporteDeClinica(clinicaId) {
   const r = await query('UPDATE sesiones SET soporte_clinica_id=NULL WHERE soporte_clinica_id=$1 RETURNING id', [Number(clinicaId)]);
-  r.rows.forEach((f) => estados.delete(String(f.id)));
+  for (const f of r.rows) { estados.delete(String(f.id)); await instancias.avisar('sesion', String(f.id)); }
   return r.rowCount;
 }
+
+/* Avisos de otra instancia: el corte es casi inmediato (lo que tarda NOTIFY); si se pierde la escucha,
+   el tope es lo que dura cada memoria: 10 s las sesiones, 15 s usuarios y tokens. */
+instancias.alRecibir('usuario', (id) => { estados.clear(); require('../middlewares/auth.middleware').olvidarUsuario(Number(id), true); require('./tiempoReal').cerrarUsuario(Number(id)); });
+instancias.alRecibir('jti', (jti, vence) => { revocados.set(jti, Number(vence) || Date.now() + 900000); require('./tiempoReal').cerrarJti(jti); });
+instancias.alRecibir('sesion', (sid) => { estados.delete(String(sid)); });
+instancias.alOlvidar(() => { estados.clear(); consultados.clear(); });
 
 module.exports = { ponerSoporte, sacarSoporteDeClinica, validarClaveFuerte, invalidarSesiones, revocarJti, jtiRevocado, registrarSesion, estadoSesion, cerrarSesion, bloquearSesion };

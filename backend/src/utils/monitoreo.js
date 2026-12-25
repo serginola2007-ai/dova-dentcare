@@ -81,6 +81,9 @@ async function estado() {
     clavesIlegibles: base.ok ? await clavesIlegibles() : [],
     erroresDesdeInicio: total,
     ultimosErrores: ultimos.slice(0, MAX),
+    tareas: base.ok ? await require('./tareas').estado().catch(() => []) : [],
+    copias: base.ok ? await require('./copias').estado().catch(() => null) : null,
+    variasInstancias: require('../config/seguridad').variasInstancias,
     whatsapp: require('./whatsapp').configurado(),
     correo: (() => { try { return require('./correo').configurado(); } catch (_e) { return false; } })(),
     cobroOnline: !!(process.env.PAGOPAR_PUBLIC_KEY && process.env.PAGOPAR_PRIVATE_KEY),
@@ -88,4 +91,4 @@ async function estado() {
   };
 }
 
-module.exports = { registrarError, estado, estadoBase, version, _internos: { rutaLimpia, mensajeLimpio } };
+module.exports = { mensajeLimpio, registrarError, estado, estadoBase, version, _internos: { rutaLimpia, mensajeLimpio } };

@@ -7,3 +7,4 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 backend/tests/seguridad/rutas.json
+frontend/_redirects

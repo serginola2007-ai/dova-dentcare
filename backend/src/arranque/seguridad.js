@@ -45,15 +45,17 @@ function aplicarSeguridad(app) {
     // HSTS solo tiene efecto sobre https (Render); en la red local por http se ignora.
     strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
   }));
-  // Funciones del navegador que DOVA no usa: deshabilitadas.
+  // Funciones del navegador que DOVA no usa: deshabilitadas (el micrófono, solo para el dictado de la ficha).
   app.use((req, res, next) => {
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=()');
     next();
   });
   // CORS: el propio sitio (pantallas servidas por este servidor) siempre puede
   // usar la API; además, solo los orígenes listados en CORS_ORIGIN (ej. un
   // frontend en Netlify). Sin CORS_ORIGIN, en producción NO se acepta ningún
-  // otro origen. DOVA no usa cookies, así que nunca se habilitan credenciales.
+  // otro origen. Nunca se habilitan credenciales: la sesión usa cookies
+  // SameSite=Strict, así que un front en otro dominio tiene que pasar por un proxy del mismo
+  // sitio (netlify.toml, docs/DESPLIEGUE.md). CORS_ORIGIN autoriza el Origin de ese sitio.
   app.use(cors((req, cb) => {
     const origin = req.get('Origin');
     const propio = `${req.protocol}://${req.get('host')}`;

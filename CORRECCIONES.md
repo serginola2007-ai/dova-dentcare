@@ -14,6 +14,15 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Operación confiable: despliegue separado, varios servidores y copias probadas (0076, 25/12/2026)
+- **Pantallas en Netlify con el backend aparte:** se podía entrar, pero la cookie no llegaba, la renovación quedaba bloqueada (la sesión moría a los 15 minutos o al recargar) y las ventanas no abrían por `X-Frame-Options: DENY`. Ahora Netlify reenvía `/api` y `/c` al backend (un solo dominio) y solo DOVA puede abrirse dentro de DOVA. Sin `DOVA_API_URL` el build falla. Prueba: `tests/ui-netlify.js` (15).
+- **Guardar una sola vez** también cuando el servidor se reinicia en el medio (cada actualización) o hay más de uno: la respuesta se anota en la base, no en la memoria.
+- **Apagado ordenado:** el servidor termina lo que está guardando y los envíos en curso antes de cerrarse.
+- **Procesos automáticos:** corren en un solo servidor a la vez y dejan anotado su resultado; un fallo se ve en Plataforma → Estado del sistema. WhatsApp se reintenta solo cuando es seguro que Meta no aceptó el mensaje.
+- **SSL:** una base por internet ahora valida el certificado. La red interna de Render sigue cifrada como antes.
+- **Copias:** cada copia se descifra y se restaura en una base descartable; días de guardado configurables; DOVA avisa si falla o si hace más de 36 horas que no hay una buena. Siguen necesitando los secretos de GitHub.
+- Pruebas: `tests/confiabilidad.test.js` (21). Guía: `docs/DESPLIEGUE.md`.
+
 ## Agenda sin turnos encimados (25/12/2026)
 - **Volver a confirmar un turno cancelado o ausente** ahora revisa que el horario siga libre. Antes, si otro paciente ya lo había tomado, quedaban dos en el mismo lugar.
 - Un turno «Reprogramado» libera su horario en todos lados (en la agenda y en la web seguía ocupado).

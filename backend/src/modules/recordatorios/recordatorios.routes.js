@@ -27,20 +27,17 @@ interno.put('/mi-whatsapp', requirePermiso('recordatorios.propios', 'agenda.conf
 // ---- Disparo programado (cron externo; el servidor gratuito de Render se duerme) ----
 // POST /api/recordatorios/cron con la cabecera X-DOVA-CRON = CRON_SECRET.
 const cron = express.Router();
+function exigirClaveCron(req) {
+  const secreto = Buffer.from(process.env.CRON_SECRET || ''); const dado = Buffer.from(String(req.headers['x-dova-cron'] || ''));
+  if (secreto.length < 16 || dado.length !== secreto.length || !crypto.timingSafeEqual(dado, secreto)) throw new ApiError(404, 'Recurso no encontrado');
+}
 cron.post('/', h(async (req) => {
-  const secreto = process.env.CRON_SECRET || '';
-  const dado = String(req.headers['x-dova-cron'] || '');
-  const ok = secreto.length >= 16 && dado.length === secreto.length && crypto.timingSafeEqual(Buffer.from(dado), Buffer.from(secreto));
-  if (!ok) throw new ApiError(404, 'Recurso no encontrado');
-  const r = await s.ejecutarAutomaticos();
-  // También los avisos de cobro (a su propia hora).
-  r.cobranza = await require('../cobranza/cobranza.service').ejecutarAutomaticos();
-  r.mensajes = await require('../mensajes/mensajes.service').ejecutarAutomaticos();
-  r.resumen = await require('../resumen/resumen.service').ejecutarAutomaticos();
-  r.precios = await require('../tratamientos/precios').aplicarProgramados();
-  r.sifen = await require('../sifen/sifen.service').reintentarPendientes();
-  return r;
+  exigirClaveCron(req);
+  const r = await require('../../utils/tareas').correrTodo();
+  return { ...(r.recordatorios || {}), ...r };
 }));
+// Resultado de la copia de seguridad diaria (.github/workflows/copias.yml).
+cron.post('/copia', h(async (req) => { exigirClaveCron(req); return require('../../utils/copias').registrar(req.body || {}); }));
 
 // ---- Webhook de WhatsApp (Meta) ----
 const webhook = express.Router();

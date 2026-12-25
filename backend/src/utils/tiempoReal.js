@@ -9,6 +9,8 @@
 const { Client } = require('pg');
 const cfg = require('../config/seguridad').sse;
 
+const instancias = require('./instancias');
+
 const clientes = new Set(); // { res, clinicaId, usuarioId }
 let pg = null; let reintento = null; let activo = false;
 
@@ -31,27 +33,28 @@ function repartir(msg) {
 async function conectar() {
   if (!process.env.DATABASE_URL || process.env.NODE_ENV === 'test') return;
   activo = true;
-  const esLocal = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL);
-  const ssl = process.env.PGSSL === 'true' || (!esLocal && process.env.NODE_ENV === 'production');
-  const cli = new Client({ connectionString: process.env.DATABASE_URL, ssl: ssl ? { rejectUnauthorized: false } : false });
+  const { opcionesSSL, sinSslmode } = require('../config/ssl');
+  const cli = new Client({ connectionString: sinSslmode(process.env.DATABASE_URL), ssl: opcionesSSL(process.env.DATABASE_URL), keepAlive: true });
   const caer = (e) => {
     if (pg !== cli) return;
     console.error('[tiempo real] conexión perdida:', e && e.message);
     pg = null; try { cli.end(); } catch (_e) { /* */ }
     // Las pantallas reciben "reconectado" para ponerse al día con lo que se perdió.
     for (const c of clientes) enviar(c, 'cambio', { t: '*' });
-    clearTimeout(reintento); reintento = setTimeout(conectar, 3000);
+    clearTimeout(reintento); if (activo) reintento = setTimeout(conectar, 3000);
   };
   cli.on('error', caer);
   cli.on('end', () => caer(new Error('cerrada')));
-  cli.on('notification', repartir);
+  cli.on('notification', (m) => (m.channel === instancias.CANAL ? instancias.recibir(m.payload) : repartir(m)));
   try {
     await cli.connect();
     await cli.query('LISTEN dova_cambios');
+    await cli.query(`LISTEN ${instancias.CANAL}`);
     pg = cli;
+    instancias.olvidarTodo(); // mientras no se escuchaba pudo cambiar algo en otra instancia
   } catch (e) {
     console.error('[tiempo real] no se pudo escuchar la base:', e.message);
-    clearTimeout(reintento); reintento = setTimeout(conectar, 5000);
+    clearTimeout(reintento); if (activo) reintento = setTimeout(conectar, 5000);
   }
 }
 
@@ -90,4 +93,13 @@ function cerrar(filtro) {
 const cerrarUsuario = (usuarioId) => cerrar((c) => Number(c.usuarioId) === Number(usuarioId));
 const cerrarJti = (jti) => jti && cerrar((c) => c.jti === jti);
 
-module.exports = { conectar, suscribir, cerrarUsuario, cerrarJti, _clientes: clientes, estaActivo: () => activo && !!pg };
+// Apagado ordenado: las pantallas se reconectan solas (a la instancia nueva).
+function apagar() {
+  activo = false; clearTimeout(reintento);
+  for (const c of [...clientes]) { try { enviar(c, 'renovar', {}); c.res.end(); } catch (_e) { /* */ } }
+  clientes.clear();
+  const cli = pg; pg = null;
+  if (cli) cli.end().catch(() => {});
+}
+
+module.exports = { apagar, conectar, suscribir, cerrarUsuario, cerrarJti, _clientes: clientes, estaActivo: () => activo && !!pg };

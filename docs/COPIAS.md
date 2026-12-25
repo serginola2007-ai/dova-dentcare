@@ -1,10 +1,12 @@
 # Copias de seguridad de la base
 
 ## Qué hace
-- Todos los días a las 03:17 (hora de Paraguay), GitHub hace una copia completa de la base de DOVA (`.github/workflows/copias.yml`).
+- Todos los días a las 04:17 (hora de Paraguay), GitHub hace una copia completa de la base de DOVA (`.github/workflows/copias.yml`).
 - Antes de guardarla, verifica que se puede leer y que trae pacientes, turnos, usuarios y el historial de cambios.
 - La copia se **cifra con AES-256** antes de salir del servidor de GitHub. Sin la clave, el archivo no sirve para nada.
-- Se guardan las copias de los **últimos 30 días** (GitHub → Actions → "Copia de seguridad" → cada ejecución → *Artifacts*).
+- **Prueba cada copia:** la descifra y la restaura en una base vacía y descartable (nunca en la real), y compara tablas, pacientes y turnos con el original.
+- Informa el resultado a DOVA: se ve en Plataforma → Estado del sistema. Si falla, si no se puede restaurar o si pasan más de 36 horas sin una buena, avisa en la campanita.
+- Se guardan las copias de los **últimos 30 días** (se cambia con la variable `DOVA_BACKUP_DIAS` del repositorio, hasta 90) (GitHub → Actions → "Copia de seguridad" → cada ejecución → *Artifacts*).
 - Cada copia tiene su huella SHA-256: al restaurar se comprueba que nadie la alteró.
 
 ## Activarlo (una sola vez, 5 minutos)
@@ -12,6 +14,7 @@
 2. GitHub → repositorio → **Settings → Secrets and variables → Actions → New repository secret**:
    - `DOVA_BACKUP_DATABASE_URL` = la URL del paso 1.
    - `DOVA_BACKUP_CLAVE` = una frase larga que solo sepan ustedes (20 caracteres o más; por ejemplo cuatro palabras sueltas y números).
+   - `DOVA_CRON_SECRET` = el valor de `CRON_SECRET` en Render (Environment). Con ella DOVA recibe el resultado, y además salen los recordatorios programados.
 3. **Guardar la clave también fuera de GitHub** (gestor de contraseñas o papel en un lugar seguro). Si se pierde, las copias no se pueden abrir.
 4. Actions → "Copia de seguridad" → **Run workflow** para probarla. Tiene que terminar en verde y mostrar el archivo en *Artifacts*.
 
@@ -25,6 +28,10 @@
 3. Si está todo bien, repetir contra la base real (o apuntar el servicio `dova` a la base restaurada en Render → Environment → `DATABASE_URL`).
 
 4. Si además se rehace el servicio web en Render, copiar del anterior la variable `DOVA_CLAVE_SECRETOS` (o `JWT_SECRET`, si esa no estaba). Con ellas se cifran las claves propias de cada clínica (WhatsApp, Pagopar, certificado de SIFEN). Si se pierden, los datos quedan bien pero esas claves hay que cargarlas de nuevo; Plataforma → Estado del sistema dice cuáles.
+
+**Con la instalación paga** la base no acepta conexiones de internet (`ipAllowList: []` en `render-pago.yaml`) y GitHub no puede copiarla. Opciones: usar solo los respaldos propios de Render, o abrir el acceso (Render → `dova-db` → Access Control) para sumar esta copia externa. La conexión va cifrada y con clave, pero la base queda visible desde afuera: es una decisión de seguridad.
+
+Las copias son **solo de la base**: las fotos y los estudios subidos no están incluidos.
 
 Requisitos para restaurar: `gpg` y las herramientas de PostgreSQL 16 (`pg_restore`, `psql`).
 

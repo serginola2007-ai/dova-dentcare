@@ -1,14 +1,15 @@
-# Copia de seguridad diaria de la base de DOVA, cifrada.
-# - Se guarda como "artifact" del workflow durante 30 días (una por día).
-# - Va cifrada con AES-256 (gpg) usando DOVA_BACKUP_CLAVE: sin esa clave el archivo no sirve.
+# Copia de seguridad diaria de la base de DOVA: cifrada, verificada y PROBADA (scripts/copia.sh).
+# - Cada copia se restaura en una base vacía y descartable de este mismo trabajo: nunca en la real.
+# - Queda como "artifact" cifrado con AES-256. Días que se guarda: variable DOVA_BACKUP_DIAS (30 si no está; máximo 90).
 # Secretos (GitHub → Settings → Secrets and variables → Actions):
 #   DOVA_BACKUP_DATABASE_URL  la "External Database URL" de Render (dova-db → Connect)
 #   DOVA_BACKUP_CLAVE         una frase larga (20+ caracteres) guardada también FUERA de GitHub
-# Sin los dos secretos la corrida falla (en rojo) para avisar. Restaurar: docs/COPIAS.md.
+#   DOVA_CRON_SECRET          el CRON_SECRET de Render: DOVA muestra el resultado y avisa si falla
+# Si algo falla, la corrida queda en rojo (GitHub manda un correo) y DOVA avisa en la campanita.
 name: Copia de seguridad
 on:
   schedule:
-    - cron: "17 7 * * *"   # 03:17 de Paraguay
+    - cron: "17 7 * * *"   # 04:17 de Paraguay
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -16,38 +17,34 @@ concurrency: { group: copias, cancel-in-progress: false }
 jobs:
   copia:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    services:
+      prueba:   # base aislada donde se prueba la restauración; desaparece al terminar
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: prueba, POSTGRES_DB: prueba }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 12
     steps:
-      - name: Volcar, verificar y cifrar
+      - uses: actions/checkout@v4
+      - name: Copiar, cifrar y probar la restauración
         id: copia
         env:
           BASE: ${{ secrets.DOVA_BACKUP_DATABASE_URL }}
           CLAVE: ${{ secrets.DOVA_BACKUP_CLAVE }}
-        run: |
-          set -euo pipefail
-          # Sin los secretos la copia NO se hace: se marca en rojo para que llegue el aviso de GitHub (antes pasaba en verde y nadie se enteraba).
-          if [ -z "$BASE" ] || [ -z "$CLAVE" ]; then echo "::error::Faltan DOVA_BACKUP_DATABASE_URL o DOVA_BACKUP_CLAVE: NO se hizo la copia de seguridad. Ver docs/COPIAS.md"; echo "hay=no" >> "$GITHUB_OUTPUT"; exit 1; fi
-          if [ ${#CLAVE} -lt 20 ]; then echo "::error::DOVA_BACKUP_CLAVE tiene que tener al menos 20 caracteres"; exit 1; fi
-          umask 077
-          nombre="dova-$(date -u +%Y%m%d-%H%M).dump"
-          # pg_dump de la misma versión que la base (Postgres 16) desde la imagen oficial.
-          docker run --rm -e BASE postgres:16-alpine sh -c 'pg_dump "$BASE" -Fc --no-owner --no-acl' > "$nombre"
-          # Verificar que el volcado se puede leer y que trae las tablas principales.
-          docker run --rm -i postgres:16-alpine pg_restore --list < "$nombre" > lista.txt
-          for t in pacientes turnos usuarios auditoria; do grep -q "TABLE DATA public $t " lista.txt || { echo "::error::La copia no trae la tabla $t"; exit 1; }; done
-          echo "Tamaño: $(du -h "$nombre" | cut -f1), objetos: $(wc -l < lista.txt)"
-          printf '%s' "$CLAVE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "$nombre.gpg" "$nombre"
-          shred -u "$nombre" lista.txt
-          sha256sum "$nombre.gpg" > "$nombre.gpg.sha256"
-          echo "hay=si" >> "$GITHUB_OUTPUT"; echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
-      - name: Guardar la copia (30 días)
-        if: steps.copia.outputs.hay == 'si'
+          CRON: ${{ secrets.DOVA_CRON_SECRET }}
+          DOVA_URL: ${{ vars.DOVA_URL || 'https://dova.onrender.com' }}
+          PRUEBA_BASE: postgres://postgres:prueba@localhost:5432/prueba
+          PG_DOCKER: postgres:16-alpine
+        run: ./scripts/copia.sh
+      - name: Guardar la copia
+        # También si falló la prueba: una copia dudosa es mejor que ninguna, y la corrida igual queda en rojo.
+        if: always() && steps.copia.outputs.hay == 'si'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.copia.outputs.nombre }}
           path: |
             ${{ steps.copia.outputs.nombre }}.gpg
             ${{ steps.copia.outputs.nombre }}.gpg.sha256
-          retention-days: 30
+          retention-days: ${{ vars.DOVA_BACKUP_DIAS || 30 }}
           if-no-files-found: error
           compression-level: 0

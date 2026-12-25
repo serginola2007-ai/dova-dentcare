@@ -18,8 +18,7 @@ dova/
     │   ├── api.js         Cliente HTTP (sesión, tokens, endpoints)
     │   ├── app/pages/vistas.js       Todas las pantallas (HTML + listeners)
     │   ├── app/styles/base.css       Variables de marca y estilos base compartidos
-    │   ├── config.js      URL del backend para desarrollo local (ver Netlify más abajo)
-    │   └── config.template.js  Plantilla que Netlify usa para generar config.js en el build
+    │   └── config.js      URL del backend para desarrollo local
     ├── mecanico/         index.html de entrada (el único diseño, claro y oscuro)
     └── mecanico/         Diseño 4: sistema de escritorio clásico con los colores de la clínica, íconos y parámetros activos
 ```
@@ -89,25 +88,14 @@ variable `ADMIN_PASSWORD` antes del primer seed, el admin se crea con esa clave.
 | `JWT_EXPIRES_IN` | Duración del access token (default `15m`) |
 | `JWT_REFRESH_EXPIRES_IN` | Duración del refresh token (default `7d`) |
 | `CORS_ORIGIN` | Uno o varios orígenes separados por coma (sin barra final) desde los que se acepta el frontend, ej. `https://tu-sitio.netlify.app`, o `*` para permitir cualquiera (solo en desarrollo) |
-| `PGSSLMODE` | Poner en `require` cuando el Postgres es remoto (Render y la mayoría de los administrados lo exigen). Se detecta solo si `DATABASE_URL` no apunta a `localhost` y `NODE_ENV=production`, así que en general no hace falta setearla a mano — `render.yaml` ya la incluye |
+| `PGSSL_CA`, `PGSSL_SIN_VERIFICAR` | Cifrado con la base: se decide solo. Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) |
 
 Ninguna de estas variables tiene un valor real en el repositorio — `.env` no
 se versiona (agregalo a tu `.gitignore` si no está).
 
 ### Frontend (Netlify)
 
-El frontend no usa un bundler (no es Vite/webpack), así que la URL del
-backend NO se hardcodea en el HTML: se inyecta en el build de Netlify.
-
-| Variable (en Netlify > Site settings > Environment variables) | Qué es |
-|---|---|
-| `DOVA_API_URL` | URL pública del backend desplegado, ej. `https://dova-api.onrender.com/api` |
-
-El build de Netlify (definido en `netlify.toml`) genera
-`frontend/app/core/config.js` a partir de `frontend/app/core/config.template.js`,
-reemplazando el placeholder por el valor de `DOVA_API_URL`. Si la variable no
-está seteada, cae al `localhost:4000` de desarrollo (útil para un build de
-prueba, pero hay que configurarla para producción real).
+Solo si las pantallas se publican aparte. `scripts/preparar-netlify.js` arma el build a partir de `DOVA_API_URL` (obligatoria: sin ella el build falla) y Netlify reenvía `/api` al backend. Pasos en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 Para desarrollo local no hace falta tocar nada: `frontend/app/core/config.js`
 ya viene versionado con `http://localhost:4000/api` para que `Iniciar DOVA.bat`
@@ -180,10 +168,7 @@ otro dominio, ej. Netlify).
 
 ### Alternativa: pantallas en Netlify y API en Render
 
-También se puede publicar `frontend/` en Netlify (lee `netlify.toml`) con
-la variable `DOVA_API_URL` = `https://<tu-servicio>.onrender.com/api`, y
-en Render agregar `CORS_ORIGIN` = la dirección de Netlify. No es
-necesario si se usa Render solo.
+Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md): variables, varios servidores, actualización y recuperación.
 
 ### Base de datos
 

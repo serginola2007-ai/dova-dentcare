@@ -8,13 +8,8 @@ const { AsyncLocalStorage } = require('async_hooks');
 // como texto de punta a punta.
 types.setTypeParser(1082, (v) => v);
 
-// Render (y la mayoría de los Postgres gestionados en la nube) exigen SSL
-// pero con un certificado que node no puede validar por su propia CA local,
-// así que se pide SSL sin verificar el certificado. En local (DATABASE_URL
-// apuntando a localhost) no hace falta y se deja sin SSL para no romper el
-// desarrollo en la compu.
-const esLocal = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL || '');
-const necesitaSSL = process.env.PGSSL === 'true' || (!esLocal && process.env.NODE_ENV === 'production');
+// Cifrado de la conexión: ver config/ssl.js.
+const { opcionesSSL, sinSslmode } = require('./ssl');
 
 // Huso horario de la clínica para la base: "hoy" (current_date, now()::date)
 // tiene que ser el día de Paraguay, no el de UTC. Sin esto, en un servidor en
@@ -22,9 +17,10 @@ const necesitaSSL = process.env.PGSSL === 'true' || (!esLocal && process.env.NOD
 const HUSO = process.env.DOVA_TZ || 'America/Asuncion';
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: sinSslmode(process.env.DATABASE_URL),
+  max: Math.min(100, Math.max(5, Number(process.env.DB_CONEXIONES) || 10)), // por instancia
   connectionTimeoutMillis: 10000, // si la base no contesta, se avisa en 10 s en vez de esperar sin fin
-  ssl: necesitaSSL ? { rejectUnauthorized: false } : false,
+  ssl: opcionesSSL(process.env.DATABASE_URL),
   // jit=off: Postgres compilaba consultas chicas y tardaba más en compilar que en responder (720 ms → 30 ms en indicadores).
   options: `-c TimeZone=${HUSO} -c jit=off`,
 });

@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0075 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0076 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -306,7 +306,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 
 ## Guardar una sola vez, planes de cuotas y volumen (0074, 25/12/2026)
-- `DOVA.post` junta pedidos idénticos en curso y manda `X-DOVA-Operacion`; si no hubo respuesta, el reintento usa el mismo número. `utils/operacionUnica.js` (llamado al final de `auth.middleware`) devuelve la respuesta guardada, en memoria, 15 min. Supone un solo proceso: con varias instancias hay que pasarlo a la base.
+- `DOVA.post` junta pedidos idénticos en curso y manda `X-DOVA-Operacion`; si no hubo respuesta, el reintento usa el mismo número. `utils/operacionUnica.js` (llamado al final de `auth.middleware`) devuelve la respuesta guardada en `operaciones_unicas`, 15 min. No soltar la reserva cuando el navegador corta: el guardado sigue.
 - Planes de pago: `POST /api/planes-pago/:id/anular {motivo}` (`planes_pago.manage`). Plan `cancelado`, cuotas sin pagar `anulada`. Toda consulta de cuotas por cobrar filtra las dos cosas. `pagos.anular` reabre la cuota (`reabrirCuota`). Un plan vigente por presupuesto.
 - Deshacer (0075): salir de `atendido` anula el cargo (`cargo-atencion.anularAtencion`) y devuelve insumos; toda acción nueva que genere plata o stock necesita su inversa y un control en `tests/cuentas-cierran.test.js` (simulación al azar; `PASOS` y `SEMILLA` por entorno). Correrla después de tocar cobros, agenda, caja, facturas o stock.
 - Agenda: `cancelado`, `no_asistio` y `reprogramado` liberan el horario en todas las consultas; reactivar un turno valida como si fuera nuevo. Después de tocar agenda o reservas web, correr `tests/agenda-simultanea.test.js`.
@@ -328,3 +328,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Monitoreo: `utils/monitoreo.js` (errores 500 en memoria sin datos personales, aviso a proveedores cada 15 min como máximo), `/api/health` (vivo, lo usa Render) y `/api/health/completo` (con base, para UptimeRobot), `GET /api/plataforma/sistema` (modal «Estado del sistema»). Guía `docs/MONITOREO.md`. Prueba: `tests/monitoreo.test.js`.
 - Legales: `frontend/dova/terminos.html`, `frontend/dova/privacidad.html` (Ley 7593/2025: la clínica es responsable, DOVA encargado), `frontend/web/privacidad.html` (aviso para pacientes) y `docs/legal/contrato-servicio.md`. Si cambia un proveedor (Render, GitHub, Meta, correo, Pagopar), actualizar la tabla de la política y la cláusula séptima.
 - Copias: el workflow falla en rojo si faltan los secretos. Pendientes con cuentas externas: `docs/PASOS-PENDIENTES.md`.
+
+## Operación confiable (0076, 25/12/2026)
+- Todo lo automático se suma en `utils/tareas.js` (`ENVIOS`/`SIEMPRE`), nunca con un `setInterval` suelto: un solo servidor a la vez, resultado en `tareas_ejecuciones`, visible en Plataforma → Estado del sistema.
+- Memorias por proceso (permisos, sesiones, credenciales): avisar a las demás instancias con `utils/instancias.js` (`avisar`/`alRecibir`/`alOlvidar`).
+- SSL de la base: solo `config/ssl.js`. Copias: `scripts/copia.sh` (vuelca, cifra y prueba la restauración; rechaza una base que no sea local y vacía).
+- Netlify: `scripts/preparar-netlify.js` + proxy del mismo origen; las cabeceras de `netlify.toml` tienen que seguir a `arranque/seguridad.js`. Prueba: `tests/ui-netlify.js` con `CORS_ORIGIN=http://localhost:4800`.

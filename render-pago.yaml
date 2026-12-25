@@ -126,5 +126,6 @@ databases:
     user: dova
     diskSizeGB: 5
     # Sin acceso desde internet: solo el servicio de DOVA (red interna de
-    # Render) puede conectarse a la base de pacientes.
+    # Render) puede conectarse a la base de pacientes. Con esto la copia diaria de GitHub
+    # NO puede entrar: ver docs/COPIAS.md → «Con la instalación paga».
     ipAllowList: []
