@@ -27,11 +27,17 @@ async function movimientos(clinicaId, pacienteId) {
     query("SELECT id, fecha, monto, metodo, concepto FROM pagos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='pagado'", [clinicaId, pacienteId]),
     query('SELECT a.*, u.nombre AS usuario_nombre FROM ajustes_cuenta a LEFT JOIN usuarios u ON u.id=a.usuario_id WHERE a.clinica_id=$1 AND a.paciente_id=$2 AND NOT a.anulado', [clinicaId, pacienteId]),
   ]);
-  const fechaDe = (f) => (f instanceof Date ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(f) : String(f).slice(0, 10));
+  return armarMovimientos(pres.rows, pagos.rows, ajustes.rows);
+}
+
+// Un solo formateador: crear uno por fila es lo más lento de todo el cálculo.
+const FECHA_PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' });
+const fechaDe = (f) => (f instanceof Date ? FECHA_PY.format(f) : String(f).slice(0, 10));
+function armarMovimientos(pres, pagos, ajustes) {
   const lista = [
-    ...pres.rows.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'presupuesto', referenciaId: p.id, concepto: `Presupuesto #${p.id} aceptado`, debe: Number(p.total), haber: 0 })),
-    ...pagos.rows.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'pago', referenciaId: p.id, concepto: `Pago ${p.metodo}${p.concepto ? ' — ' + p.concepto : ''}`, debe: 0, haber: Number(p.monto) })),
-    ...ajustes.rows.map((a) => ({
+    ...pres.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'presupuesto', referenciaId: p.id, concepto: `Presupuesto #${p.id} aceptado`, debe: Number(p.total), haber: 0 })),
+    ...pagos.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'pago', referenciaId: p.id, concepto: `Pago ${p.metodo}${p.concepto ? ' — ' + p.concepto : ''}`, debe: 0, haber: Number(p.monto) })),
+    ...ajustes.map((a) => ({
       fecha: fechaDe(a.fecha), tipo: 'ajuste', subtipo: a.tipo, referenciaId: a.id, turnoId: a.turno_id || undefined, concepto: a.tipo === 'atencion' ? a.motivo : `${a.tipo.replace('_', ' ')}: ${a.motivo}`,
       debe: AJUSTES_DEBITO.includes(a.tipo) ? Number(a.monto) : 0, haber: AJUSTES_CREDITO.includes(a.tipo) ? Number(a.monto) : 0, usuario: a.usuario_nombre,
     })),
@@ -56,7 +62,6 @@ async function calendarios(clinicaId, pacienteId = null) {
     FROM planes_pago pp LEFT JOIN cuotas c ON c.plan_pago_id=pp.id
     WHERE pp.clinica_id=$1 AND ($2::int IS NULL OR pp.paciente_id=$2) AND pp.presupuesto_id IS NOT NULL AND pp.estado NOT IN ('cancelado','cancelada','anulado')
     GROUP BY pp.id`, [clinicaId, pacienteId === null ? null : Number(pacienteId)]);
-  const fechaDe = (f) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(f);
   const todos = {};
   for (const p of r.rows) {
     const cal = (todos[p.paciente_id] = todos[p.paciente_id] || {});
@@ -116,20 +121,34 @@ async function cuentaCorriente(clinicaId, pacienteId) {
   };
 }
 
-// Antigüedad de deuda de toda la clínica (lista de cobranza).
+// Antigüedad de deuda de toda la clínica (lista de cobranza). Primero la base dice quién debe
+// (un saldo por paciente) y después se traen de una vez los movimientos solo de esos.
 async function reporteAntiguedad(clinicaId) {
   const pacs = await query(
-    `SELECT DISTINCT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p
-      WHERE p.clinica_id=$1 AND (EXISTS (SELECT 1 FROM presupuestos pr WHERE pr.paciente_id=p.id AND pr.estado='aceptado')
-                              OR EXISTS (SELECT 1 FROM ajustes_cuenta a WHERE a.paciente_id=p.id AND a.tipo IN ('recargo','atencion') AND NOT a.anulado))`, [clinicaId]);
+    `WITH mov AS (
+        SELECT paciente_id, total AS m FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado'
+        UNION ALL SELECT paciente_id, -monto FROM pagos WHERE clinica_id=$1 AND estado='pagado'
+        UNION ALL SELECT paciente_id, CASE WHEN tipo = ANY($2::text[]) THEN monto WHEN tipo = ANY($3::text[]) THEN -monto ELSE 0 END
+          FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado),
+      s AS (SELECT paciente_id FROM mov GROUP BY paciente_id HAVING sum(m) > 0)
+     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 ORDER BY p.id`,
+    [clinicaId, AJUSTES_DEBITO, AJUSTES_CREDITO]);
+  const ids = pacs.rows.map((p) => p.id);
+  const [pres, pagos, ajustes] = ids.length ? await Promise.all([
+    query("SELECT id, paciente_id, fecha, total FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),
+    query("SELECT id, paciente_id, fecha, monto, metodo FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),
+    query('SELECT id, paciente_id, fecha, tipo, monto, motivo FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado AND paciente_id = ANY($2::int[])', [clinicaId, ids]),
+  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }];
+  const porPaciente = (filas) => { const m = new Map(); for (const f of filas) { const l = m.get(f.paciente_id); if (l) l.push(f); else m.set(f.paciente_id, [f]); } return m; };
+  const [mPres, mPagos, mAjustes] = [pres, pagos, ajustes].map((r) => porPaciente(r.rows));
   const filas = [];
   const cals = await calendarios(clinicaId);
   const totales = { saldo: 0, vencido: 0, aVencer: 0, conDeudaVencida: 0, '0_30': 0, '31_60': 0, '61_90': 0, '90_mas': 0 };
   for (const p of pacs.rows) {
-    const lista = await movimientos(clinicaId, p.id);
+    const lista = armarMovimientos(mPres.get(p.id) || [], mPagos.get(p.id) || [], mAjustes.get(p.id) || []);
     const saldo = lista.length ? lista[lista.length - 1].saldo : 0;
     if (saldo <= 0) continue;
-    const { tramos, vencido, aVencer, proximoVencimiento } = await antiguedadPaciente(clinicaId, p.id, lista, cals[p.id] || {});
+    const { tramos, vencido, aVencer, proximoVencimiento } = antiguedad(lista, hoyIso(), cals[p.id] || {});
     const ultimoPago = [...lista].reverse().find((m) => m.tipo === 'pago');
     filas.push({ paciente: p, saldo, vencido, aVencer, proximoVencimiento, tramos, ultimoPago: ultimoPago ? ultimoPago.fecha : null });
     totales.saldo += saldo; totales.vencido += vencido; totales.aVencer += aVencer;

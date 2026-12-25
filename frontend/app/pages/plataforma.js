@@ -549,6 +549,9 @@ const DovaPlataforma = (() => {
           <tr><td>Avisos al celular (push)</td><td>${si(e.avisosPush)}</td></tr>
           <tr><td>Cobro online (Pagopar)</td><td>${si(e.cobroOnline)}</td></tr>
         </tbody></table>
+        ${(e.clavesIlegibles || []).length ? `<h3 class="dova-section-title">Claves para volver a cargar</h3>
+          <p class="dova-nota">Cambió la clave de cifrado del servidor y estas claves ya no se pueden leer. Hasta cargarlas de nuevo, esa función queda sin conectar en esa clínica.</p>
+          <table class="dova-tabla" data-sis-claves><tbody>${e.clavesIlegibles.map((x) => `<tr><td>${esc(x.clinica)}</td><td>${esc(x.que.join(', '))}</td></tr>`).join('')}</tbody></table>` : ''}
         <h3 class="dova-section-title">Últimos errores</h3>
         ${e.ultimosErrores.length ? `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Cuándo</th><th>Pedido</th><th>Tipo</th><th>Referencia</th></tr></thead><tbody>
           ${e.ultimosErrores.map((x) => `<tr><td>${esc(X.fmtFechaHora ? X.fmtFechaHora(x.fecha) : x.fecha)}</td><td><code>${esc(x.metodo)} ${esc(x.ruta)}</code><div class="dova-nota">${esc(x.mensaje)}</div></td><td>${esc(x.tipo)}</td><td><code>${esc(x.ref)}</code></td></tr>`).join('')}

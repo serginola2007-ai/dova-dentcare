@@ -103,12 +103,39 @@ const DOVA = (() => {
 
   // Aviso de pedido en curso (core/router.js muestra la barra de progreso y el botón "ocupado").
   function avisar(delta) { try { window.dispatchEvent(new CustomEvent('dova:pedido', { detail: delta })); } catch (_e) { /* sin DOM */ } }
-  async function request(path, opciones) {
+  async function ejecutar(path, opciones) {
     avisar(1);
     try { return await pedir(path, opciones); } finally { avisar(-1); }
   }
 
-  async function pedir(path, { method = 'GET', body, isForm = false, reintentar = true, raw = false } = {}) {
+  /* Guardar una sola vez. Dos toques seguidos al mismo botón mandan un solo pedido; y si se cortó la conexión
+     al guardar, el reintento lleva el mismo número de operación: si el servidor ya lo había guardado, devuelve
+     aquel resultado en vez de repetirlo (utils/operacionUnica.js). Con otros datos es otra operación. */
+  const enCurso = new Map(); // huella → promesa
+  const sinRespuesta = new Map(); // huella → { id, t }
+  const nuevoId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`);
+  async function request(path, opciones = {}) {
+    if (opciones.method !== 'POST' || opciones.isForm || opciones.raw || path.startsWith('/auth/')) return ejecutar(path, opciones);
+    const huella = `${path}|${JSON.stringify(opciones.body === undefined ? null : opciones.body)}`;
+    if (enCurso.has(huella)) return enCurso.get(huella);
+    const previa = sinRespuesta.get(huella);
+    const operacion = previa && Date.now() - previa.t < 10 * 60 * 1000 ? previa.id : nuevoId();
+    const p = ejecutar(path, { ...opciones, operacion });
+    enCurso.set(huella, p);
+    try {
+      const r = await p; sinRespuesta.delete(huella); return r;
+    } catch (e) {
+      if (e && e.sinRespuesta) sinRespuesta.set(huella, { id: operacion, t: Date.now() }); else sinRespuesta.delete(huella);
+      throw e;
+    } finally { enCurso.delete(huella); }
+  }
+  // Sin internet, o el servidor reiniciándose: mensaje claro en vez del error del navegador.
+  function errorConexion(guardando) {
+    const e = new Error(`${navigator.onLine === false ? 'No hay internet.' : 'No se pudo conectar con DOVA.'} Revisá la conexión y volvé a intentar.${guardando ? ' No se va a guardar dos veces.' : ''}`);
+    e.sinRespuesta = true; e.status = 0; return e;
+  }
+
+  async function pedir(path, { method = 'GET', body, isForm = false, reintentar = true, raw = false, operacion = null } = {}) {
     if ((PADRE ? PADRE.estaBloqueada() : bloqueada) && !path.startsWith('/auth/')) throw errorBloqueo();
     if (!accessToken && getPerfil() && reintentar) {
       try { await refrescarToken(); } catch (e) { if (e && e.status === 423) throw errorBloqueo(); /* si no, el pedido sigue y responderá 401 */ }
@@ -116,19 +143,25 @@ const DOVA = (() => {
     const headers = {};
     if (!isForm) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    if (operacion) headers['X-DOVA-Operacion'] = operacion;
 
-    const res = await fetch(`${apiBase}${path}`, {
-      method,
-      headers,
-      credentials: 'same-origin',
-      body: isForm ? body : (body !== undefined ? JSON.stringify(body) : undefined),
-    });
+    let res;
+    try {
+      res = await fetch(`${apiBase}${path}`, {
+        method,
+        headers,
+        credentials: 'same-origin',
+        body: isForm ? body : (body !== undefined ? JSON.stringify(body) : undefined),
+      });
+    } catch (_e) { throw errorConexion(!!operacion); }
+    // 502/503/504 sin respuesta de DOVA: el servidor está reiniciándose (por ejemplo, al actualizarse).
+    if ([502, 503, 504].includes(res.status) && !(res.headers.get('content-type') || '').includes('application/json')) throw errorConexion(!!operacion);
 
     if (res.status === 423 && !path.startsWith('/auth/desbloquear')) { avisarBloqueo(); throw errorBloqueo(); }
     if (res.status === 401 && reintentar && getPerfil()) {
       try {
         await refrescarToken();
-        return pedir(path, { method, body, isForm, reintentar: false, raw });
+        return pedir(path, { method, body, isForm, reintentar: false, raw, operacion });
       } catch (e) {
         if (e && e.status === 423) throw errorBloqueo();
         clearSession();

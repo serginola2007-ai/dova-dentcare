@@ -120,7 +120,7 @@ r.get('/reactivacion', requirePermiso(...VER), h(async (req) => {
       WHERE p.clinica_id=$1 AND p.activo
         AND ult.ultima < current_date - ($2::int * 30)
         AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))
-      ORDER BY ult.ultima DESC LIMIT 500`,
+      ORDER BY ult.ultima DESC LIMIT 10000`,
     [req.clinicaId, meses]
   );
   const clinica = await nombreClinica(req.clinicaId);
@@ -171,7 +171,7 @@ r.get('/tratamientos-sin-turno', requirePermiso(...VER, 'planes_tratamiento.view
       WHERE pt.clinica_id=$1 AND pt.estado IN ('pendiente','aprobado','en_proceso') ${filtroOd}
         AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))
       ORDER BY CASE pt.prioridad WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'media' THEN 2 ELSE 3 END, pt.actualizado_en ASC
-      LIMIT 500`,
+      LIMIT 10000`,
     params
   );
   const clinica = await nombreClinica(req.clinicaId);
@@ -188,7 +188,7 @@ r.get('/presupuestos-sin-respuesta', requirePermiso(...VER, 'presupuestos.view')
             (current_date - pr.fecha) AS dias
        FROM presupuestos pr JOIN pacientes p ON p.id=pr.paciente_id AND p.activo
       WHERE pr.clinica_id=$1 AND pr.estado IN ('borrador','enviado','pendiente','presentado')
-      ORDER BY pr.fecha ASC LIMIT 500`,
+      ORDER BY pr.fecha ASC LIMIT 10000`,
     [req.clinicaId]
   );
   return rs.rows;

@@ -53,7 +53,9 @@ function faltantes(c) {
   if (!c.direccion) f.push('Dirección');
   if (!c.sifen_departamento || !c.sifen_distrito || !c.sifen_ciudad) f.push('Departamento, distrito y ciudad');
   if (!c.sifen_id_csc || !c.sifen_csc) f.push('ID y código de seguridad (CSC)');
+  else if (secretos.ilegible(c.sifen_csc)) f.push('Código de seguridad CSC (volver a cargarlo: cambió la clave de cifrado del servidor)');
   if (!c.sifen_certificado) f.push('Certificado digital');
+  else if (secretos.ilegible(c.sifen_certificado) || secretos.ilegible(c.sifen_certificado_clave)) f.push('Certificado digital (volver a cargarlo: cambió la clave de cifrado del servidor)');
   else if (c.sifen_cert_vence && String(c.sifen_cert_vence instanceof Date ? c.sifen_cert_vence.toISOString() : c.sifen_cert_vence).slice(0, 10) < ahoraPy().slice(0, 10)) f.push('Certificado digital vigente (el cargado venció)');
   return f;
 }
@@ -137,6 +139,7 @@ async function subirCertificado(clinicaId, archivo, clave, usuario) {
 
 async function certDe(c) {
   if (!c.sifen_certificado) throw new ApiError(400, 'Falta cargar el certificado digital');
+  if (secretos.ilegible(c.sifen_certificado) || secretos.ilegible(c.sifen_certificado_clave)) throw new ApiError(400, 'No se puede leer el certificado digital guardado: hay que volver a cargarlo en Facturación → Configuración.');
   return certificado.leer(secretos.descifrar(c.sifen_certificado), secretos.descifrar(c.sifen_certificado_clave));
 }
 

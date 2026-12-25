@@ -69,19 +69,21 @@ const DovaFinanzas = (() => {
       <h3 class="dova-section-title">Cuotas por vencer y vencidas</h3><div data-cuotas></div>
       <h3 class="dova-section-title">Presupuestos sin respuesta</h3><div data-press></div>
       <h3 class="dova-section-title">Atenciones sin pagar</h3><div data-atenc></div>`;
+    const tabla = (sel, filas, html, fila, vacio) => {
+      const caja = c.querySelector(`[${sel}]`);
+      if (!filas.length) { caja.innerHTML = `<p class="dova-nota">${vacio}</p>`; return; }
+      caja.innerHTML = html; X.filasPorPartes(caja.querySelector('tbody'), filas, fila, { columnas: 6 });
+    };
     const pintar = (lista) => {
-      c.querySelector('[data-cuotas]').innerHTML = lista.cuotas.length ? `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Cuota</th><th>Monto</th><th>Vence</th><th>Avisos</th><th></th></tr></thead><tbody>
-        ${lista.cuotas.map((x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${x.numero} de ${x.de}</td><td>${fmtGs(x.monto)}</td>
+      tabla('data-cuotas', lista.cuotas, `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Cuota</th><th>Monto</th><th>Vence</th><th>Avisos</th><th></th></tr></thead><tbody></tbody></table>`, (x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${x.numero} de ${x.de}</td><td>${fmtGs(x.monto)}</td>
           <td>${fmtFecha(x.vencimiento)}${x.diasAtraso ? ` ${badge(`${x.diasAtraso} día${x.diasAtraso === 1 ? '' : 's'} de atraso`, 'critica')}` : ''}${x.enRevision ? ` ${badge('Comprobante en revisión', 'info')}` : ''}</td>
-          <td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`).join('')}</tbody></table>` : '<p class="dova-nota">No hay cuotas por vencer ni vencidas.</p>';
-      c.querySelector('[data-press]').innerHTML = lista.presupuestos.length ? `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Presupuesto</th><th>Total</th><th>Enviado hace</th><th>Avisos</th><th></th></tr></thead><tbody>
-        ${lista.presupuestos.map((x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${fmtFecha(x.fecha)}${x.odontologo ? ` <span class="dova-nota">${esc(x.odontologo)}</span>` : ''}</td><td>${fmtGs(x.total)}</td>
-          <td>${x.dias} día${x.dias === 1 ? '' : 's'}</td><td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`).join('')}</tbody></table>` : '<p class="dova-nota">No hay presupuestos esperando respuesta.</p>';
+          <td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`, 'No hay cuotas por vencer ni vencidas.');
+      tabla('data-press', lista.presupuestos, `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Presupuesto</th><th>Total</th><th>Enviado hace</th><th>Avisos</th><th></th></tr></thead><tbody></tbody></table>`, (x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${fmtFecha(x.fecha)}${x.odontologo ? ` <span class="dova-nota">${esc(x.odontologo)}</span>` : ''}</td><td>${fmtGs(x.total)}</td>
+          <td>${x.dias} día${x.dias === 1 ? '' : 's'}</td><td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`, 'No hay presupuestos esperando respuesta.');
       const at = lista.atenciones || [];
-      c.querySelector('[data-atenc]').innerHTML = at.length ? `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Atenciones</th><th>Debe</th><th>Última</th><th>Avisos</th><th></th></tr></thead><tbody>
-        ${at.map((x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${esc(x.detalle.map((d) => d.replace(/^Atención del [0-9/]+: /, '')).join(', '))}${x.cantidad > 3 ? ' …' : ''}</td><td>${fmtGs(x.monto)}</td>
+      tabla('data-atenc', at, `<table class="dova-tabla"><thead><tr><th>Paciente</th><th>Atenciones</th><th>Debe</th><th>Última</th><th>Avisos</th><th></th></tr></thead><tbody></tbody></table>`, (x) => `<tr><td>${linkPac(x.pacienteId, x.paciente, '')}</td><td>${esc(x.detalle.map((d) => d.replace(/^Atención del [0-9/]+: /, '')).join(', '))}${x.cantidad > 3 ? ' …' : ''}</td><td>${fmtGs(x.monto)}</td>
           <td>${fmtFecha(x.fecha)}${x.diasAtraso ? ` ${badge(`${x.diasAtraso} día${x.diasAtraso === 1 ? '' : 's'} de atraso`, 'critica')}` : ''}${x.enRevision ? ` ${badge('Comprobante en revisión', 'info')}` : ''}</td>
-          <td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`).join('')}</tbody></table>` : '<p class="dova-nota">No hay atenciones sin pagar.</p>';
+          <td>${avisos(x)}</td><td>${acciones(x)}</td></tr>`, 'No hay atenciones sin pagar.');
     };
     pintar(l);
     const recargar = () => subCobro(c);
@@ -129,18 +131,19 @@ const DovaFinanzas = (() => {
     c.innerHTML = `<div class="dova-ext-kpis">${kpi(fmtGs(t.vencido), 'Vencido para cobrar')}${kpi(fmtGs(t['0_30']), '0–30 días')}${kpi(fmtGs(t['31_60']), '31–60 días')}${kpi(fmtGs(t['61_90']), '61–90 días', { alerta: t['61_90'] > 0 })}${kpi(fmtGs(t['90_mas']), 'Más de 90 días', { alerta: t['90_mas'] > 0 })}${kpi(fmtGs(t.aVencer), 'Cuotas a vencer')}</div>
       <div class="dova-ext-toolbar"><span class="dova-nota">${t.conDeudaVencida} paciente(s) con algo vencido. Las cuotas que todavía no vencen van aparte, en «A vencer». Los pagos se imputan primero a lo más antiguo.</span>
         <span class="dova-ext-toolbar-botones">${alDia ? `<button class="dova-btn-link" data-todos>${verTodos ? 'Ver solo lo vencido' : `Ver también ${alDia} al día con sus cuotas`}</button>` : ''}<button class="dova-btn-link" data-csv>Descargar lista (Excel)</button></span></div>
-      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody>
-      ${filas.map((f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${f.vencido > 0 && puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.vencido}">WhatsApp</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}">No hay deudas vencidas.</td></tr>`}</tbody></table></div>`;
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div>`;
+    X.filasPorPartes(c.querySelector('tbody'), filas, (f) => `<tr>${cols.map((x) => `<td>${x.v(f)}</td>`).join('')}<td>${f.vencido > 0 && puede('seguimiento.manage', 'whatsapp.send') ? `<button class="dova-btn-link" data-cobrar="${f.paciente.id}" data-monto="${f.vencido}">WhatsApp</button>` : ''}</td></tr>`, { columnas: cols.length + 1, vacio: 'No hay deudas vencidas.' });
     c.querySelector('[data-csv]').addEventListener('click', () => X.descargarCsv(`deudas-${X.hoy()}.csv`, filas, cols));
     const bt = c.querySelector('[data-todos]'); if (bt) bt.addEventListener('click', () => subDeuda(c, !verTodos));
-    c.querySelectorAll('[data-cobrar]').forEach((b) => b.addEventListener('click', async () => {
+    c.querySelector('tbody').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-cobrar]'); if (!b) return;
       try {
         const m = await DOVA.post('/seguimiento/mensaje', { pacienteId: Number(b.dataset.cobrar), plantilla: 'cobranza', datos: { monto: Number(b.dataset.monto) } });
         if (!m.whatsapp_link) throw new Error('El paciente no tiene teléfono válido');
         window.open(m.whatsapp_link, '_blank', 'noopener');
         await DOVA.post('/seguimiento/comunicaciones', { pacienteId: Number(b.dataset.cobrar), canal: 'whatsapp', motivo: 'cobranza', resultado: 'enviado', contenido: m.texto });
       } catch (e) { X.toast(e.message, 'error'); }
-    }));
+    });
   }
 
   async function subComisiones(c) {

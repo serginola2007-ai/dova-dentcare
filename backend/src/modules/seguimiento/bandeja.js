@@ -58,14 +58,14 @@ const DETECCIONES = {
       CASE WHEN cv.n > 0 THEN cv.n || ' cuota(s) vencida(s) desde el ' || to_char(cv.desde,'DD/MM/YYYY') ELSE 'Saldo sin pagos en los últimos 30 días' END,
       COALESCE(cv.desde, s.ultimo_pago::date, s.desde_pres), GREATEST(COALESCE(cv.monto,0), s.saldo)
     FROM pacientes p
-    JOIN LATERAL (SELECT
-        (SELECT COALESCE(SUM(total),0) FROM presupuestos WHERE paciente_id=p.id AND estado='aceptado')
-      - (SELECT COALESCE(SUM(monto),0) FROM pagos WHERE paciente_id=p.id AND estado='pagado')
-      - (SELECT COALESCE(SUM(CASE WHEN tipo IN ('recargo','atencion') THEN -monto ELSE monto END),0) FROM ajustes_cuenta WHERE paciente_id=p.id AND NOT anulado) AS saldo,
-        (SELECT max(fecha) FROM pagos WHERE paciente_id=p.id AND estado='pagado') AS ultimo_pago,
-        (SELECT min(f) FROM (SELECT min(fecha) AS f FROM presupuestos WHERE paciente_id=p.id AND estado='aceptado' UNION ALL SELECT min(fecha) FROM ajustes_cuenta WHERE paciente_id=p.id AND tipo IN ('recargo','atencion') AND NOT anulado) d) AS desde_pres) s ON true
-    LEFT JOIN LATERAL (SELECT count(*) n, SUM(c.monto) monto, min(c.vencimiento) desde FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
-        WHERE pp.paciente_id=p.id AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $2::date) cv ON true
+    JOIN (SELECT paciente_id, sum(m) AS saldo, max(pago) AS ultimo_pago, min(debe_desde) AS desde_pres FROM (
+        SELECT paciente_id, total AS m, NULL::timestamptz AS pago, fecha AS debe_desde FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado'
+        UNION ALL SELECT paciente_id, -monto, fecha, NULL FROM pagos WHERE clinica_id=$1 AND estado='pagado'
+        UNION ALL SELECT paciente_id, CASE WHEN tipo IN ('recargo','atencion') THEN monto ELSE -monto END, NULL, CASE WHEN tipo IN ('recargo','atencion') THEN fecha END FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado
+        UNION ALL SELECT paciente_id, 0, NULL, NULL FROM planes_pago WHERE clinica_id=$1
+      ) x GROUP BY paciente_id) s ON s.paciente_id=p.id
+    LEFT JOIN (SELECT pp.paciente_id, count(*) n, SUM(c.monto) monto, min(c.vencimiento) desde FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
+        WHERE pp.clinica_id=$1 AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $2::date GROUP BY pp.paciente_id) cv ON cv.paciente_id=p.id
     WHERE p.clinica_id=$1 AND p.activo AND (cv.n > 0 OR (s.saldo > 0 AND (s.ultimo_pago IS NULL OR s.ultimo_pago::date < $2::date - 30)))`,
   cita_perdida: `SELECT DISTINCT ON (p.id) 'cita_perdida', p.id, 'turno', t.id, 'No asistió el ' || to_char(t.fecha,'DD/MM/YYYY') || COALESCE(' · ' || t.motivo, ''), t.fecha, NULL::numeric
     FROM turnos t JOIN pacientes p ON p.id=t.paciente_id AND p.activo
@@ -115,14 +115,16 @@ router.get('/bandeja', requirePermiso(...VER), h(async (req) => {
   const pm = new Map(pacs.map((p) => [p.id, p]));
   const clinica = await clinicaRepo.findById(c);
   const nomClin = (clinica && clinica.nombre) || 'la clínica';
-  let out = filas.filter((f) => pm.has(f.paciente_id)).map((f) => {
+  let out = filas.filter((f) => pm.has(f.paciente_id));
+  // El mensaje y el enlace de WhatsApp se arman solo para la página que se muestra.
+  const completar = (f) => {
     const p = pm.get(f.paciente_id);
     const plant = f.tipo === 'saldo_pendiente' ? PLANTILLAS.cobranza({ nombre: p.nombre, clinica: nomClin, monto: f.monto })
       : f.tipo === 'no_volvio' ? PLANTILLAS.reactivacion({ nombre: p.nombre, clinica: nomClin, meses })
         : ['tratamiento_incompleto', 'tratamiento_atrasado'].includes(f.tipo) ? PLANTILLAS.tratamiento_pendiente({ nombre: p.nombre, clinica: nomClin, tratamiento: String(f.detalle).split(' · ')[0] })
           : `Hola ${p.nombre}, te escribimos de ${nomClin}. ¿Podemos coordinar tu próxima visita?`;
     return { ...f, tipo_nombre: TIPOS[f.tipo] || f.tipo, paciente_nombre: p.nombre, paciente_apellido: p.apellido, telefono: p.whatsapp || p.telefono || null, whatsapp_link: enlaceWhatsapp(p.whatsapp || p.telefono, plant) };
-  });
+  };
   const vista = req.query.vista || 'hoy';
   if (vista === 'hoy') out = out.filter((f) => !f.caso || !f.caso.proximo_contacto || String(f.caso.proximo_contacto).slice(0, 10) <= hoy);
   if (vista === 'mios') out = out.filter((f) => f.caso && f.caso.responsable_id === req.usuario.id);
@@ -135,13 +137,14 @@ router.get('/bandeja', requirePermiso(...VER), h(async (req) => {
     if (pc) return `2|${pc}`;
     return `1|${f.fecha ? (f.fecha instanceof Date ? f.fecha.toISOString() : String(f.fecha)) : '9999'}`;
   };
-  out.sort((a, b) => fk(a).localeCompare(fk(b)));
+  const claves = new Map(out.map((f) => [f, fk(f)]));
+  out.sort((a, b) => { const x = claves.get(a); const y = claves.get(b); return x < y ? -1 : x > y ? 1 : 0; });
   const resumen = {};
   for (const f of out) resumen[f.tipo] = (resumen[f.tipo] || 0) + 1;
   const porPagina = Math.min(500, Math.max(10, Number(req.query.porPagina) || 100));
   const paginas = Math.max(1, Math.ceil(out.length / porPagina));
   const pagina = Math.min(paginas, Math.max(1, Number(req.query.pagina) || 1));
-  return { total: out.length, resumen, tipos: TIPOS, pagina, paginas, porPagina, filas: out.slice((pagina - 1) * porPagina, pagina * porPagina) };
+  return { total: out.length, resumen, tipos: TIPOS, pagina, paginas, porPagina, filas: out.slice((pagina - 1) * porPagina, pagina * porPagina).map(completar) };
 }));
 
 function validarCaso(d) {

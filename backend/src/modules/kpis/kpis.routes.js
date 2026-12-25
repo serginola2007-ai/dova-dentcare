@@ -100,16 +100,17 @@ router.get('/', requirePermiso('kpis.view', 'reportes.view'), h(async (req) => {
 router.get('/serie-mensual', requirePermiso('kpis.view', 'reportes.view'), h(async (req) => {
   const meses = Math.min(Math.max(Number(req.query.meses) || 12, 3), 36);
   const r = await query(
-    `WITH m AS (SELECT generate_series(date_trunc('month', current_date) - (($2::int - 1) || ' months')::interval, date_trunc('month', current_date), interval '1 month')::date AS mes)
-     SELECT to_char(m.mes, 'YYYY-MM') AS periodo,
-       (SELECT COALESCE(sum(monto),0) FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND date_trunc('month', fecha AT TIME ZONE 'America/Asuncion')::date = m.mes) AS cobranza,
-       (SELECT COALESCE(sum(pt.precio*(1-COALESCE(pt.descuento,0)/100)/GREATEST(pt.sesiones_totales,1)),0) FROM sesiones_tratamiento s JOIN planes_tratamiento pt ON pt.id=s.plan_id
-          WHERE pt.clinica_id=$1 AND s.estado='realizada' AND date_trunc('month', s.fecha)::date = m.mes)
-       + (SELECT COALESCE(sum(monto),0) FROM ajustes_cuenta WHERE clinica_id=$1 AND tipo='atencion' AND NOT anulado AND date_trunc('month', fecha)::date = m.mes) AS produccion,
-       (SELECT count(*) FROM pacientes WHERE clinica_id=$1 AND date_trunc('month', creado_en)::date = m.mes) AS pacientes_nuevos,
-       (SELECT count(*) FROM turnos WHERE clinica_id=$1 AND estado='atendido' AND date_trunc('month', fecha)::date = m.mes) AS turnos_atendidos,
-       (SELECT count(*) FROM turnos WHERE clinica_id=$1 AND estado='no_asistio' AND date_trunc('month', fecha)::date = m.mes) AS inasistencias
-     FROM m ORDER BY m.mes`,
+    `WITH m AS (SELECT generate_series(date_trunc('month', current_date) - (($2::int - 1) || ' months')::interval, date_trunc('month', current_date), interval '1 month')::date AS mes),
+       ini AS (SELECT min(mes) AS d FROM m),
+       cob AS (SELECT date_trunc('month', fecha AT TIME ZONE 'America/Asuncion')::date AS mes, sum(monto) AS v FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha >= (SELECT d - 1 FROM ini) GROUP BY 1),
+       ses AS (SELECT date_trunc('month', s.fecha)::date AS mes, sum(pt.precio*(1-COALESCE(pt.descuento,0)/100)/GREATEST(pt.sesiones_totales,1)) AS v FROM sesiones_tratamiento s JOIN planes_tratamiento pt ON pt.id=s.plan_id
+          WHERE pt.clinica_id=$1 AND s.estado='realizada' AND s.fecha >= (SELECT d FROM ini) GROUP BY 1),
+       ate AS (SELECT date_trunc('month', fecha)::date AS mes, sum(monto) AS v FROM ajustes_cuenta WHERE clinica_id=$1 AND tipo='atencion' AND NOT anulado AND fecha >= (SELECT d FROM ini) GROUP BY 1),
+       pac AS (SELECT date_trunc('month', creado_en)::date AS mes, count(*) AS v FROM pacientes WHERE clinica_id=$1 AND creado_en >= (SELECT d - 1 FROM ini) GROUP BY 1),
+       tur AS (SELECT date_trunc('month', fecha)::date AS mes, count(*) FILTER (WHERE estado='atendido') AS a, count(*) FILTER (WHERE estado='no_asistio') AS n FROM turnos WHERE clinica_id=$1 AND fecha >= (SELECT d FROM ini) GROUP BY 1)
+     SELECT to_char(m.mes, 'YYYY-MM') AS periodo, COALESCE(cob.v,0) AS cobranza, COALESCE(ses.v,0) + COALESCE(ate.v,0) AS produccion,
+       COALESCE(pac.v,0) AS pacientes_nuevos, COALESCE(tur.a,0) AS turnos_atendidos, COALESCE(tur.n,0) AS inasistencias
+     FROM m LEFT JOIN cob USING (mes) LEFT JOIN ses USING (mes) LEFT JOIN ate USING (mes) LEFT JOIN pac USING (mes) LEFT JOIN tur USING (mes) ORDER BY m.mes`,
     [req.clinicaId, meses]
   );
   return r.rows.map((x) => ({ periodo: x.periodo, cobranza: Number(x.cobranza), produccion: Math.round(Number(x.produccion)), pacientesNuevos: Number(x.pacientes_nuevos), turnosAtendidos: Number(x.turnos_atendidos), inasistencias: Number(x.inasistencias) }));
@@ -138,7 +139,7 @@ router.get('/auditoria', requirePermiso('auditoria.view'), h(async (req) => {
   if (csv) {
     const auditoria = require('../../utils/auditoria');
     await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'exportar_auditoria', modulo: 'auditoria', detalle: { filtros: req.query, filas: filas.rowCount } });
-    const e = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const { celdaCsv: e } = require('../../utils/texto');
     const txt = [['Fecha', 'Usuario', 'Acción', 'Módulo', 'Registro', 'Resultado', 'IP', 'Detalle'].map(e).join(';'),
       ...filas.rows.map((a) => [new Date(a.creado_en).toLocaleString('es-PY', { timeZone: 'America/Asuncion' }), a.usuario_nombre || 'sistema', a.accion, a.modulo, a.entidad_id, a.resultado || 'ok', a.ip, a.detalle ? JSON.stringify(a.detalle) : ''].map(e).join(';'))].join('\r\n');
     return { __csv: txt };

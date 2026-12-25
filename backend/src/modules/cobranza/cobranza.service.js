@@ -110,23 +110,26 @@ const SELECT_PRESUPUESTOS = `SELECT pr.id, pr.fecha::text AS fecha, pr.total, pr
   FROM presupuestos pr JOIN pacientes p ON p.id=pr.paciente_id JOIN clinicas cl ON cl.id=pr.clinica_id LEFT JOIN odontologos o ON o.id=pr.odontologo_id
   WHERE pr.clinica_id=$1 AND pr.estado='enviado' AND p.activo`;
 
-// Pacientes con atenciones (último año): se calcula lo pendiente de cada uno con la misma cuenta del portal.
-const SELECT_ATENCION_PACIENTES = `SELECT DISTINCT a.paciente_id FROM ajustes_cuenta a JOIN pacientes p ON p.id=a.paciente_id
-  WHERE a.clinica_id=$1 AND a.tipo='atencion' AND NOT a.anulado AND a.fecha >= current_date - 365 AND p.activo`;
-async function atencionDePaciente(clinicaId, pacienteId) {
-  const at = await require('../finanzas-ext/cargo-atencion').atencionesPendientes(clinicaId, pacienteId);
-  if (!at.pendiente) return null;
-  const p = (await query(`SELECT p.id AS paciente_id, p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_whatsapp, cl.nombre AS clinica_nombre, p.clinica_id
-      FROM pacientes p JOIN clinicas cl ON cl.id=p.clinica_id WHERE p.id=$1 AND p.clinica_id=$2 AND p.activo`, [pacienteId, clinicaId])).rows[0];
-  if (!p) return null;
-  const avisos = (await query(`SELECT COALESCE(json_agg(json_build_object('etapa', e.etapa, 'estado', e.estado, 'canal', e.canal, 'en', e.creado_en, 'automatico', e.automatico, 'error', e.error) ORDER BY e.etapa), '[]'::json) AS a
-      FROM cobranza_envios e WHERE e.tipo='atencion' AND e.referencia_id=$1`, [at.ultimaId])).rows[0].a;
-  return {
-    ...p, id: at.ultimaId, monto: at.pendiente, cantidad: at.lista.length, fecha: at.ultimaFecha,
-    // El "vencimiento" de una atención: unos días después de la última. Después se avisa como una cuota vencida.
-    vencimiento: sumarDias(at.ultimaFecha, ATENCION_PLAZO), en_revision: at.enRevision, avisos, detalle: at.lista.map((x) => x.detalle),
-  };
+// Pacientes con atenciones del último año y algo pendiente (misma cuenta que el portal). Sin tope: con un
+// tope, en una clínica grande había deudores que nunca aparecían ni recibían el aviso.
+async function atencionesDe(clinicaId, pacienteId = null) {
+  const ps = (await query(`SELECT p.id AS paciente_id, p.nombre, p.apellido, p.telefono, p.whatsapp, p.acepta_whatsapp, cl.nombre AS clinica_nombre, p.clinica_id
+      FROM pacientes p JOIN clinicas cl ON cl.id=p.clinica_id
+     WHERE p.clinica_id=$1 AND p.activo AND ($2::int IS NULL OR p.id=$2)
+       AND EXISTS (SELECT 1 FROM ajustes_cuenta a WHERE a.paciente_id=p.id AND a.tipo='atencion' AND NOT a.anulado AND ($2::int IS NOT NULL OR a.fecha >= current_date - 365))`, [clinicaId, pacienteId])).rows;
+  const pend = await require('../finanzas-ext/cargo-atencion').atencionesPendientesDe(clinicaId, ps.map((p) => p.paciente_id));
+  const av = new Map((await query(`SELECT e.referencia_id, json_agg(json_build_object('etapa', e.etapa, 'estado', e.estado, 'canal', e.canal, 'en', e.creado_en, 'automatico', e.automatico, 'error', e.error) ORDER BY e.etapa) AS a
+      FROM cobranza_envios e WHERE e.tipo='atencion' AND e.referencia_id = ANY($1::int[]) GROUP BY 1`, [[...pend.values()].map((x) => x.ultimaId)])).rows.map((x) => [x.referencia_id, x.a]));
+  return ps.filter((p) => pend.has(p.paciente_id)).map((p) => {
+    const at = pend.get(p.paciente_id);
+    return {
+      ...p, id: at.ultimaId, monto: at.pendiente, cantidad: at.lista.length, fecha: at.ultimaFecha,
+      // El "vencimiento" de una atención: unos días después de la última. Después se avisa como una cuota vencida.
+      vencimiento: sumarDias(at.ultimaFecha, ATENCION_PLAZO), en_revision: at.enRevision, avisos: av.get(at.ultimaId) || [], detalle: at.lista.map((x) => x.detalle),
+    };
+  });
 }
+const atencionDePaciente = async (clinicaId, pacienteId) => (await atencionesDe(clinicaId, pacienteId))[0] || null;
 
 function motivoNoEnviable(x) {
   if (x.acepta_whatsapp === false) return 'El paciente no acepta mensajes de WhatsApp';
@@ -181,12 +184,11 @@ async function listar(clinicaId, { soloHoy } = {}) {
   const c = await cfgClinica(clinicaId);
   const hoy = hoyIso();
   const hasta = sumarDias(hoy, Math.max(c.cobranza_dias_antes, 7));
-  const [cuotas, press, conAt] = await Promise.all([
-    query(`${SELECT_CUOTAS} AND c.vencimiento <= $2 ORDER BY c.vencimiento, p.apellido LIMIT 500`, [clinicaId, hasta]),
-    query(`${SELECT_PRESUPUESTOS} ORDER BY pr.fecha LIMIT 300`, [clinicaId]),
-    query(`${SELECT_ATENCION_PACIENTES} LIMIT 300`, [clinicaId]),
+  const [cuotas, press, ats] = await Promise.all([
+    query(`${SELECT_CUOTAS} AND c.vencimiento <= $2 ORDER BY c.vencimiento, p.apellido LIMIT 5000`, [clinicaId, hasta]),
+    query(`${SELECT_PRESUPUESTOS} ORDER BY pr.fecha LIMIT 5000`, [clinicaId]),
+    atencionesDe(clinicaId),
   ]);
-  const ats = (await Promise.all(conAt.rows.map((r) => atencionDePaciente(clinicaId, r.paciente_id)))).filter(Boolean);
   const fmt = (x, e, tipo) => ({
     tipo, id: x.id, pacienteId: x.paciente_id, paciente: `${x.nombre} ${x.apellido}`, telefono: x.whatsapp || x.telefono || null,
     noEnviable: motivoNoEnviable(x), etapa: e.etapa, toca: e.toca && !motivoNoEnviable(x), motivo: e.motivo,

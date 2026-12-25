@@ -84,23 +84,33 @@ async function cargarAtencion(clinicaId, turnoId, usuario, { ignorarApagado = fa
  *  y las reducen los descuentos/bonificaciones de la cuenta. Fuente única para portal, Mi pago y avisos de cobro.
  *  Devuelve { pendiente, lista, ultimaId, ultimaFecha, enRevision }. */
 async function atencionesPendientes(clinicaId, pacienteId) {
-  const at = await query(
-    "SELECT id, fecha::text AS fecha, motivo, monto FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id=$2 AND tipo='atencion' AND NOT anulado ORDER BY fecha DESC, id DESC",
-    [clinicaId, pacienteId]);
-  const vacio = { pendiente: 0, lista: [], ultimaId: null, ultimaFecha: null, enRevision: false };
-  if (!at.rowCount) return vacio;
-  const r = (await query(
-    `SELECT COALESCE((SELECT sum(monto) FROM pagos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='pagado' AND cuota_id IS NULL AND presupuesto_id IS NULL),0)
-          + COALESCE((SELECT sum(monto) FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id=$2 AND NOT anulado AND tipo NOT IN ('recargo','atencion')),0) AS a_cuenta,
-            EXISTS (SELECT 1 FROM web_pagos w WHERE w.paciente_id=$2 AND w.estado='pendiente' AND w.cuota_id IS NULL AND w.presupuesto_id IS NULL) AS en_revision`,
-    [clinicaId, pacienteId])).rows[0];
-  const total = at.rows.reduce((acc, x) => acc + Number(x.monto), 0);
-  const pendiente = Math.round(Math.max(0, total - Number(r.a_cuenta)));
-  if (!pendiente) return vacio;
-  // Las que siguen impagas: se cubren primero las más viejas.
-  let resto = pendiente; const lista = [];
-  for (const x of at.rows) { if (resto <= 0) break; lista.push({ id: x.id, fecha: x.fecha, detalle: x.motivo, monto: Math.min(Number(x.monto), resto) }); resto -= Number(x.monto); }
-  return { pendiente, lista, ultimaId: at.rows[0].id, ultimaFecha: at.rows[0].fecha, enRevision: !!r.en_revision };
+  return (await atencionesPendientesDe(clinicaId, [pacienteId])).get(Number(pacienteId))
+    || { pendiente: 0, lista: [], ultimaId: null, ultimaFecha: null, enRevision: false };
+}
+/** Lo mismo para muchos pacientes en una sola ida a la base: Map(pacienteId → pendiente). Los que no deben no están. */
+async function atencionesPendientesDe(clinicaId, pacienteIds) {
+  const ids = pacienteIds.map(Number); const salida = new Map();
+  if (!ids.length) return salida;
+  const [at, cre, rev] = await Promise.all([
+    query("SELECT id, paciente_id, fecha::text AS fecha, motivo, monto FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND tipo='atencion' AND NOT anulado ORDER BY fecha DESC, id DESC", [clinicaId, ids]),
+    query(`SELECT paciente_id, sum(m) AS a_cuenta FROM (
+        SELECT paciente_id, monto AS m FROM pagos WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND estado='pagado' AND cuota_id IS NULL AND presupuesto_id IS NULL
+        UNION ALL SELECT paciente_id, monto FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND NOT anulado AND tipo NOT IN ('recargo','atencion')) x GROUP BY paciente_id`, [clinicaId, ids]),
+    query("SELECT DISTINCT paciente_id FROM web_pagos WHERE paciente_id = ANY($1::int[]) AND estado='pendiente' AND cuota_id IS NULL AND presupuesto_id IS NULL", [ids]),
+  ]);
+  const credito = new Map(cre.rows.map((x) => [x.paciente_id, Number(x.a_cuenta)])); const revision = new Set(rev.rows.map((x) => x.paciente_id));
+  const por = new Map();
+  for (const x of at.rows) { if (!por.has(x.paciente_id)) por.set(x.paciente_id, []); por.get(x.paciente_id).push(x); }
+  for (const [pid, filas] of por) {
+    const total = filas.reduce((acc, x) => acc + Number(x.monto), 0);
+    const pendiente = Math.round(Math.max(0, total - (credito.get(pid) || 0)));
+    if (!pendiente) continue;
+    // Las que siguen impagas: se cubren primero las más viejas.
+    let resto = pendiente; const lista = [];
+    for (const x of filas) { if (resto <= 0) break; lista.push({ id: x.id, fecha: x.fecha, detalle: x.motivo, monto: Math.min(Number(x.monto), resto) }); resto -= Number(x.monto); }
+    salida.set(pid, { pendiente, lista, ultimaId: filas[0].id, ultimaFecha: filas[0].fecha, enRevision: revision.has(pid) });
+  }
+  return salida;
 }
 
 /** Turnos atendidos ANTES de que existiera el cargo automático (o con el cargo apagado)
@@ -147,4 +157,4 @@ async function cargarAnteriores(clinicaId, turnoIds, usuario) {
   return { cargados, total, omitidos };
 }
 
-module.exports = { cargarAtencion, motivoParaNoCargar, atencionesPendientes, anteriores, cargarAnteriores, MAX_ANTERIORES };
+module.exports = { cargarAtencion, motivoParaNoCargar, atencionesPendientes, atencionesPendientesDe, anteriores, cargarAnteriores, MAX_ANTERIORES };

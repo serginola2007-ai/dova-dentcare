@@ -10,4 +10,5 @@ router.get('/', requirePermiso('planes_pago.manage', 'pagos.view'), controller.l
 router.get('/paciente/:pacienteId', requirePermiso('planes_pago.manage', 'pagos.view'), controller.listarPorPaciente);
 router.get('/:id', requirePermiso('planes_pago.manage', 'pagos.view'), controller.obtener);
 router.post('/', requirePermiso('planes_pago.manage'), controller.crear);
+router.post('/:id/anular', requirePermiso('planes_pago.manage'), controller.cancelar);
 module.exports = router;

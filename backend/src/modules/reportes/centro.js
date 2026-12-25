@@ -11,6 +11,7 @@ const { hoyIso } = require('../../utils/recurso');
 const { requirePermiso } = require('../../middlewares/rbac.middleware');
 const { ApiError } = require('../../middlewares/error.middleware');
 const auditoria = require('../../utils/auditoria');
+const { celdaCsv } = require('../../utils/texto');
 const clinicaRepo = require('../clinica/clinica.repository');
 
 const FECHA_PAGO = "(p.fecha AT TIME ZONE 'America/Asuncion')::date";
@@ -349,7 +350,7 @@ function encabezados(r, filtrosTxt) {
 }
 
 function csv(res, r, filtrosTxt) {
-  const e = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const e = celdaCsv;
   const lineas = [...encabezados(r, filtrosTxt).map((t) => e(t)), '', r.columnas.map((c) => e(c.t)).join(';'),
     ...r.filas.map((f) => r.columnas.map((c) => e(c.tipo === 'gs' || c.tipo === 'num' ? (f[c.k] ?? '') : c.tipo === 'fecha' ? fmtFecha(f[c.k]) : f[c.k])).join(';'))];
   if (r.totales) lineas.push(r.columnas.map((c, i) => e(i === 0 ? 'TOTAL' : r.totales[c.k] !== undefined ? r.totales[c.k] : '')).join(';'));
@@ -367,7 +368,7 @@ async function xlsx(res, r, filtrosTxt, clinica) {
   ws.addRow([]);
   const cab = ws.addRow(r.columnas.map((c) => c.t));
   cab.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  cab.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8F4F32' } }; });
+  cab.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF3E7C62' } }; });
   for (const f of r.filas) {
     ws.addRow(r.columnas.map((c) => {
       const v = f[c.k];

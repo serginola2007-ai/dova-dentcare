@@ -28,6 +28,10 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # Cifra las claves propias de cada clínica (WhatsApp, Pagopar, certificado de SIFEN).
+      # Si se rehace el servicio, copiar este valor del anterior: sin él hay que volver a cargarlas.
+      - key: DOVA_CLAVE_SECRETOS
+        generateValue: true
       - key: JWT_EXPIRES_IN
         value: 15m
       - key: JWT_REFRESH_EXPIRES_IN

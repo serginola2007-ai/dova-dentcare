@@ -14,6 +14,17 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Cobros sin duplicados, planes de cuotas y clínicas grandes (25/12/2026)
+- **Anular el cobro de una cuota** ahora deja la cuota pendiente. Antes seguía «Pagada»: no se reclamaba ni se podía cobrar. La migración 0074 corrige las que quedaron así.
+- **Anular un plan de cuotas** (ficha → Planes de pago): con motivo; lo pagado queda, lo pendiente deja de reclamarse y se puede financiar de nuevo lo que falta. Cancelar un presupuesto anula su plan. Un presupuesto tiene un solo plan vigente. La entrega queda asociada a su presupuesto.
+- **Doble toque o corte de internet al guardar:** la operación se guarda una sola vez (`utils/operacionUnica.js`). Sin conexión, el mensaje sale en español. El error de un cuadro largo siempre queda a la vista.
+- **Avisos de cobro:** se miraban solo 300 pacientes con atenciones; en una clínica grande había deudores que nunca aparecían ni recibían el aviso. Ya no hay tope.
+- **Velocidad**, con 91.000 turnos y 75.000 cobros: «Quién debe» de 12 s a 0,6 s, «Para contactar» de 2,2 s a 0,2 s. Las listas largas se muestran de a 100.
+- **Claves propias de cada clínica:** si no se pueden leer, esa función queda sin conectar; antes pasaba a usar la cuenta de Pagopar o WhatsApp del servidor. Plataforma → Estado del sistema dice cuáles volver a cargar. Variable nueva `DOVA_CLAVE_SECRETOS`.
+- **Archivos para Excel:** un texto que parece fórmula sale como texto.
+- Copia de seguridad restaurada y base nueva desde cero: probadas (`docs/COPIAS.md`).
+- Pruebas: `simultaneos.test.js` (26), `listas-largas.test.js` (9), `claves-cifradas.test.js` (10), `ui-plan-pago.js` (20).
+
 ## Pruebas al día y barrido de pantallas (25/12/2026)
 - `tests/ui-barrido.js` (nueva): abre todas las secciones con los seis roles, en notebook y celular. Primera corrida: 482 vistas, 0 fallas.
 - Volvieron a pasar completas las pruebas de recordatorios, resumen e indicaciones, avisos de cobro, mensajes y Mi día. Las fallas eran de las pruebas (usaban la cuenta técnica de DOVA como clínica, buscaban la marca vieja de Inicio o necesitaban archivos de afuera), no del sistema.

@@ -86,6 +86,7 @@ const plataRec = (r) => [
     'Revisá descuento y fecha de validez, y guardá. Se puede entregar en PDF.',
     'Cuando el paciente responde, marcalo como aceptado o rechazado.',
     'Si paga en partes, tocá **Financiar en cuotas** desde su ficha: se cargan la entrega y los vencimientos, y DOVA avisa cuando corresponde cobrar.',
+    'Si el plan se cargó mal, abrí **Planes de pago** en su ficha y tocá **Anular plan**: lo ya pagado queda registrado y podés armar otro por lo que falta.',
   ] },
   { t: 'Emitir una factura', img: `${r}-factura`, pie: 'Facturación → Nueva factura.', pasos: [
     'Entrá en **Facturación → + Nueva factura** y elegí al paciente.',

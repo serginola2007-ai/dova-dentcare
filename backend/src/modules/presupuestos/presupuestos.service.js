@@ -146,6 +146,9 @@ async function cambiarEstado(clinicaId, id, estado, usuario) {
   if (estado === 'cancelado' && antes.estado === 'aceptado') {
     const pagado = await query("SELECT COALESCE(SUM(monto),0)::numeric s FROM pagos WHERE clinica_id=$1 AND presupuesto_id=$2 AND estado='pagado'", [clinicaId, id]);
     if (Number(pagado.rows[0].s) > 0) throw new ApiError(409, 'Este presupuesto ya tiene cobros: anulá los cobros antes de cancelarlo.');
+    // Sus cuotas se anulan con él: si no, se le seguirían reclamando al paciente.
+    const planes = await query("SELECT id FROM planes_pago WHERE clinica_id=$1 AND presupuesto_id=$2 AND estado='activo'", [clinicaId, id]);
+    for (const p of planes.rows) await require('../planes-pago/planespago.service').cancelar(clinicaId, p.id, { motivo: `Se canceló el presupuesto N.º ${id}` }, usuario);
   }
   const presupuesto = await repo.actualizarEstado(clinicaId, id, estado);
   await auditoria.registrar({

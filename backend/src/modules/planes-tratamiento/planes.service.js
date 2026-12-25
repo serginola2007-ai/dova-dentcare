@@ -149,7 +149,11 @@ async function actualizar(clinicaId, id, datos, usuario) {
 /* Registrar una sesión: crea la sesión, actualiza automáticamente el progreso
    del plan (sesiones_realizadas + estado), y agrega entrada a historia clínica,
    tal como piden explícitamente los prompts maestros. */
+// Con candado por plan: dos sesiones a la vez salían con el mismo número.
 async function registrarSesion(clinicaId, planId, datos, usuario) {
+  return require('../../config/db').conCandado(`plan:sesion:${Number(planId)}`, () => registrarSesionSinCandado(clinicaId, planId, datos, usuario));
+}
+async function registrarSesionSinCandado(clinicaId, planId, datos, usuario) {
   const plan = await repo.obtenerPorId(clinicaId, planId);
   if (!plan) throw new ApiError(404, 'Plan de tratamiento no encontrado');
   if (plan.estado === 'finalizado' || plan.estado === 'cancelado') {

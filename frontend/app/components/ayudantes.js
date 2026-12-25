@@ -63,6 +63,17 @@ const DovaAyudantes = (() => {
         <div class="dova-modal-box">${html}</div>
       </div>`;
     root.querySelectorAll('[data-cerrar-modal]').forEach((b) => b.addEventListener('click', () => { root.innerHTML = ''; }));
+    mostrarErrores(root.querySelector('.dova-modal-box'));
+  }
+  // En un cuadro largo, el mensaje de error aparecía abajo, fuera de la vista o tapado por los botones: se lleva a la vista.
+  function mostrarErrores(caja) {
+    let visto = '';
+    new MutationObserver(() => {
+      const e = Array.from(caja.querySelectorAll('[data-error], .dova-error-text')).find((x) => x.offsetParent && x.textContent.trim());
+      const texto = e ? e.textContent : '';
+      if (e && texto !== visto) e.scrollIntoView({ block: 'nearest' });
+      visto = texto;
+    }).observe(caja, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden'] });
   }
 
   return { fmtGs, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };

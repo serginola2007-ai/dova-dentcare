@@ -403,6 +403,7 @@ async function informarPago(pt, d, archivo) {
     const c = (await query(`SELECT c.id, c.monto, c.estado, pp.presupuesto_id FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id WHERE c.id=$1 AND pp.clinica_id=$2 AND pp.paciente_id=$3`, [cuotaId, pt.clinicaId, pt.pacienteId])).rows[0];
     if (!c) throw new ApiError(400, 'Esa cuota no es tuya');
     if (c.estado === 'pagada') throw new ApiError(409, 'Esa cuota ya está pagada');
+    if (c.estado === 'anulada') throw new ApiError(409, 'Esa cuota se anuló. Consultá en la clínica.');
     monto = Math.round(Number(c.monto)); presupuestoId = c.presupuesto_id || presupuestoId;
     const ya = (await query("SELECT 1 FROM web_pagos WHERE cuota_id=$1 AND estado='pendiente'", [cuotaId])).rowCount;
     if (ya) throw new ApiError(409, 'Ya enviaste un comprobante para esa cuota: está en revisión.');

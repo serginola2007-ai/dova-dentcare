@@ -18,7 +18,7 @@ const DovaFichaOperativa = (() => {
       try {
         const planes = await DOVA.get(`/planes-pago/paciente/${pid}`);
         const det = await Promise.all(planes.filter((p) => p.estado !== 'cancelado').map((p) => DOVA.get(`/planes-pago/${p.id}`)));
-        cuotas = det.flatMap((p) => (p.cuotas || []).filter((q) => q.estado !== 'pagada').map((q) => ({ ...q, plan: p.id })));
+        cuotas = det.flatMap((p) => (p.cuotas || []).filter((q) => !['pagada', 'anulada'].includes(q.estado)).map((q) => ({ ...q, plan: p.id })));
       } catch (_e) { cuotas = []; }
     }
     const mets = await opcionesMetodos();
@@ -135,7 +135,7 @@ const DovaFichaOperativa = (() => {
     }));
     c.querySelectorAll('[data-ir-factura]').forEach((x) => x.addEventListener('click', () => navegarFicha && navegarFicha('facturacion', `factura/${x.dataset.irFactura}`)));
     c.querySelectorAll('[data-generar-factura-pres]').forEach((x) => x.addEventListener('click', () => navegarFicha && navegarFicha('facturacion', `nueva/presupuesto/${x.dataset.generarFacturaPres}`)));
-    c.querySelectorAll('[data-financiar]').forEach((b) => b.addEventListener('click', () => modalPlanPago(pid, lista[Number(b.dataset.financiar)], recargar)));
+    c.querySelectorAll('[data-financiar]').forEach((b) => b.addEventListener('click', () => { const p = lista[Number(b.dataset.financiar)]; modalPlanPago(pid, p, recargar, res[p.id]); }));
     // Presupuesto aceptado → un plan de tratamiento por cada ítem (sin duplicar).
     c.querySelectorAll('[data-a-plan]').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
@@ -225,18 +225,21 @@ const DovaFichaOperativa = (() => {
     });
   }
 
-  function modalPlanPago(pid, pres, alGuardar) {
-    const form = X.modalForm(`Financiar presupuesto de ${fmtGs(pres.total)}`, [
+  function modalPlanPago(pid, pres, alGuardar, cuenta = null) {
+    // Si ya pagó una parte, se financia solo lo que falta.
+    const pagado = cuenta ? num(cuenta.pagado) : 0; const total = Math.max(0, num(pres.total) - pagado);
+    if (!total) { toast('Este presupuesto ya está pagado: no queda nada para financiar.', 'info'); return; }
+    const form = X.modalForm(pagado ? `Financiar ${fmtGs(total)} (ya pagó ${fmtGs(pagado)})` : `Financiar presupuesto de ${fmtGs(total)}`, [
       { k: 'entrega', label: 'Entrega inicial (Gs.)', tipo: 'numero', min: 0 },
       { k: 'cantidadCuotas', label: 'Cantidad de cuotas', tipo: 'numero', req: true, min: 1, max: 60, paso: 1 },
       { k: 'fechaInicio', label: 'Fecha de inicio (la primera cuota vence un mes después)', tipo: 'fecha', req: true },
     ], { entrega: 0, cantidadCuotas: 3, fechaInicio: hoy() }, async (d, f) => {
       const entrega = Number(d.entrega || 0);
-      const plan = await DOVA.post('/planes-pago', { pacienteId: pid, presupuestoId: pres.id, total: num(pres.total), entrega, cantidadCuotas: Number(d.cantidadCuotas), fechaInicio: d.fechaInicio });
+      const plan = await DOVA.post('/planes-pago', { pacienteId: pid, presupuestoId: pres.id, total, entrega, cantidadCuotas: Number(d.cantidadCuotas), fechaInicio: d.fechaInicio });
       // La entrega se cobra en el momento (si se marcó); si no, queda vencida en «Quién debe» desde hoy.
       if (entrega > 0 && f.querySelector('[data-entrega-cobrar]').checked) {
         try {
-          await DOVA.post('/pagos', { pacienteId: pid, monto: entrega, metodo: f.querySelector('[data-entrega-metodo]').value, concepto: `Entrega del plan de pago${plan && plan.id ? ` #${plan.id}` : ''}` });
+          await DOVA.post('/pagos', { pacienteId: pid, presupuestoId: pres.id, monto: entrega, metodo: f.querySelector('[data-entrega-metodo]').value, concepto: `Entrega del plan de pago${plan && plan.id ? ` #${plan.id}` : ''}` });
           toast('Plan de pago creado y entrega cobrada', 'ok');
         } catch (e) { toast(`Plan creado, pero no se pudo cobrar la entrega: ${e.message}`, 'error'); }
       } else toast(entrega > 0 ? 'Plan de pago creado. La entrega queda pendiente de cobro.' : 'Plan de pago creado', 'ok');
@@ -255,7 +258,7 @@ const DovaFichaOperativa = (() => {
     }).catch(() => {});
     const calc = () => {
       const n = Number(form.cantidadCuotas.value || 0); const e = Number(form.entrega.value || 0);
-      form.querySelector('[data-cuota]').textContent = n > 0 ? `${n} cuota(s) mensuales de aprox. ${fmtGs(Math.round((num(pres.total) - e) / n))}` : '';
+      form.querySelector('[data-cuota]').textContent = n > 0 ? `${n} cuota(s) mensuales de aprox. ${fmtGs(Math.round((total - e) / n))}` : '';
       form.querySelector('[data-entrega-bloque]').hidden = !(e > 0);
     };
     form.cantidadCuotas.addEventListener('input', calc); form.entrega.addEventListener('input', calc); calc();
@@ -268,14 +271,21 @@ const DovaFichaOperativa = (() => {
     const h = hoy();
     c.innerHTML = det.length ? det.map((p) => `
       <div class="dova-ext-caja">
-        <h4>Plan #${p.id} — ${fmtGs(p.total)} ${badge(etiqueta(p.estado), p.estado === 'pagado' || p.estado === 'finalizado' ? 'ok' : 'info')}</h4>
-        <p class="dova-nota">Entrega ${fmtGs(p.entrega)} · ${p.cantidad_cuotas} cuotas desde ${fmtFecha(p.fecha_inicio)}</p>
+        <h4>Plan #${p.id} — ${fmtGs(p.total)} ${badge(p.estado === 'cancelado' ? 'Anulado' : etiqueta(p.estado), p.estado === 'pagado' || p.estado === 'finalizado' ? 'ok' : p.estado === 'cancelado' ? 'critica' : 'info')}</h4>
+        <p class="dova-nota">Entrega ${fmtGs(p.entrega)} · ${p.cantidad_cuotas} cuotas desde ${fmtFecha(p.fecha_inicio)}${p.cancelado_motivo ? `. Anulado el ${fmtFecha(p.cancelado_en)}: ${esc(p.cancelado_motivo)}` : ''}${p.estado === 'activo' && puede('planes_pago.manage') ? ` <button class="dova-btn-link dova-ext-peligro" data-anular-plan="${p.id}">Anular plan</button>` : ''}</p>
         <table class="dova-tabla"><thead><tr><th>Cuota</th><th>Vence</th><th>Monto</th><th>Estado</th><th></th></tr></thead><tbody>
         ${(p.cuotas || []).map((q) => `<tr><td>${q.numero}</td><td>${fmtFecha(q.vencimiento)}</td><td>${fmtGs(q.monto)}</td>
-          <td>${q.estado === 'pagada' ? badge('Pagada', 'ok') : String(q.vencimiento).slice(0, 10) < h ? badge('Vencida', 'critica') : badge('Pendiente', 'info')}</td>
-          <td>${puedeCobrar && q.estado !== 'pagada' ? `<button class="dova-btn-link" data-cobrar-cuota="${p.id}:${q.id}">Cobrar</button>` : ''}</td></tr>`).join('')}
+          <td>${q.estado === 'pagada' ? badge('Pagada', 'ok') : q.estado === 'anulada' ? '<span class="dova-nota">Anulada</span>' : String(q.vencimiento).slice(0, 10) < h ? badge('Vencida', 'critica') : badge('Pendiente', 'info')}</td>
+          <td>${puedeCobrar && !['pagada', 'anulada'].includes(q.estado) ? `<button class="dova-btn-link" data-cobrar-cuota="${p.id}:${q.id}">Cobrar</button>` : ''}</td></tr>`).join('')}
         </tbody></table>
       </div>`).join('') : '<p class="dova-vacio">Sin planes de pago. Se crean desde un presupuesto aceptado (subpestaña Presupuestos → "Financiar en cuotas").</p>';
+    c.querySelectorAll('[data-anular-plan]').forEach((b) => b.addEventListener('click', () => {
+      const p = det.find((x) => String(x.id) === b.dataset.anularPlan); const pagadas = p.cuotas.filter((q) => q.estado === 'pagada').length;
+      X.modalForm(`Anular el plan #${p.id}`, [{ k: 'motivo', label: 'Motivo', req: true, max: 300, ancho: 'completo', ayuda: 'Por ejemplo: se cargó con otra cantidad de cuotas.' }], {}, async (d) => {
+        await DOVA.post(`/planes-pago/${p.id}/anular`, { motivo: d.motivo });
+        toast('Plan anulado', 'ok'); planesDePago(c, pid);
+      }, { textoBoton: 'Anular plan', extraHtml: `<p class="dova-nota">${p.cuotas.length - pagadas} cuota(s) sin pagar dejan de reclamarse.${pagadas ? ` Las ${pagadas} ya pagadas quedan registradas.` : ''} Después podés armar otro plan desde Presupuestos → «Financiar en cuotas».</p>` });
+    }));
     c.querySelectorAll('[data-cobrar-cuota]').forEach((b) => b.addEventListener('click', () => {
       const [planId, cuotaId] = b.dataset.cobrarCuota.split(':').map(Number);
       const q = det.find((p) => p.id === planId).cuotas.find((x) => x.id === cuotaId);

@@ -59,7 +59,7 @@ function aplicarSeguridad(app) {
     const propio = `${req.protocol}://${req.get('host')}`;
     const permitido = !origin || origin === propio || env.corsOrigin.includes('*') || env.corsOrigin.includes(origin);
     if (!permitido) return cb(new Error('Origen no permitido por CORS'));
-    cb(null, { origin: origin && origin !== propio ? origin : false, credentials: false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'], maxAge: 600 });
+    cb(null, { origin: origin && origin !== propio ? origin : false, credentials: false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization', 'X-DOVA-Operacion'], maxAge: 600 });
   }));
   // Los eventos en tiempo real (/api/eventos) no se comprimen: se tienen que enviar al instante.
   app.use(compression({ filter: (req, res) => (req.path === '/api/eventos' ? false : compression.filter(req, res)) }));

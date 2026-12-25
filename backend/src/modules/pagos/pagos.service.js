@@ -59,6 +59,7 @@ async function crear(clinicaId, datos, usuario) {
     const cuota = await planesPagoRepo.obtenerCuota(clinicaId, datos.cuotaId);
     if (!cuota) throw new ApiError(404, 'Cuota no encontrada');
     if (cuota.estado === 'pagada') throw new ApiError(409, 'Esta cuota ya fue pagada anteriormente');
+    if (cuota.estado === 'anulada') throw new ApiError(409, 'Esta cuota se anuló junto con su plan de pago');
     const pl = await query('SELECT presupuesto_id, paciente_id FROM planes_pago WHERE id=$1', [cuota.plan_pago_id]);
     // La cuota tiene que ser del mismo paciente del cobro, y un cobro menor no la salda.
     if (!pl.rows[0] || Number(pl.rows[0].paciente_id) !== Number(datos.pacienteId)) throw new ApiError(400, 'La cuota indicada no es de este paciente');
@@ -72,6 +73,8 @@ async function crear(clinicaId, datos, usuario) {
 }
 
 async function crearEnTransaccion(clinicaId, datos, usuario) {
+  // Ya con el candado: el plan pudo anularse mientras se cargaba el cobro.
+  if (datos.cuotaId && (await planesPagoRepo.obtenerCuota(clinicaId, datos.cuotaId)).estado === 'anulada') throw new ApiError(409, 'Esta cuota se anuló junto con su plan de pago');
   let pago;
   try {
     pago = await repo.crear(clinicaId, datos, usuario.id);
@@ -116,7 +119,12 @@ async function anular(clinicaId, id, usuario, { motivo } = {}) {
     const fechaLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date(previo.rows[0].fecha));
     await verificarBloqueoContable(clinicaId, fechaLocal);
   }
-  const pago = await repo.anular(clinicaId, id, m, usuario.id);
+  // El pago y su cuota cambian juntos: la cuota vuelve a quedar pendiente (se reclama y se puede cobrar de nuevo).
+  const pago = await require('../../config/db').conCandado(`pago:${Number(id)}`, async () => {
+    const p = await repo.anular(clinicaId, id, m, usuario.id);
+    if (p && p.cuota_id) p.cuotaReabierta = await planesPagoRepo.reabrirCuota(p.cuota_id);
+    return p;
+  });
   if (!pago) throw new ApiError(404, 'Pago no encontrado o ya estaba anulado');
   // Si la plata había entrado a la caja, se registra la devolución en la caja
   // abierta (si no, el arqueo esperaría un dinero que ya no está).

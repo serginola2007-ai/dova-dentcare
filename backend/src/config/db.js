@@ -24,7 +24,8 @@ const HUSO = process.env.DOVA_TZ || 'America/Asuncion';
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: necesitaSSL ? { rejectUnauthorized: false } : false,
-  options: `-c TimeZone=${HUSO}`,
+  // jit=off: Postgres compilaba consultas chicas y tardaba más en compilar que en responder (720 ms → 30 ms en indicadores).
+  options: `-c TimeZone=${HUSO} -c jit=off`,
 });
 
 pool.on('error', (err) => {

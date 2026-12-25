@@ -175,14 +175,14 @@ const DovaSeguimiento = (() => {
       l.innerHTML = X.cargando;
       const q = new URLSearchParams(Object.fromEntries(Array.from(new FormData(f)).filter(([, v]) => v !== ''))).toString();
       filas = await DOVA.get(`/recalls/lista?${q}`);
-      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s).</p><div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody>
-        ${filas.map((r, i) => `<tr>${cols.map((x) => `<td>${x.v(r)}</td>`).join('')}<td class="dova-ext-acciones">${r.whatsapp_link && puede('recalls.manage', 'seguimiento.manage') ? `<button class="dova-btn-link dova-link-wa" data-enlace-control="${r.id}" title="Le llega un enlace para elegir día y hora, con los horarios libres reales">Mandar enlace para reservar</button>` : X.linkWhatsapp(r.whatsapp_link)}${puede('recalls.manage') ? `<button class="dova-btn-link" data-contacto="${i}">Registrar contacto</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Nada pendiente con estos filtros.</td></tr>'}
-      </tbody></table></div>`;
-      l.querySelectorAll('[data-contacto]').forEach((b) => b.addEventListener('click', () => DovaFicha.modalContactoRecall(filas[Number(b.dataset.contacto)], cargar)));
-      l.querySelectorAll('[data-enlace-control]').forEach((b) => b.addEventListener('click', async () => {
+      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s).</p><div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div>`;
+      X.filasPorPartes(l.querySelector('tbody'), filas, (r, i) => `<tr>${cols.map((x) => `<td>${x.v(r)}</td>`).join('')}<td class="dova-ext-acciones">${r.whatsapp_link && puede('recalls.manage', 'seguimiento.manage') ? `<button class="dova-btn-link dova-link-wa" data-enlace-control="${r.id}" title="Le llega un enlace para elegir día y hora, con los horarios libres reales">Mandar enlace para reservar</button>` : X.linkWhatsapp(r.whatsapp_link)}${puede('recalls.manage') ? `<button class="dova-btn-link" data-contacto="${i}">Registrar contacto</button>` : ''}</td></tr>`, { columnas: 7, vacio: 'Nada pendiente con estos filtros.' });
+      l.querySelector('tbody').addEventListener('click', async (ev) => {
+        const bc = ev.target.closest('[data-contacto]'); if (bc) { DovaFicha.modalContactoRecall(filas[Number(bc.dataset.contacto)], cargar); return; }
+        const b = ev.target.closest('[data-enlace-control]'); if (!b) return;
         const w = window.open('', '_blank'); // antes del pedido: si no, el navegador la bloquea
         try { const r = await DOVA.post(`/mensajes/controles/${b.dataset.enlaceControl}/enlace`); if (w) { w.opener = null; w.location.href = r.url; } else window.location.href = r.url; X.toast('Mensaje armado con el enlace para reservar', 'ok'); } catch (e) { if (w) w.close(); X.toast(e.message, 'error'); }
-      }));
+      });
     };
     f.addEventListener('submit', (e) => { e.preventDefault(); cargar(); });
     c.querySelector('[data-csv]').addEventListener('click', () => X.descargarCsv(`controles-periodicos-${X.hoy()}.csv`, filas, cols));
@@ -221,16 +221,15 @@ const DovaSeguimiento = (() => {
   async function subSinTurno(c) {
     const filas = await DOVA.get('/seguimiento/tratamientos-sin-turno');
     c.innerHTML = `<p class="dova-nota">Planes de tratamiento pendientes, aprobados o en curso de pacientes que no tienen ningún turno reservado. Ordenados por prioridad y antigüedad.</p>
-      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Tratamiento</th><th>Estado</th><th>Progreso</th><th>Sin movimiento</th><th>Valor</th><th></th></tr></thead><tbody>
-      ${filas.map((r) => `<tr><td>${linkPac(r.paciente_id, r.nombre, r.apellido)}</td><td>${esc(r.plan_nombre)}${r.pieza ? ` (${esc(r.pieza)})` : ''} ${['alta', 'urgente'].includes(r.prioridad) ? badge(r.prioridad, 'critica') : ''}</td><td>${esc(etiqueta(r.estado))}</td><td>${r.sesiones_realizadas}/${r.sesiones_totales}</td><td>${r.dias_sin_movimiento} días</td><td>${fmtGs(r.precio)}</td><td>${X.linkWhatsapp(r.whatsapp_link)}</td></tr>`).join('') || '<tr><td colspan="7">Todos los tratamientos en curso tienen turno.</td></tr>'}
-      </tbody></table></div>`;
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Tratamiento</th><th>Estado</th><th>Progreso</th><th>Sin movimiento</th><th>Valor</th><th></th></tr></thead><tbody></tbody></table></div>`;
+    X.filasPorPartes(c.querySelector('tbody'), filas, (r) => `<tr><td>${linkPac(r.paciente_id, r.nombre, r.apellido)}</td><td>${esc(r.plan_nombre)}${r.pieza ? ` (${esc(r.pieza)})` : ''} ${['alta', 'urgente'].includes(r.prioridad) ? badge(r.prioridad, 'critica') : ''}</td><td>${esc(etiqueta(r.estado))}</td><td>${r.sesiones_realizadas}/${r.sesiones_totales}</td><td>${r.dias_sin_movimiento} días</td><td>${fmtGs(r.precio)}</td><td>${X.linkWhatsapp(r.whatsapp_link)}</td></tr>`, { columnas: 7, vacio: 'Todos los tratamientos en curso tienen turno.' });
   }
 
   async function subPresupuestos(c) {
     const filas = await DOVA.get('/seguimiento/presupuestos-sin-respuesta');
     c.innerHTML = `<p class="dova-nota">Presupuestos presentados que el paciente todavía no aceptó ni rechazó: una llamada a tiempo sube la tasa de aceptación.</p>
-      <table class="dova-tabla"><thead><tr><th>Paciente</th><th>Fecha</th><th>Días</th><th>Total</th><th>Vence</th><th>Estado</th></tr></thead><tbody>
-      ${filas.map((r) => `<tr><td>${linkPac(r.paciente_id, r.nombre, r.apellido)}</td><td>${fmtFecha(r.fecha)}</td><td>${r.dias}</td><td>${fmtGs(r.total)}</td><td>${badgeFecha(r.vencimiento)}</td><td>${esc(etiqueta(r.estado))}</td></tr>`).join('') || '<tr><td colspan="6">No hay presupuestos esperando respuesta.</td></tr>'}</tbody></table>`;
+      <table class="dova-tabla"><thead><tr><th>Paciente</th><th>Fecha</th><th>Días</th><th>Total</th><th>Vence</th><th>Estado</th></tr></thead><tbody></tbody></table>`;
+    X.filasPorPartes(c.querySelector('tbody'), filas, (r) => `<tr><td>${linkPac(r.paciente_id, r.nombre, r.apellido)}</td><td>${fmtFecha(r.fecha)}</td><td>${r.dias}</td><td>${fmtGs(r.total)}</td><td>${badgeFecha(r.vencimiento)}</td><td>${esc(etiqueta(r.estado))}</td></tr>`, { columnas: 6, vacio: 'No hay presupuestos esperando respuesta.' });
   }
 
   // Recordatorios de turnos por WhatsApp: automáticos con WhatsApp Business,
@@ -354,10 +353,10 @@ const DovaSeguimiento = (() => {
     const f = c.querySelector('[data-f]'); const l = c.querySelector('[data-l]');
     const cargar = async () => {
       const filas = await DOVA.get(`/seguimiento/reactivacion?meses=${f.meses.value}`);
-      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s) sin turno futuro.</p><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Última visita</th><th>Hace</th><th>Último intento</th><th></th></tr></thead><tbody>
-        ${filas.map((p) => `<tr><td>${linkPac(p.id, p.nombre, p.apellido)}</td><td>${fmtFecha(p.ultima_visita)}</td><td>${Math.floor(p.dias_sin_venir / 30)} meses</td><td>${p.ultimo_intento ? X.fmtFechaHora(p.ultimo_intento) : '-'}</td>
-          <td class="dova-ext-acciones">${X.linkWhatsapp(p.whatsapp_link)}${puede('seguimiento.manage') ? `<button class="dova-btn-link" data-reg="${p.id}">Marcar contactado</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">Sin pacientes para reactivar.</td></tr>'}</tbody></table>`;
-      l.querySelectorAll('[data-reg]').forEach((b) => b.addEventListener('click', async () => { await DOVA.post('/seguimiento/comunicaciones', { pacienteId: Number(b.dataset.reg), canal: 'whatsapp', motivo: 'reactivacion', resultado: 'enviado', contenido: 'Mensaje de reactivación' }); X.toast('Registrado', 'ok'); cargar(); }));
+      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s) sin turno futuro.</p><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Última visita</th><th>Hace</th><th>Último intento</th><th></th></tr></thead><tbody></tbody></table>`;
+      X.filasPorPartes(l.querySelector('tbody'), filas, (p) => `<tr><td>${linkPac(p.id, p.nombre, p.apellido)}</td><td>${fmtFecha(p.ultima_visita)}</td><td>${Math.floor(p.dias_sin_venir / 30)} meses</td><td>${p.ultimo_intento ? X.fmtFechaHora(p.ultimo_intento) : '-'}</td>
+          <td class="dova-ext-acciones">${X.linkWhatsapp(p.whatsapp_link)}${puede('seguimiento.manage') ? `<button class="dova-btn-link" data-reg="${p.id}">Marcar contactado</button>` : ''}</td></tr>`, { columnas: 5, vacio: 'Sin pacientes para reactivar.' });
+      l.querySelector('tbody').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-reg]'); if (!b) return; await DOVA.post('/seguimiento/comunicaciones', { pacienteId: Number(b.dataset.reg), canal: 'whatsapp', motivo: 'reactivacion', resultado: 'enviado', contenido: 'Mensaje de reactivación' }); X.toast('Registrado', 'ok'); cargar(); });
     };
     f.addEventListener('submit', (e) => { e.preventDefault(); cargar(); });
     await cargar();

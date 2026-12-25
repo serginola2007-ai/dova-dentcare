@@ -140,7 +140,7 @@ async function lista(clinicaId, { vista = 'vencidos', dias = 30, tipoId, odontol
        LEFT JOIN odontologos o ON o.id=r.odontologo_id
       WHERE ${cond.join(' AND ')}
       ORDER BY r.proxima_fecha ASC
-      LIMIT 1000`,
+      LIMIT 10000`,
     params
   );
   let filas = r.rows;

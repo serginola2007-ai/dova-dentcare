@@ -508,6 +508,7 @@ html .dova-modal-box .dova-modal-actions > * { width: 100%; justify-content: cen
 @media (min-width: 769px) {
   html .dova-modal-box { max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
   html .dova-modal-box .dova-modal-actions { position: sticky; bottom: 0; z-index: 3; }
+  html .dova-modal-box .dova-error-text, html .dova-modal-box [data-error] { scroll-margin-bottom: 88px; }
 }
 /* Cuadros sin barra de botones propia: dejan su margen de abajo */
 html .dova-modal-box:not(:has(.dova-modal-actions)) { padding-bottom: 24px !important; }

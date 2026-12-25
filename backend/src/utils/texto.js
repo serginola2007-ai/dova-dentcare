@@ -9,4 +9,13 @@ function str(v) {
   return String(v);
 }
 
-module.exports = { str };
+/* Celda para un CSV. Un texto que Excel tomaría como fórmula (empieza con = + - @ o tabulador) sale con un
+   apóstrofo adelante: un paciente puede escribir su nombre en la página web y no tiene que poder ejecutar nada
+   en la computadora de la clínica. Los números y teléfonos (+595…, -5000) quedan igual. */
+function celdaCsv(v) {
+  let t = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?[\d\s.,()-]+$/.test(t)) t = `'${t}`;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+
+module.exports = { str, celdaCsv };

@@ -361,11 +361,26 @@ const DovaExt = (() => {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   function descargarCsv(nombre, filas, columnas) {
-    const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // Un texto que Excel tomaría como fórmula (=, +, -, @) sale con un apóstrofo; números y teléfonos quedan igual.
+    const escCsv = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) && !/^[+-]?[\d\s.,()-]+$/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
     const txt = [columnas.map((c) => escCsv(c.t)).join(';'), ...filas.map((f) => columnas.map((c) => escCsv(c.csv ? c.csv(f) : '')).join(';'))].join('\r\n');
     const blob = new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  /* Lista larga de a partes: dibuja las primeras filas y un «Mostrar más» al final (con miles de filas la
+     pantalla se trababa). Los botones de las filas se escuchan en el contenedor (delegación), no uno por uno. */
+  function filasPorPartes(tbody, filas, fila, { columnas = 1, vacio = 'No hay nada para mostrar.', de = 100 } = {}) {
+    if (!filas.length) { tbody.innerHTML = `<tr><td colspan="${columnas}">${vacio}</td></tr>`; return; }
+    let n = 0; tbody.innerHTML = '';
+    const mas = () => {
+      const previa = tbody.querySelector('[data-fila-mas]'); if (previa) previa.remove();
+      tbody.insertAdjacentHTML('beforeend', filas.slice(n, n + de).map((f, i) => fila(f, n + i)).join(''));
+      n += de; if (n >= filas.length) return;
+      tbody.insertAdjacentHTML('beforeend', `<tr data-fila-mas><td colspan="${columnas}"><button type="button" class="dova-btn-secundario">Mostrar ${Math.min(de, filas.length - n)} más</button> <span class="dova-nota">Se ven ${n} de ${filas.length}.</span></td></tr>`);
+      tbody.querySelector('[data-fila-mas] button').addEventListener('click', mas);
+    };
+    mas();
   }
   // Ventana imprimible (pasaporte de implantes, orden de laboratorio, etc.).
   function imprimir(titulo, html) {
@@ -398,7 +413,7 @@ const DovaExt = (() => {
     vivo,
     esc, fmtFecha, fmtFechaHora, fmtGs, toast, puede, hoy, sumarDias, etiqueta, cargando,
     formHtml, leerForm, modal, modalForm, cerrarModal, tablaCrud, subPestanas, badge, badgeFecha, linkWhatsapp,
-    bannerAlertas, grafico, activarGraficos, descargarJson, descargarCsv, imprimir, catalogo, olvidarCatalogo, opcionesOdontologos,
+    bannerAlertas, grafico, activarGraficos, descargarJson, descargarCsv, filasPorPartes, imprimir, catalogo, olvidarCatalogo, opcionesOdontologos,
   };
 })();
 window.DovaExt = DovaExt;

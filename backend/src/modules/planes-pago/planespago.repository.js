@@ -79,7 +79,16 @@ async function actualizarEstadoPlanSiCorresponde(planId) {
   }
 }
 
+// Se anuló el cobro de una cuota: vuelve a estar pendiente (o anulada, si su plan ya se anuló).
+async function reabrirCuota(cuotaId) {
+  const r = await query(`UPDATE cuotas c SET estado = CASE WHEN pp.estado='cancelado' THEN 'anulada' ELSE 'pendiente' END, pagado_en = NULL
+      FROM planes_pago pp WHERE pp.id=c.plan_pago_id AND c.id=$1 AND c.estado='pagada'
+        AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.cuota_id=c.id AND p.estado='pagado') RETURNING c.plan_pago_id`, [cuotaId]);
+  if (r.rowCount) await query("UPDATE planes_pago SET estado='activo' WHERE id=$1 AND estado='finalizado'", [r.rows[0].plan_pago_id]);
+  return r.rowCount > 0;
+}
+
 module.exports = {
   listarPorPaciente, listarTodos, obtenerPorId, crear, obtenerCuota,
-  marcarCuotaPagada, actualizarEstadoPlanSiCorresponde,
+  marcarCuotaPagada, reabrirCuota, actualizarEstadoPlanSiCorresponde,
 };

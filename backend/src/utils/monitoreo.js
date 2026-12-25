@@ -58,6 +58,17 @@ async function estadoBase() {
 
 const version = () => (process.env.RENDER_GIT_COMMIT || process.env.DOVA_VERSION || 'local').slice(0, 7);
 
+// Clínicas con claves guardadas que no se pueden leer (cambió DOVA_CLAVE_SECRETOS o JWT_SECRET).
+async function clavesIlegibles() {
+  const { query } = require('../config/db'); const { ilegible } = require('./secretos');
+  try {
+    const r = await query(`SELECT c.nombre, i.wa_token_cifrado w, i.pp_privada_cifrada p, f.sifen_certificado s1, f.sifen_certificado_clave s2, f.sifen_csc s3
+      FROM clinicas c LEFT JOIN clinica_integraciones i ON i.clinica_id=c.id LEFT JOIN facturacion_config f ON f.clinica_id=c.id
+      WHERE NOT c.es_plataforma AND (i.wa_token_cifrado IS NOT NULL OR i.pp_privada_cifrada IS NOT NULL OR f.sifen_certificado IS NOT NULL OR f.sifen_csc IS NOT NULL) ORDER BY c.nombre`);
+    return r.rows.map((x) => ({ clinica: x.nombre, que: [ilegible(x.w) && 'WhatsApp', ilegible(x.p) && 'Pagopar', (ilegible(x.s1) || ilegible(x.s2) || ilegible(x.s3)) && 'Factura electrónica'].filter(Boolean) })).filter((x) => x.que.length);
+  } catch (_e) { return []; }
+}
+
 async function estado() {
   const base = await estadoBase();
   const mem = process.memoryUsage();
@@ -67,6 +78,7 @@ async function estado() {
     minutosEncendido: Math.round((Date.now() - INICIO) / 60000),
     memoriaMB: Math.round(mem.rss / 1048576),
     base,
+    clavesIlegibles: base.ok ? await clavesIlegibles() : [],
     erroresDesdeInicio: total,
     ultimosErrores: ultimos.slice(0, MAX),
     whatsapp: require('./whatsapp').configurado(),
