@@ -52,6 +52,7 @@ const RUTAS = [
   ['/api/recordatorios/cron', './modules/recordatorios/recordatorios.routes', 'cron'],
   ['/api/recordatorios', './modules/recordatorios/recordatorios.routes', 'interno'],
   ['/api/whatsapp/webhook', './modules/recordatorios/recordatorios.routes', 'webhook'],
+  ['/api/bandeja', './modules/bandeja/bandeja.routes'],
   ['/api/cobranza', './modules/cobranza/cobranza.routes', 'interno'],
   ['/api/mensajes', './modules/mensajes/mensajes.routes', 'interno'],
   ['/api/resumen', './modules/resumen/resumen.routes'],

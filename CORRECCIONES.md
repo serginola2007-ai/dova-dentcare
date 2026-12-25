@@ -14,6 +14,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Bandeja de WhatsApp (0079, 25/12/2026)
+- **Movimientos → WhatsApp:** los mensajes de los pacientes llegan a DOVA y se contestan desde ahí. Reconoce al paciente por su teléfono, sugiere el tema (turno, pago, urgencia…), permite asignar, dejar pendiente, cerrar, crear una tarea y ver fotos, audios y documentos.
+- **Que nadie quede sin respuesta:** vista «Sin contestar», aviso a los minutos que elija la clínica y respuesta automática opcional fuera de horario (una vez por conversación; no cuenta como contestada). Si dos personas responden a la vez, avisa a la segunda.
+- Un «Sí» a un recordatorio confirma el turno y no queda para contestar.
+- WhatsApp solo permite escribir hasta 24 horas después del último mensaje del paciente: pasado ese plazo DOVA lo explica.
+- **Privacidad:** un mensaje se muestra solo a la clínica del número que lo recibió. Con el número compartido, si no se sabe de cuál es, no se muestra a ninguna.
+- **Corregido:** si Meta repetía un aviso, la respuesta se procesaba dos veces; y con dos clínicas que le escribieron al mismo teléfono, podía tomarla la equivocada.
+- **Corregido:** un error interno atajado dentro de una operación podía deshacerla sin avisar. Ahora se informa y nunca queda como guardado.
+- Pruebas: `bandeja.test.js` (32), `ui-bandeja.js` (11), con un Meta falso. Falta probarla con un número real.
+
 ## Compromisos de pago, qué comprar y órdenes de compra (0078, 25/12/2026)
 - **Finanzas → Compromisos de pago** (también en la ficha y desde «Quién debe»): monto, fecha y responsable. DOVA calcula si cumplió con los cobros reales; si se anula un cobro, se corrige solo. Mientras está vigente no salen los avisos automáticos de deuda, se le recuerda el día anterior y se avisa al responsable si no cumple.
 - **Inventario → Qué comprar:** según el uso real, los turnos agendados, los lotes que van a vencer, lo ya pedido y lo que tarda en llegar cada insumo (nuevo dato en su ficha). Explica por qué lo pide y arma una orden por proveedor.

@@ -136,7 +136,7 @@ const enlaceDe = (m) => m.template.components[0].parameters[3].text;
     const cuerpo = JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: prov, status: 'delivered' }] } }] }] });
     r = await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) });
     P('Webhook: el mensaje pasa a "entregado"', r.s === 200 && (await q1('SELECT estado FROM avisos_envios WHERE proveedor_id=$1', [prov])).estado !== 'enviado');
-    const resp = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: `595${tel(75).slice(1)}`, text: { body: 'Gracias!' } }] } }] }] });
+    const resp = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '123456' }, messages: [{ id: `wamid.E${Date.now()}`, from: `595${tel(75).slice(1)}`, text: { body: 'Gracias!' } }] } }] }] });
     r = await req('POST', '/whatsapp/webhook', resp, null, { 'x-hub-signature-256': firmar(resp) });
     P('Si responde por WhatsApp, queda como respuesta del mensaje', r.s === 200 && !!(await q1("SELECT 1 x FROM avisos_envios WHERE paciente_id=$1 AND respuesta='Gracias!'", [pR])));
   } finally {

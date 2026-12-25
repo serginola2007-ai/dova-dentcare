@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0078 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0079 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -342,3 +342,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Compromisos de pago y órdenes de compra (0078, 25/12/2026)
 - `modules/cobranza/compromisos.js`: el estado NUNCA se guarda, sale de los cobros entre un compromiso y el siguiente. `vigentes()` frena los avisos automáticos en `cobranza.listar`. Tipo `compromiso` en `cobranza_envios`.
 - `modules/inventario/ordenes.js`: estados en `ordenes_compra`; recibir pasa SIEMPRE por `inventario.crearCompra` dentro del candado `orden:<id>`. `pronostico()` explica el motivo de cada sugerencia y no pide nada sin datos de uso (solo completa el mínimo). Permiso `compras.aprobar`.
+
+## Bandeja de WhatsApp (0079, 25/12/2026)
+- `modules/bandeja/` (`/api/bandeja`, `whatsapp.send`), pantalla `app/pages/whatsapp.js`. El webhook (`recordatorios.procesarWebhook`) guarda cada mensaje y su consecuencia en una sola transacción; `wa_mensajes.proveedor_id` único evita repetidos. La clínica sale de `bandeja.buscarClinica`: ante la duda, no se muestra a nadie.
+- `espera_desde` manda en «Sin contestar»; una respuesta automática no lo limpia. Texto libre solo dentro de las 24 h.
+- `conCandado`: si adentro se ataja un error de SQL, ahora falla al confirmar (antes se perdía en silencio). `DovaVivo.vivo(..., { siempre: true })` es solo para pantallas que conservan lo que se escribe.
+- Pruebas con `bash` del servidor de WhatsApp falso: `tests/bandeja.test.js`, `tests/ui-bandeja.js`.

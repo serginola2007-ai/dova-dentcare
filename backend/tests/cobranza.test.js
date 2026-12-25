@@ -139,7 +139,7 @@ const meta = http.createServer((rq, rs) => {
     r = await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) });
     P('Webhook: el aviso de cobro pasa a "leído"', r.s === 200 && (await q1('SELECT estado FROM cobranza_envios WHERE proveedor_id=$1', [prov])).estado === 'leido', r.t);
     const de = `595${tel1.slice(1)}`;
-    const resp = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: de, text: { body: 'Sí, mañana pago' } }] } }] }] });
+    const resp = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '123456' }, messages: [{ id: `wamid.E${Date.now()}`, from: de, text: { body: 'Sí, mañana pago' } }] } }] }] });
     r = await req('POST', '/whatsapp/webhook', resp, null, { 'x-hub-signature-256': firmar(resp) });
     P('Si el paciente responde el aviso, queda como respuesta del aviso de cobro (no confirma un turno)', r.s === 200 && !!(await q1("SELECT 1 x FROM cobranza_envios WHERE paciente_id=$1 AND estado='respondido' AND respuesta LIKE 'Sí, mañana%'", [p1])), r.t);
     P('Queda en el historial la configuración', !!(await q1("SELECT 1 x FROM auditoria WHERE accion='config_cobranza' ORDER BY id DESC LIMIT 1")));

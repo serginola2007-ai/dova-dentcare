@@ -107,10 +107,11 @@ const DovaVivo = (() => {
 
   // ---------- pantallas que se actualizan solas ----------
   // vivo(contenedor, ['turnos', ...], () => volverADibujar())
-  function vivo(cont, tablas, fn) {
+  // siempre: la pantalla cuida sola lo que se está escribiendo (un chat), así que no espera a que se deje de escribir.
+  function vivo(cont, tablas, fn, { siempre = false } = {}) {
     if (!cont) return;
     const ant = vivos.get(cont); if (ant && ant.timer) clearTimeout(ant.timer);
-    vivos.set(cont, { tablas: new Set(tablas), fn, timer: null });
+    vivos.set(cont, { tablas: new Set(tablas), fn, siempre, timer: null });
   }
   function ocupado(cont) {
     if (document.querySelector('.dova-modal-overlay')) return true;
@@ -125,7 +126,7 @@ const DovaVivo = (() => {
       const intentar = () => {
         v.timer = null;
         if (!cont.isConnected || vivos.get(cont) !== v) return;
-        if (ocupado(cont)) { v.timer = setTimeout(intentar, 1500); return; }
+        if (!v.siempre && ocupado(cont)) { v.timer = setTimeout(intentar, 1500); return; }
         const y = window.scrollY;
         Promise.resolve(v.fn()).catch((e) => console.error('[vivo]', e)).finally(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); });
       };

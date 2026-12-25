@@ -106,7 +106,7 @@ const meta = http.createServer((rq, rs) => {
   P('Verificación con el token correcto: devuelve el desafío', ver.status === 200 && (await ver.text()) === '987654');
   r = await req('POST', `/recordatorios/turnos/${t2}/enviar`, null, R);
   const wamid2 = (await q1('SELECT proveedor_id FROM recordatorios_envios WHERE turno_id=$1', [t2])).proveedor_id;
-  const aviso = (statuses, messages) => JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', ...(statuses ? { statuses } : {}), ...(messages ? { messages } : {}) } }] }] });
+  const aviso = (statuses, messages) => JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: '123456' }, ...(statuses ? { statuses } : {}), ...(messages ? { messages } : {}) } }] }] });
   let cuerpo = aviso([{ id: wamid2, status: 'delivered', recipient_id: '595' }]);
   P('Aviso sin firma: 401', (await req('POST', '/whatsapp/webhook', cuerpo)).s === 401);
   P('Aviso con firma falsa: 401', (await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo + 'x') })).s === 401);
@@ -117,16 +117,16 @@ const meta = http.createServer((rq, rs) => {
   await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) });
   P('"Leído" no retrocede a "entregado" si los avisos llegan desordenados', (await q1('SELECT estado FROM recordatorios_envios WHERE turno_id=$1', [t2])).estado === 'leido');
   const tel2 = (await q1('SELECT telefono FROM recordatorios_envios WHERE turno_id=$1', [t2])).telefono;
-  cuerpo = aviso(null, [{ from: tel2, id: 'wamid.in1', type: 'text', text: { body: 'No puedo ir, quiero reprogramar' } }]);
+  cuerpo = aviso(null, [{ from: tel2, id: `wamid.in1-${process.pid}-${Date.now()}`, type: 'text', text: { body: 'No puedo ir, quiero reprogramar' } }]);
   await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) });
   P('Responde "no puedo, quiero reprogramar": el turno queda "pide reprogramar"', (await q1('SELECT confirmacion FROM turnos WHERE id=$1', [t2])).confirmacion === 'pide_reprogramar');
   P('…y la recepción recibe el aviso', !!(await q1("SELECT 1 x FROM notificaciones WHERE tipo='recordatorio' AND titulo LIKE 'Beto%reprogramar%'")));
   r = await req('POST', `/recordatorios/turnos/${t6}/enviar`, null, R);
   const tel6 = (await q1('SELECT telefono FROM recordatorios_envios WHERE turno_id=$1', [t6])).telefono;
-  cuerpo = aviso(null, [{ from: tel6, id: 'wamid.in2', type: 'button', button: { text: 'Sí, confirmo' } }]);
+  cuerpo = aviso(null, [{ from: tel6, id: `wamid.in2-${process.pid}-${Date.now()}`, type: 'button', button: { text: 'Sí, confirmo' } }]);
   await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) });
   P('Responde "Sí, confirmo": el turno queda confirmado', (await q1('SELECT confirmacion, estado FROM turnos WHERE id=$1', [t6])).confirmacion === 'confirmado');
-  cuerpo = aviso(null, [{ from: '595999000111', id: 'wamid.in3', type: 'text', text: { body: 'SI' } }]);
+  cuerpo = aviso(null, [{ from: '595999000111', id: `wamid.in3-${process.pid}-${Date.now()}`, type: 'text', text: { body: 'SI' } }]);
   P('Un mensaje de un número sin recordatorio no toca ningún turno', (await req('POST', '/whatsapp/webhook', cuerpo, null, { 'x-hub-signature-256': firmar(cuerpo) })).j.procesados === 0);
 
   // ---------- Fallas ----------

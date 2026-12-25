@@ -503,8 +503,8 @@ async function actualizarEstadoMeta(proveedorId, nuevo, err, ORDEN) {
   await query('UPDATE avisos_envios SET estado=$2, error=COALESCE($3, error), actualizado_en=now() WHERE id=$1', [e.rows[0].id, nuevo, err]);
   return true;
 }
-async function ultimoAvisoA(tel) {
-  const r = await query("SELECT id, clinica_id, paciente_id, tipo, referencia_id, creado_en FROM avisos_envios WHERE telefono=$1 AND creado_en > now() - interval '4 days' ORDER BY creado_en DESC LIMIT 1", [tel]);
+async function ultimoAvisoA(tel, clinicaId) {
+  const r = await query("SELECT id, clinica_id, paciente_id, tipo, referencia_id, creado_en FROM avisos_envios WHERE telefono=$1 AND clinica_id=$2 AND creado_en > now() - interval '4 days' ORDER BY creado_en DESC LIMIT 1", [tel, clinicaId]);
   return r.rows[0] || null;
 }
 async function registrarRespuesta(env, texto) {

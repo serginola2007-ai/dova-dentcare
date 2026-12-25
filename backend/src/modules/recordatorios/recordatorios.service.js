@@ -8,7 +8,8 @@
    - Las respuestas por WhatsApp ("SÍ", "NO") y los avisos de entregado/leído
      llegan por el webhook firmado de Meta. */
 const crypto = require('crypto');
-const { query } = require('../../config/db');
+const { query, conCandado } = require('../../config/db');
+const bandeja = require('../bandeja/bandeja.service');
 const { ApiError } = require('../../middlewares/error.middleware');
 const auditoria = require('../../utils/auditoria');
 const whatsapp = require('../../utils/whatsapp');
@@ -273,6 +274,45 @@ async function avisarRecepcion(clinicaId, { titulo, mensaje, turnoId, permisos =
 const ESTADO_META = { sent: 'enviado', delivered: 'entregado', read: 'leido', failed: 'fallo' };
 const ORDEN = { enviando: 0, enviado: 1, entregado: 2, leido: 3, respondido: 4, fallo: 1 };
 
+/* Qué significa la respuesta de un paciente a algo que le mandó ESTA clínica.
+   'resuelto' = no hay que contestarle (confirmó el turno) · 'avisado' = ya se le avisó al equipo · null = es una charla nueva. */
+async function interpretarRespuesta(tel, textoCompleto, clinicaId) {
+  const texto = String(textoCompleto || '').slice(0, 500); if (!texto) return null;
+  // La respuesta corresponde al último recordatorio enviado a ese número (últimos 4 días).
+  const e = await query(`SELECT e.id, e.turno_id, e.clinica_id, e.paciente_id, e.creado_en FROM recordatorios_envios e
+      WHERE e.telefono=$1 AND e.clinica_id=$2 AND e.creado_en > now() - interval '4 days' ORDER BY e.creado_en DESC LIMIT 1`, [tel, clinicaId]);
+  // Si lo último que se le mandó fue un aviso de cobro, la respuesta es para ese aviso
+  // (un "sí" no tiene que confirmar un turno por error).
+  // Lo mismo con los demás mensajes (turno liberado, control, encuesta): manda el más reciente.
+  const cob = require('../cobranza/cobranza.service'); const men = require('../mensajes/mensajes.service');
+  const otros = [[cob, await cob.ultimoAvisoA(tel, clinicaId)], [men, await men.ultimoAvisoA(tel, clinicaId)]].filter(([, a]) => a).sort(([, a], [, b]) => new Date(b.creado_en) - new Date(a.creado_en));
+  if (otros.length && (!e.rowCount || new Date(otros[0][1].creado_en) > new Date(e.rows[0].creado_en))) { await otros[0][0].registrarRespuesta(otros[0][1], texto); return 'avisado'; }
+  if (!e.rowCount) return null;
+  const env = e.rows[0];
+  const t = await query(`${SELECT_TURNO} WHERE t.id=$1`, [env.turno_id]);
+  if (!t.rowCount) return null;
+  const turno = t.rows[0];
+  const normal = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let accion = 'otro';
+  if (/^(si|sii+|confirm|ok|dale|claro|voy|asisto|de acuerdo|perfecto|listo|👍)/.test(normal)) accion = 'confirma';
+  else if (/^(no\b|cancel|reprogram|cambiar|no puedo|no voy|otro dia)/.test(normal)) accion = 'reprograma';
+  await query("UPDATE recordatorios_envios SET estado='respondido', respuesta=$2, actualizado_en=now() WHERE id=$1", [env.id, texto]);
+  await query(`INSERT INTO comunicaciones (clinica_id, paciente_id, canal, direccion, motivo, resultado, contenido, referencia_tipo, referencia_id)
+      VALUES ($1,$2,'whatsapp','entrante','recordatorio_turno',$3,$4,'turno',$5)`, [env.clinica_id, env.paciente_id, accion === 'confirma' ? 'confirmado' : accion === 'reprograma' ? 'pide_reprogramar' : 'respondio', texto, env.turno_id]);
+  const quien = `${turno.nombre} ${turno.apellido || ''}`.trim();
+  if (accion === 'confirma' && ['reservado', 'confirmado'].includes(turno.estado)) {
+    await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1", [turno.id]);
+    await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [turno.id, JSON.stringify({ confirmacion: 'confirmado por el paciente respondiendo el WhatsApp' })]);
+    return 'resuelto';
+  } else if (accion === 'reprograma') {
+    await query("UPDATE turnos SET confirmacion='pide_reprogramar', actualizado_en=now() WHERE id=$1", [turno.id]);
+    await avisarRecepcion(env.clinica_id, { turnoId: turno.id, titulo: `${quien} pide reprogramar su turno`, mensaje: `${nombreDia(turno.fecha)} ${turno.hora}. Respondió: «${texto.slice(0, 120)}». Llamalo para darle otro horario.` });
+  } else {
+    await avisarRecepcion(env.clinica_id, { turnoId: turno.id, titulo: `${quien} respondió el recordatorio`, mensaje: `«${texto.slice(0, 200)}» (turno ${nombreDia(turno.fecha)} ${turno.hora}). Contestale desde el WhatsApp de la clínica.` });
+  }
+  return 'avisado';
+}
+
 async function procesarWebhook(cuerpo) {
   let procesados = 0;
   for (const entry of (cuerpo && Array.isArray(cuerpo.entry) ? cuerpo.entry : [])) {
@@ -286,7 +326,8 @@ async function procesarWebhook(cuerpo) {
           // ¿Es un aviso de cobro?
           const err = nuevo === 'fallo' && Array.isArray(st.errors) && st.errors[0] ? String(st.errors[0].title || st.errors[0].message || 'falló').slice(0, 300) : null;
           if (await require('../cobranza/cobranza.service').actualizarEstadoMeta(st.id.slice(0, 120), nuevo, err, ORDEN)
-            || await require('../mensajes/mensajes.service').actualizarEstadoMeta(st.id.slice(0, 120), nuevo, err, ORDEN)) procesados += 1;
+            || await require('../mensajes/mensajes.service').actualizarEstadoMeta(st.id.slice(0, 120), nuevo, err, ORDEN)
+            || await bandeja.estadoMeta(st.id.slice(0, 120), nuevo, err)) procesados += 1;
           continue;
         }
         // Los avisos pueden llegar desordenados: nunca se retrocede (leído no vuelve a entregado).
@@ -295,42 +336,22 @@ async function procesarWebhook(cuerpo) {
         await query('UPDATE recordatorios_envios SET estado=$2, error=COALESCE($3, error), actualizado_en=now() WHERE id=$1', [e.rows[0].id, nuevo, err]);
         procesados += 1;
       }
+      const numeroId = v.metadata && typeof v.metadata.phone_number_id === 'string' ? v.metadata.phone_number_id : null;
       for (const m of (Array.isArray(v.messages) ? v.messages : [])) {
-        const tel = normalizarTelefonoPy(m.from);
-        const texto = String((m.text && m.text.body) || (m.button && (m.button.text || m.button.payload)) || (m.interactive && m.interactive.button_reply && m.interactive.button_reply.title) || '').trim().slice(0, 500);
-        if (!tel || !texto) continue;
-        // La respuesta corresponde al último recordatorio enviado a ese número (últimos 4 días).
-        const e = await query(`SELECT e.id, e.turno_id, e.clinica_id, e.paciente_id, e.creado_en FROM recordatorios_envios e
-            WHERE e.telefono=$1 AND e.creado_en > now() - interval '4 days' ORDER BY e.creado_en DESC LIMIT 1`, [tel]);
-        // Si lo último que se le mandó fue un aviso de cobro, la respuesta es para ese aviso
-        // (un "sí" no tiene que confirmar un turno por error).
-        // Lo mismo con los demás mensajes (turno liberado, control, encuesta): manda el más reciente.
-        const cob = require('../cobranza/cobranza.service'); const men = require('../mensajes/mensajes.service');
-        const otros = [[cob, await cob.ultimoAvisoA(tel)], [men, await men.ultimoAvisoA(tel)]].filter(([, a]) => a).sort(([, a], [, b]) => new Date(b.creado_en) - new Date(a.creado_en));
-        if (otros.length && (!e.rowCount || new Date(otros[0][1].creado_en) > new Date(e.rows[0].creado_en))) { await otros[0][0].registrarRespuesta(otros[0][1], texto); procesados += 1; continue; }
-        if (!e.rowCount) continue;
-        const env = e.rows[0];
-        const t = await query(`${SELECT_TURNO} WHERE t.id=$1`, [env.turno_id]);
-        if (!t.rowCount) continue;
-        const turno = t.rows[0];
-        const normal = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-        let accion = 'otro';
-        if (/^(si|sii+|confirm|ok|dale|claro|voy|asisto|de acuerdo|perfecto|listo|👍)/.test(normal)) accion = 'confirma';
-        else if (/^(no\b|cancel|reprogram|cambiar|no puedo|no voy|otro dia)/.test(normal)) accion = 'reprograma';
-        await query("UPDATE recordatorios_envios SET estado='respondido', respuesta=$2, actualizado_en=now() WHERE id=$1", [env.id, texto]);
-        await query(`INSERT INTO comunicaciones (clinica_id, paciente_id, canal, direccion, motivo, resultado, contenido, referencia_tipo, referencia_id)
-            VALUES ($1,$2,'whatsapp','entrante','recordatorio_turno',$3,$4,'turno',$5)`, [env.clinica_id, env.paciente_id, accion === 'confirma' ? 'confirmado' : accion === 'reprograma' ? 'pide_reprogramar' : 'respondio', texto, env.turno_id]);
-        const quien = `${turno.nombre} ${turno.apellido || ''}`.trim();
-        if (accion === 'confirma' && ['reservado', 'confirmado'].includes(turno.estado)) {
-          await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1", [turno.id]);
-          await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [turno.id, JSON.stringify({ confirmacion: 'confirmado por el paciente respondiendo el WhatsApp' })]);
-        } else if (accion === 'reprograma') {
-          await query("UPDATE turnos SET confirmacion='pide_reprogramar', actualizado_en=now() WHERE id=$1", [turno.id]);
-          await avisarRecepcion(env.clinica_id, { turnoId: turno.id, titulo: `${quien} pide reprogramar su turno`, mensaje: `${nombreDia(turno.fecha)} ${turno.hora}. Respondió: «${texto.slice(0, 120)}». Llamalo para darle otro horario.` });
-        } else {
-          await avisarRecepcion(env.clinica_id, { turnoId: turno.id, titulo: `${quien} respondió el recordatorio`, mensaje: `«${texto.slice(0, 200)}» (turno ${nombreDia(turno.fecha)} ${turno.hora}). Contestale desde el WhatsApp de la clínica.` });
-        }
+        const perfil = (Array.isArray(v.contacts) ? v.contacts : []).find((x) => x && x.wa_id === m.from);
+        // Meta repite los avisos: guardar el mensaje y sus consecuencias es una sola operación, y el repetido no hace nada.
+        const r = await conCandado(`wa:msg:${String(m.id || '').slice(0, 120)}`, async () => {
+          const rec = await bandeja.recibir(m, { numeroId, perfil: perfil && perfil.profile && perfil.profile.name });
+          if (!rec || rec.sinClinica) return rec;
+          const auto = await interpretarRespuesta(rec.tel, rec.texto, rec.clinicaId);
+          if (auto === 'resuelto') await bandeja.resuelta(rec.conversacion.id);
+          return { ...rec, auto };
+        });
+        if (!r) continue;
+        if (r.sinClinica) { console.warn('[whatsapp] mensaje de un número que no corresponde a ninguna clínica: no se guardó'); continue; }
         procesados += 1;
+        // Si ya se avisó por el recordatorio o el cobro, no se repite (salvo una urgencia).
+        if (!r.auto || (r.auto === 'avisado' && r.conversacion.categoria === 'urgencia')) await bandeja.despues(r).catch((e) => console.error('[bandeja]', e.message));
       }
     }
   }

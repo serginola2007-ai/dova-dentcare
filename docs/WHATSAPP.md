@@ -174,3 +174,10 @@ Si en Meta usan otros nombres, cargarlos en Render como `WHATSAPP_PLANTILLA_LIST
   - sale al día siguiente de la atención, como máximo una cada 60 días por paciente;
   - con 9 o 10 se le ofrece dejar una reseña en Google;
   - con 6 o menos, la clínica recibe el aviso para llamarlo.
+
+## Bandeja de mensajes (recibir y responder)
+Usa el mismo webhook. En Meta → WhatsApp → Configuration → Webhook fields tiene que estar suscripto **messages** (con ese campo llegan los mensajes y los estados de entrega).
+- Cada clínica con número propio (Plataforma → ficha → Integraciones) recibe lo que llega a ese número.
+- Las que usan el número del servidor lo comparten: DOVA asigna cada mensaje a la última clínica que le escribió a esa persona o, si no hay, a la única que la tiene como paciente. Con varias clínicas activas conviene que cada una tenga su número.
+- Las fotos y los audios no se copian a DOVA: se piden a Meta al abrirlos, y Meta los borra a los pocos días. Si uno importa, hay que guardarlo en la ficha.
+

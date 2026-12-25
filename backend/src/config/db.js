@@ -36,7 +36,8 @@ const contexto = new AsyncLocalStorage();
 
 async function query(text, params) {
   const actual = contexto.getStore();
-  return (actual ? actual.client : pool).query(text, params);
+  // Algo que quedó corriendo sin esperar (un aviso push) después del COMMIT va por el pool: esa conexión ya es de otro pedido.
+  return (actual && actual.client ? actual.client : pool).query(text, params);
 }
 
 /* Ejecuta fn() en una transacción, con candados exclusivos sobre las claves
@@ -48,21 +49,25 @@ async function query(text, params) {
 async function conCandado(claves, fn) {
   const lista = [...new Set((Array.isArray(claves) ? claves : [claves]).filter(Boolean).map(String))].sort();
   const actual = contexto.getStore();
-  if (actual) {
+  if (actual && actual.client) {
     for (const k of lista) await actual.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [k]);
     return fn();
   }
   const client = await pool.connect();
+  const tienda = { client };
   try {
     await client.query('BEGIN');
     for (const k of lista) await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [k]);
-    const r = await contexto.run({ client }, fn);
-    await client.query('COMMIT');
+    const r = await contexto.run(tienda, fn);
+    // Si adentro se atajó un error de SQL, Postgres responde ROLLBACK al COMMIT sin avisar: nada se guardó.
+    const fin = await client.query('COMMIT');
+    if (fin.command === 'ROLLBACK') throw new Error('La operación no se guardó: hubo un error de base dentro de la transacción');
     return r;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
+    tienda.client = null;
     client.release();
   }
 }

@@ -479,8 +479,8 @@ async function actualizarEstadoMeta(proveedorId, nuevo, err, ORDEN) {
   return true;
 }
 // Último aviso de cobro mandado a un número (para saber a qué responde el paciente).
-async function ultimoAvisoA(tel) {
-  const r = await query("SELECT id, clinica_id, paciente_id, tipo, referencia_id, creado_en FROM cobranza_envios WHERE telefono=$1 AND creado_en > now() - interval '4 days' ORDER BY creado_en DESC LIMIT 1", [tel]);
+async function ultimoAvisoA(tel, clinicaId) {
+  const r = await query("SELECT id, clinica_id, paciente_id, tipo, referencia_id, creado_en FROM cobranza_envios WHERE telefono=$1 AND clinica_id=$2 AND creado_en > now() - interval '4 days' ORDER BY creado_en DESC LIMIT 1", [tel, clinicaId]);
   return r.rows[0] || null;
 }
 async function registrarRespuesta(env, texto) {

@@ -33,6 +33,7 @@ const DovaApp = (() => {
     { grupo: 'movimientos', ruta: 'caja', label: 'Caja', permiso: ['caja.view', 'caja.manage'], subs: [['hoy', 'Caja del día'], ['hist', 'Cierres anteriores']] },
     { grupo: 'movimientos', ruta: 'facturacion', label: 'Facturación', permiso: ['facturacion.ver', 'facturacion.ver_propias', 'facturacion.crear', 'facturacion.configurar', 'facturacion.ver_reportes'],
       subs: [['tablero', 'Resumen', ['facturacion.ver', 'facturacion.ver_propias']], ['facturas', 'Facturas', ['facturacion.ver', 'facturacion.ver_propias']], ['nueva', 'Nueva factura', 'facturacion.crear'], ['reportes', 'Reportes', 'facturacion.ver_reportes'], ['config', 'Configuración', 'facturacion.configurar']] },
+    { grupo: 'movimientos', ruta: 'whatsapp', label: 'WhatsApp', permiso: 'whatsapp.send' },
     { grupo: 'movimientos', ruta: 'seguimiento', label: 'Seguimiento', permiso: ['seguimiento.view', 'recalls.view', 'seguimiento.manage'],
       subs: [['bandeja', 'Para contactar'], ['recalls', 'Controles periódicos', ['recalls.view', 'recalls.manage']], ['controles', 'Controles después de un tratamiento'], ['observacion', 'Piezas en observación'],
         ['sinturno', 'Tratamientos sin turno', ['planes_tratamiento.view', 'seguimiento.view']], ['presupuestos', 'Presupuestos sin respuesta', 'presupuestos.view'], ['recordatorios', 'Recordatorios de turnos', ['agenda.view', 'recordatorios.propios']],

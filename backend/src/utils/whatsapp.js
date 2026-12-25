@@ -92,6 +92,35 @@ async function mandarPlantilla(telefono, valores, { numeroId, plantilla, clinica
   } finally { clearTimeout(corte); }
 }
 
+/* Texto libre: Meta solo lo acepta dentro de las 24 h del último mensaje del paciente (lo controla bandeja.service). */
+async function enviarTexto(telefono, texto, { numeroId, clinicaId } = {}) {
+  const c = cfg(clinicaId);
+  if (!c.token || !c.numeroId) throw new Error('WhatsApp no está configurado');
+  if (require('../modules/plataforma/demo').esTelefonoDemo(telefono)) throw new Error('Número de demostración: no se envían mensajes');
+  const desde = numeroId && /^\d{5,30}$/.test(String(numeroId)) ? String(numeroId) : c.numeroId;
+  let r;
+  try { r = await fetch(`${c.base}/${encodeURIComponent(desde)}/messages`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${c.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: telefono, type: 'text', text: { body: texto, preview_url: false } }) }); }
+  catch (e) { throw new Error(e.name === 'TimeoutError' ? 'WhatsApp no respondió a tiempo. Fijate en la conversación antes de mandarlo de nuevo.' : 'No se pudo conectar con WhatsApp'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`WhatsApp rechazó el mensaje: ${String((j.error && (j.error.error_user_msg || j.error.message)) || `HTTP ${r.status}`).slice(0, 200)}`);
+  return (j.messages && j.messages[0] && j.messages[0].id) || null;
+}
+/* Foto, audio o documento que mandó el paciente. No se guarda en DOVA: se pide a Meta cuando alguien lo abre. */
+const MAX_MEDIA = 16 * 1024 * 1024;
+async function descargar(mediaId, { clinicaId } = {}) {
+  const c = cfg(clinicaId); const cab = { authorization: `Bearer ${c.token}` }; const mal = () => new (require('../middlewares/error.middleware').ApiError)(502, 'WhatsApp ya no tiene este archivo o no respondió');
+  if (!c.token) throw mal();
+  try {
+    const r = await fetch(`${c.base}/${encodeURIComponent(mediaId)}`, { headers: cab, signal: AbortSignal.timeout(15000) }); const j = await r.json().catch(() => ({}));
+    // El token solo viaja a Meta (o al servidor de prueba configurado).
+    const u = r.ok && j.url ? new URL(j.url) : null; const propio = new URL(c.base);
+    if (!u || Number(j.file_size) > MAX_MEDIA || !(u.origin === propio.origin || (u.protocol === 'https:' && /(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(u.hostname)))) throw mal();
+    const a = await fetch(u, { headers: cab, signal: AbortSignal.timeout(30000) }); if (!a.ok) throw mal();
+    const datos = Buffer.from(await a.arrayBuffer()); if (datos.length > MAX_MEDIA) throw mal();
+    return { datos, mime: String(j.mime_type || 'application/octet-stream') };
+  } catch (e) { throw e.status ? e : mal(); }
+}
+
 // Firma de Meta: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(cuerpo crudo, app secret).
 function firmaValida(cuerpoCrudo, firma) {
   const c = cfgServidor();
@@ -121,4 +150,4 @@ async function probar(clinicaId, datos = null) {
   } catch (_e) { return { ok: false, error: 'Meta no respondió' }; }
 }
 
-module.exports = { configurado, algunoConfigurado, enviarPlantilla, firmaValida, tokenVerificacionValido, cfg, probar };
+module.exports = { configurado, algunoConfigurado, enviarPlantilla, enviarTexto, descargar, firmaValida, tokenVerificacionValido, cfg, probar };
