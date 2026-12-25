@@ -3,6 +3,7 @@ const { monto: validarMonto } = require('../../utils/montos');
 const repo = require('./presupuestos.repository');
 const pacientesRepo = require('../pacientes/pacientes.repository');
 const auditoria = require('../../utils/auditoria');
+const propuesta = require('./propuesta');
 
 const ESTADOS_VALIDOS = ['borrador', 'enviado', 'aceptado', 'rechazado', 'vencido', 'cancelado'];
 
@@ -68,21 +69,16 @@ function validarItems(items) {
     if (!it.descripcion) throw new ApiError(400, 'Cada ítem necesita una descripción');
     it.cantidad = validarMonto(it.cantidad === undefined ? 1 : it.cantidad, { campo: 'La cantidad', max: 10000 });
     it.precioUnitario = validarMonto(it.precioUnitario === undefined ? 0 : it.precioUnitario, { campo: 'El precio', cero: true });
+    if (it.alternativa === undefined || it.alternativa === null || it.alternativa === '') it.alternativa = null;
+    else { it.alternativa = Number(it.alternativa); if (!Number.isInteger(it.alternativa) || it.alternativa < 1 || it.alternativa > 20) throw new ApiError(400, 'Grupo de alternativas inválido'); }
   }
 }
 
 // C.I.: letras, números, puntos y guiones (se guarda sin espacios).
 const CI_VALIDA = /^[0-9A-Za-z][0-9A-Za-z.-]{2,19}$/;
 
-async function crear(clinicaId, datos, usuario) {
-  if (!datos || typeof datos !== 'object') throw new ApiError(400, 'Datos inválidos');
-  const pacienteId = Number(datos.pacienteId);
-  if (!Number.isInteger(pacienteId) || pacienteId <= 0) throw new ApiError(400, 'El paciente es obligatorio');
-  datos.pacienteId = pacienteId;
-  const paciente = await pacientesRepo.obtenerPorId(clinicaId, pacienteId);
-  if (!paciente) throw new ApiError(404, 'Paciente no encontrado en esta clínica');
-  // Sin tratamientos no hay presupuesto.
-  validarItems(datos.items);
+// Odontólogo, tratamientos, descuento e imágenes: todo tiene que ser de esta clínica (y las imágenes, de este paciente).
+async function validarContenido(clinicaId, pacienteId, datos, usuario) {
   const { verificarReferencia } = require('../../utils/recurso');
   if (datos.odontologoId !== undefined && datos.odontologoId !== null && datos.odontologoId !== '') {
     const o = Number(datos.odontologoId);
@@ -100,6 +96,29 @@ async function crear(clinicaId, datos, usuario) {
   if (datos.descuento !== undefined && datos.descuento !== null && datos.descuento !== '') {
     datos.descuento = validarMonto(datos.descuento, { campo: 'El descuento', cero: true, max: 100 });
   }
+  if (datos.vencimiento && !/^\d{4}-\d{2}-\d{2}$/.test(String(datos.vencimiento))) throw new ApiError(400, 'La fecha de vencimiento es inválida');
+  if (Array.isArray(datos.imagenes) && datos.imagenes.length && !(usuario.permisos || []).some((x) => ['pacientes.clinical.view', 'historia_clinica.view'].includes(x))) throw new ApiError(403, 'No tenés permiso para usar imágenes de la ficha');
+  datos.imagenes = await propuesta.validarImagenes(clinicaId, pacienteId, datos.imagenes);
+}
+
+async function editar(clinicaId, id, datos, usuario) {
+  if (!datos || typeof datos !== 'object') throw new ApiError(400, 'Datos inválidos');
+  const p = await obtener(clinicaId, id);
+  validarItems(datos.items);
+  await validarContenido(clinicaId, p.paciente_id, datos, usuario);
+  return propuesta.editar(clinicaId, id, datos, usuario);
+}
+
+async function crear(clinicaId, datos, usuario) {
+  if (!datos || typeof datos !== 'object') throw new ApiError(400, 'Datos inválidos');
+  const pacienteId = Number(datos.pacienteId);
+  if (!Number.isInteger(pacienteId) || pacienteId <= 0) throw new ApiError(400, 'El paciente es obligatorio');
+  datos.pacienteId = pacienteId;
+  const paciente = await pacientesRepo.obtenerPorId(clinicaId, pacienteId);
+  if (!paciente) throw new ApiError(404, 'Paciente no encontrado en esta clínica');
+  // Sin tratamientos no hay presupuesto.
+  validarItems(datos.items);
+  await validarContenido(clinicaId, pacienteId, datos, usuario);
   // La C.I. del paciente es obligatoria para presupuestar. Si todavía no la
   // tiene, se puede cargar en el mismo paso (no puede ser la de otro paciente).
   if (!paciente.ci || !String(paciente.ci).trim()) {
@@ -117,6 +136,7 @@ async function crear(clinicaId, datos, usuario) {
     });
   }
   const presupuesto = await repo.crear(clinicaId, datos);
+  await propuesta.guardarVersion(presupuesto, 1, 'creado', propuesta.foto(presupuesto), { quien: usuario.nombre });
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
     accion: 'crear', modulo: 'presupuestos', entidadId: presupuesto.id, detalle: { total: presupuesto.total },
@@ -147,6 +167,7 @@ async function cambiarEstadoSinCandado(clinicaId, id, estado, usuario) {
   if (antes.estado !== estado && !(TRANSICIONES[antes.estado] || []).includes(estado)) {
     throw new ApiError(409, `Un presupuesto ${NOMBRE_ESTADO[antes.estado]} no puede pasar a ${NOMBRE_ESTADO[estado]}${(TRANSICIONES[antes.estado] || []).length ? ` (puede pasar a: ${TRANSICIONES[antes.estado].join(', ')})` : ''}.`);
   }
+  if (estado === 'aceptado' && antes.estado !== 'aceptado' && propuesta.hayAlternativas(antes.items)) throw new ApiError(409, 'Este presupuesto tiene opciones alternativas: elegí cuáles aceptó el paciente.', { codigo: 'ELEGIR_ALTERNATIVA' });
   if (estado === 'cancelado' && antes.estado === 'aceptado') {
     const pagado = await query("SELECT COALESCE(SUM(monto),0)::numeric s FROM pagos WHERE clinica_id=$1 AND presupuesto_id=$2 AND estado='pagado'", [clinicaId, id]);
     if (Number(pagado.rows[0].s) > 0) throw new ApiError(409, 'Este presupuesto ya tiene cobros: anulá los cobros antes de cancelarlo.');
@@ -189,4 +210,4 @@ async function crearPlanes(clinicaId, id, usuario) {
   return { creados, yaExistian: items.length - creados.length };
 }
 
-module.exports = { listar, listarPorPaciente, obtener, crear, cambiarEstado, crearPlanes, vencerAutomaticos, ESTADOS_VALIDOS };
+module.exports = { editar, listar, listarPorPaciente, obtener, crear, cambiarEstado, crearPlanes, vencerAutomaticos, ESTADOS_VALIDOS };

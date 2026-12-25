@@ -91,12 +91,14 @@ function comprobantePresupuesto(res, { clinica, presupuesto, items, paciente }) 
   doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor('#DDDDDD').stroke();
   doc.moveDown(0.3);
 
-  let total = 0;
+  // Opciones alternativas: suma la primera de cada grupo; las demás se muestran como «Opción».
+  let total = 0; const grupos = new Set();
   items.forEach((it) => {
     const subtotal = Number(it.cantidad) * Number(it.precio_unitario);
-    total += subtotal;
+    const opcion = it.alternativa && grupos.has(it.alternativa); if (it.alternativa) grupos.add(it.alternativa);
+    if (!opcion) total += subtotal;
     const rowY = doc.y;
-    doc.text(it.descripcion, colX[0], rowY, { width: 220 });
+    doc.text(opcion ? `Opción en lugar de la anterior: ${it.descripcion}` : it.descripcion, colX[0], rowY, { width: 220 });
     doc.text(it.pieza || '-', colX[1], rowY);
     doc.text(String(it.cantidad), colX[2], rowY);
     doc.text(Number(it.precio_unitario).toLocaleString('es-PY'), colX[3], rowY);
@@ -104,11 +106,11 @@ function comprobantePresupuesto(res, { clinica, presupuesto, items, paciente }) 
     doc.moveDown(0.6);
   });
 
-  if (presupuesto.descuento_porcentaje > 0) {
-    const descuento = total * (Number(presupuesto.descuento_porcentaje) / 100);
+  if (Number(presupuesto.descuento) > 0) {
+    const descuento = total * (Number(presupuesto.descuento) / 100);
     doc.moveDown(0.5);
     doc.text(`Subtotal: Gs. ${total.toLocaleString('es-PY')}`, { align: 'right' });
-    doc.text(`Descuento (${presupuesto.descuento_porcentaje}%): -Gs. ${descuento.toLocaleString('es-PY')}`, { align: 'right' });
+    doc.text(`Descuento (${Number(presupuesto.descuento)}%): -Gs. ${descuento.toLocaleString('es-PY')}`, { align: 'right' });
   }
   doc.moveDown(0.3);
   doc.fontSize(13).text(`Total: Gs. ${Number(presupuesto.total).toLocaleString('es-PY')}`, { align: 'right' });

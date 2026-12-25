@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, DovaApp */
 // Pantallas (Playwright): sección Presupuestos (no guarda sin C.I. ni tratamientos)
 // e Informes del día, semana, mes y año. Requiere DATABASE_URL, DOVA_URL, DOVA_TZ.
 const os = require('os');
@@ -20,6 +20,8 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
   return { ctx, p, err };
 };
 const menu = async (p, grupo, ruta, sub) => {
+  // En el celular el menú es la pestaña «Más» de abajo.
+  if (p.viewportSize().width < 800) { await p.evaluate(([r, sb]) => { window.DovaSubPendiente = sb || window.DovaSubPendiente; DovaApp.navegar(r); }, [ruta, sub]); return; }
   // Las funciones están en el menú Inicio (botón con el diente).
   if (!(await p.locator('#win-inicio').isVisible())) await p.click('#dova-menu-toggle');
   if (sub) { await p.click(`#menu-root [data-fila="${ruta}"] .dova-submenu-padre`); await p.click(`#menu-root [data-ruta="${ruta}"][data-sub="${sub}"]`); } else await p.click(`#menu-root [data-ruta="${ruta}"]:not([data-sub])`);

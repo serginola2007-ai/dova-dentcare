@@ -106,8 +106,8 @@ const login = async (b, dis, vp, u, c) => {
     await pp.locator('[data-pagar]').first().click(); await pp.waitForSelector('[data-f-pago]');
     await pp.setInputFiles('#p-comp', comp); await pp.click('[data-f-pago] button[type=submit]'); await pp.waitForTimeout(1500);
     P('Manda el comprobante: queda para revisar y la cuota pasa a "En revisión"', !!(await q1("SELECT 1 x FROM web_pagos WHERE cuota_id=$1 AND estado='pendiente'", [c1])) && /En revisión/.test(await pp.textContent('.tarjeta-pago')));
-    await pp.locator(`[data-presu="${pr}"] [data-resp="quiero_empezar"]`).click(); await pp.waitForTimeout(1200);
-    P('"Quiero empezar": confirma en pantalla', /Te vamos a contactar/.test(await pp.textContent(`[data-presu="${pr}"]`)));
+    const caja = pp.locator(`[data-presu="${pr}"]`); await caja.locator('[data-aceptar]').click(); await caja.locator('[data-nombre]').fill('Lola Avisos'); await caja.locator('[data-acuerdo]').check(); await caja.locator('[data-aceptar]').click(); await pp.waitForTimeout(1200);
+    P('Aceptar el presupuesto: confirma en pantalla', /Recibimos tu confirmación/.test(await pp.textContent(`[data-presu="${pr}"]`)));
     P('Mi pago: sin desborde ni errores', await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0 && errW.length === 0, errW);
     await pp.goto(`${URL0}/web/mi-pago.html#t=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`); await pp.reload(); await pp.waitForTimeout(1500);
     P('Enlace inválido: lo explica', /No pudimos abrir el enlace/.test(await pp.textContent('[data-vista-pago]')));

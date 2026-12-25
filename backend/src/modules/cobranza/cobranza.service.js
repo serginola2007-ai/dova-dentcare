@@ -368,21 +368,21 @@ async function miPago(token) {
   const cfg = await web.obtenerConfig(pt.clinica_id);
   const clin = (await query('SELECT nombre, slug, whatsapp, telefono FROM clinicas WHERE id=$1', [pt.clinica_id])).rows[0];
   const hoy = hoyIso();
-  const [cuotas, press] = await Promise.all([
+  const [cuotas, propuestas] = await Promise.all([
     query(`SELECT c.id, c.numero, c.monto, c.vencimiento::text AS vencimiento, pp.cantidad_cuotas,
              EXISTS (SELECT 1 FROM web_pagos w WHERE w.cuota_id=c.id AND w.estado='pendiente') AS en_revision
              FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
             WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND c.estado <> 'pagada' AND pp.estado NOT IN ('cancelado','cancelada','anulado') ORDER BY c.vencimiento LIMIT 60`, [pt.clinica_id, pt.paciente_id]),
-    query("SELECT id, fecha::text AS fecha, total FROM presupuestos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='enviado' ORDER BY fecha DESC LIMIT 10", [pt.clinica_id, pt.paciente_id]),
+    require('../presupuestos/propuesta').paraPaciente(pt.clinica_id, pt.paciente_id),
   ]);
   const atenc = await require('../finanzas-ext/cargo-atencion').atencionesPendientes(pt.clinica_id, pt.paciente_id);
-  const items = press.rowCount ? (await query('SELECT presupuesto_id, descripcion, pieza, cantidad, precio_unitario FROM presupuesto_items WHERE presupuesto_id = ANY($1::int[]) ORDER BY id', [press.rows.map((p) => p.id)])).rows : [];
   return {
     nombre: pt.nombre, clinica: cfg.titulo || clin.nombre,
     whatsappClinica: normalizarTelefonoPy(cfg.whatsapp || clin.whatsapp || clin.telefono) || null,
     cuotas: cuotas.rows.map((c) => ({ id: c.id, numero: c.numero, de: c.cantidad_cuotas, monto: Number(c.monto), vencimiento: c.vencimiento, vencida: c.vencimiento < hoy, enRevision: c.en_revision })),
     atenciones: atenc.pendiente ? { pendiente: atenc.pendiente, enRevision: atenc.enRevision, lista: atenc.lista.slice(0, 10).map((x) => ({ fecha: x.fecha, detalle: x.detalle, monto: x.monto })) } : null,
-    presupuestos: press.rows.map((p) => ({ id: p.id, fecha: p.fecha, total: Number(p.total), items: items.filter((i) => i.presupuesto_id === p.id).map((i) => ({ descripcion: i.descripcion, pieza: i.pieza, cantidad: Number(i.cantidad), subtotal: Number(i.cantidad) * Number(i.precio_unitario) })) })),
+    ...propuestas,
+    puedeAceptar: pt.web_verificado !== false,
     pagoOnline: await require('../cobro-online/cobro-online.service').disponible(pt.clinica_id),
     puedeInformar: !!cfg.pagos_activos && pt.web_verificado !== false,
     datosPago: cfg.pagos_activos ? { banco: cfg.banco, titular: cfg.titular, cuenta: cfg.numero_cuenta, documento: cfg.documento_titular, alias: cfg.alias_pago, instrucciones: cfg.instrucciones_pago, tieneQr: !!cfg.qr_mime, clinica: clin.slug } : null,
@@ -393,8 +393,9 @@ async function informarPagoConEnlace(token, d, archivo) {
   const portal = require('../web/portal.service');
   return portal.informarPago({ clinicaId: pt.clinica_id, pacienteId: pt.paciente_id, nombre: pt.nombre, apellido: pt.apellido, verificado: pt.web_verificado !== false }, d, archivo);
 }
-async function responderPresupuesto(token, presupuestoId, d) {
+async function responderPresupuesto(token, presupuestoId, d, ip = null) {
   const pt = await pacientePorToken(token);
+  if (d && ['aceptar', 'rechazar'].includes(d.respuesta)) return aceptarORechazar(pt, presupuestoId, d, ip);
   const respuesta = d && d.respuesta;
   if (!['quiero_empezar', 'consulta'].includes(respuesta)) throw new ApiError(400, 'Respuesta inválida');
   const pr = (await query("SELECT id, total FROM presupuestos WHERE id=$1 AND clinica_id=$2 AND paciente_id=$3 AND estado='enviado'", [Number(presupuestoId), pt.clinica_id, pt.paciente_id])).rows[0];
@@ -411,6 +412,39 @@ async function responderPresupuesto(token, presupuestoId, d) {
     entidad: 'presupuesto', entidadId: pr.id,
   });
   return { ok: true };
+}
+
+// El paciente acepta (todo o una parte) o rechaza desde su enlace: queda registrado en el presupuesto y la clínica se entera.
+async function aceptarORechazar(pt, presupuestoId, d, ip) {
+  if (pt.web_verificado === false) throw new ApiError(403, 'Para responder, primero la clínica tiene que verificar tus datos.');
+  const r = await require('../presupuestos/propuesta').responderPaciente({ clinicaId: pt.clinica_id, pacienteId: pt.paciente_id, ip }, presupuestoId, d);
+  const id = Number(presupuestoId); const acepto = r.aceptados > 0;
+  const texto = !acepto ? 'No aceptó el presupuesto' : `Aceptó ${r.noAceptados ? `${r.aceptados} de ${r.aceptados + r.noAceptados} tratamientos` : 'el presupuesto'} por ${gs(r.total)}${r.cuotas ? `; prefiere ${r.cuotas} cuotas` : ''}`;
+  await query("UPDATE cobranza_envios SET estado='respondido', respuesta=$3, actualizado_en=now() WHERE tipo='presupuesto' AND referencia_id=$1 AND clinica_id=$2 AND estado <> 'fallo'", [id, pt.clinica_id, `${texto}${r.nota ? `: ${r.nota}` : ''}`.slice(0, 600)]);
+  await query(`INSERT INTO comunicaciones (clinica_id, paciente_id, canal, direccion, motivo, resultado, contenido, referencia_tipo, referencia_id)
+      VALUES ($1,$2,'web','entrante','cobranza',$3,$4,'presupuesto',$5)`, [pt.clinica_id, pt.paciente_id, acepto ? 'acepto' : 'rechazo', `${texto}${r.nota ? `: ${r.nota}` : ''}`, id]);
+  await avisar(pt.clinica_id, { titulo: `${r.paciente}: ${texto.charAt(0).toLowerCase()}${texto.slice(1)}`, mensaje: `${r.nota ? `Escribió: «${r.nota.slice(0, 200)}». ` : ''}${acepto ? 'Dale el turno y, si corresponde, armá las cuotas.' : 'Podés llamarlo para saber el motivo.'}`, entidad: 'presupuesto', entidadId: id });
+  return { ok: true, total: r.total, aceptados: r.aceptados };
+}
+async function imagenPresupuesto(token, presupuestoId, n) {
+  const pt = await pacientePorToken(token);
+  const a = await require('../presupuestos/propuesta').imagen(pt.clinica_id, pt.paciente_id, presupuestoId, n);
+  if (!/^image\/(png|jpeg|webp)$/.test(a.mime)) throw new ApiError(404, 'Imagen no encontrada');
+  return a;
+}
+// Enlace para que el paciente lo vea y lo responda. Un borrador pasa a «enviado». No gasta la etapa de los avisos automáticos.
+async function enlacePresupuesto(clinicaId, id, actor) {
+  const pres = require('../presupuestos/presupuestos.service');
+  let p = await pres.obtener(clinicaId, id);
+  if (['borrador', 'vencido'].includes(p.estado)) p = await pres.cambiarEstado(clinicaId, id, 'enviado', actor);
+  if (p.estado !== 'enviado') throw new ApiError(409, 'Este presupuesto ya fue respondido');
+  if (p.vencimiento && p.vencimiento < hoyIso()) throw new ApiError(409, 'El presupuesto está vencido: editalo y poné una fecha nueva.');
+  const x = (await query(`${SELECT_PRESUPUESTOS} AND pr.id=$2`, [clinicaId, Number(id)])).rows[0];
+  if (!x) throw new ApiError(409, 'El paciente está inactivo');
+  const enlace = await crearEnlace(clinicaId, x.paciente_id);
+  const texto = `Hola ${x.nombre}, te escribimos de ${x.clinica_nombre}. Acá podés ver tu presupuesto, elegir los tratamientos y confirmarlo: ${enlace}`;
+  await registrarComunicacion(x, 'presupuesto', texto.replace(enlace, '(enlace privado)'), actor.id);
+  return { enlace, whatsapp: motivoNoEnviable(x) ? null : enlaceWhatsapp(x.whatsapp || x.telefono, texto) };
 }
 
 /* ------------------------------------------------------------ webhook (lo llama recordatorios) */
@@ -437,6 +471,6 @@ async function registrarRespuesta(env, texto) {
 
 module.exports = {
   configuracion, guardarConfiguracion, listar, enviarAhora, enlaceManual, ejecutarAutomaticos,
-  miPago, pacientePorToken, avisar, informarPagoConEnlace, responderPresupuesto, actualizarEstadoMeta, ultimoAvisoA, registrarRespuesta,
+  miPago, pacientePorToken, avisar, informarPagoConEnlace, responderPresupuesto, imagenPresupuesto, enlacePresupuesto, actualizarEstadoMeta, ultimoAvisoA, registrarRespuesta,
   _internos: { etapaCuota, etapaPresupuesto, etapaAtencion, textoCuota, textoPresupuesto, textoAtencion },
 };

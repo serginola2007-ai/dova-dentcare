@@ -7,4 +7,12 @@ async function crearPlanes(req, res, next) {
   try { res.status(201).json(await service.crearPlanes(req.clinicaId, Number(req.params.id), req.usuario)); } catch (e) { next(e); }
 }
 async function listar(req, res, next) { try { res.json(await service.listar(req.clinicaId, req.query || {})); } catch (e) { next(e); } }
-module.exports = { listar, crearPlanes, listarPorPaciente, obtener, crear, cambiarEstado };
+const propuesta = require('./propuesta');
+const h = (fn) => async (req, res, next) => { try { res.json(await fn(req)); } catch (e) { next(e); } };
+const editar = h((req) => service.editar(req.clinicaId, Number(req.params.id), req.body, req.usuario));
+const versiones = h((req) => propuesta.versiones(req.clinicaId, Number(req.params.id)));
+const aceptarItems = h((req) => propuesta.aceptarDesdeClinica(req.clinicaId, Number(req.params.id), (req.body || {}).items, req.usuario));
+const financiacion = h((req) => propuesta.financiacion(req.clinicaId));
+const guardarFinanciacion = h((req) => propuesta.guardarFinanciacion(req.clinicaId, req.body || {}, req.usuario));
+const enlace = h((req) => require('../cobranza/cobranza.service').enlacePresupuesto(req.clinicaId, Number(req.params.id), req.usuario));
+module.exports = { editar, versiones, aceptarItems, financiacion, guardarFinanciacion, enlace, listar, crearPlanes, listarPorPaciente, obtener, crear, cambiarEstado };

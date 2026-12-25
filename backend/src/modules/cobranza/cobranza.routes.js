@@ -32,6 +32,12 @@ publico.post('/:token/comprobante', limitar('mi-pago-enviar', 6, 30), subir, asy
   try { res.status(201).json(await s.informarPagoConEnlace(req.params.token, req.body || {}, req.file)); } catch (e) { next(e); }
 });
 publico.post('/:token/online', limitar('mi-pago-online', 20, 30), h((req) => require('../cobro-online/cobro-online.service').iniciarConEnlace(req.params.token, req.body || {})));
-publico.post('/:token/presupuesto/:id', limitar('mi-pago-responder', 10, 30), h((req) => s.responderPresupuesto(req.params.token, req.params.id, req.body || {})));
+publico.post('/:token/presupuesto/:id', limitar('mi-pago-responder', 20, 30), h((req) => s.responderPresupuesto(req.params.token, req.params.id, req.body || {}, req.ip)));
+publico.get('/:token/presupuesto/:id/imagen/:n', limitar('mi-pago-imagen', 120, 10), async (req, res, next) => {
+  try {
+    const a = await s.imagenPresupuesto(req.params.token, req.params.id, req.params.n);
+    res.set({ 'Content-Type': a.mime, 'Content-Length': a.datos.length, 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' }).end(a.datos);
+  } catch (e) { next(e); }
+});
 
 module.exports = { interno, publico };

@@ -119,7 +119,7 @@ const DovaFichaOperativa = (() => {
       <p class="dova-nota">También podés generar un presupuesto desde un plan de tratamiento (pestaña Resumen → Ver etapas).</p>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Total</th><th>Estado</th><th>Detalle</th><th></th></tr></thead><tbody>
       ${lista.map((p, i) => `<tr><td>${fmtFecha(p.fecha)}</td><td>${fmtGs(p.total)}${num(p.descuento) ? ` <span class="dova-nota">(−${num(p.descuento)}%)</span>` : ''}</td><td>${badge(etiqueta(p.estado), PRES_NIVEL[p.estado])}</td><td class="dova-nota">${esc(p.observaciones || '')}${detalleCuenta(p)}</td>
-        <td class="dova-ext-acciones"><button class="dova-btn-link" data-pdf="${p.id}">PDF</button>
+        <td class="dova-ext-acciones"><button class="dova-btn-link" data-ver-pres="${p.id}">Ver</button><button class="dova-btn-link" data-pdf="${p.id}">PDF</button>
           ${crearFac && p.estado === 'aceptado' && res[p.id] && res[p.id].facturado < res[p.id].total ? `<button class="dova-btn-link" data-generar-factura-pres="${p.id}">Generar factura</button>` : ''}
           ${maneja ? (PRES_SIGUIENTE[p.estado] || []).map((s) => `<button class="dova-btn-link ${['rechazado', 'cancelado', 'vencido'].includes(s) ? 'dova-ext-peligro' : ''}" data-est="${s}" data-i="${i}">${PRES_TEXTO[s]}</button>`).join('') : ''}
           ${p.estado === 'aceptado' && puede('planes_tratamiento.manage', 'presupuestos.manage') ? `<button class="dova-btn-link" data-a-plan="${p.id}">Crear plan de tratamiento</button>` : ''}
@@ -128,10 +128,12 @@ const DovaFichaOperativa = (() => {
       </tbody></table></div>`;
     const recargar = () => presupuestos(c, pid);
     X.vivo(c, ['presupuestos', 'pagos', 'planes_pago', 'cuotas'], recargar);
+    const verPres = (id) => DovaPresupuestos.detalle(id, recargar, navegarFicha);
+    c.querySelectorAll('[data-ver-pres]').forEach((b) => b.addEventListener('click', () => verPres(Number(b.dataset.verPres))));
     c.querySelectorAll('[data-pdf]').forEach((b) => b.addEventListener('click', () => DOVA.descargarPdf(`/comprobantes/presupuesto/${b.dataset.pdf}`, `presupuesto-${b.dataset.pdf}.pdf`).catch((e) => toast(e.message, 'error'))));
     c.querySelectorAll('[data-est]').forEach((b) => b.addEventListener('click', async () => {
       const p = lista[Number(b.dataset.i)];
-      try { await DOVA.patch(`/presupuestos/${p.id}/estado`, { estado: b.dataset.est }); toast('Presupuesto actualizado', 'ok'); recargar(); } catch (e) { toast(e.message, 'error'); }
+      try { await DOVA.patch(`/presupuestos/${p.id}/estado`, { estado: b.dataset.est }); toast('Presupuesto actualizado', 'ok'); recargar(); } catch (e) { if (e.codigo === 'ELEGIR_ALTERNATIVA') verPres(p.id); toast(e.message, 'error'); }
     }));
     c.querySelectorAll('[data-ir-factura]').forEach((x) => x.addEventListener('click', () => navegarFicha && navegarFicha('facturacion', `factura/${x.dataset.irFactura}`)));
     c.querySelectorAll('[data-generar-factura-pres]').forEach((x) => x.addEventListener('click', () => navegarFicha && navegarFicha('facturacion', `nueva/presupuesto/${x.dataset.generarFacturaPres}`)));

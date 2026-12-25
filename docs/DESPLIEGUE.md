@@ -4,8 +4,8 @@
 
 | | Archivo | Para qué |
 |---|---|---|
-| **Prueba** | `render.yaml` | Gratis. La base se BORRA a los 30 días, el servidor se duerme y los archivos subidos se pierden. **Nunca con pacientes reales.** |
-| **Comercial** | `render-pago.yaml` | Base que no vence, servidor siempre encendido y disco para fotos y estudios (unos US$ 14 por mes). |
+| **Prueba** | `render.yaml` | Gratis. La base se BORRA a los 30 días, el servidor se duerme y los adjuntos de Ayuda técnica se pierden. **Nunca con pacientes reales.** |
+| **Comercial** | `render-pago.yaml` | Base que no vence, servidor siempre encendido y disco para los adjuntos (unos US$ 14 por mes). |
 | **Separada** | `netlify.toml` + backend en Render u otro | Solo si hace falta publicar las pantallas aparte. Render solo ya sirve todo. |
 
 ## Pantallas en Netlify y backend en otro servidor
@@ -36,7 +36,7 @@ Ninguna es obligatoria en la instalación actual de Render.
 - **Entre servidores:** guardar una sola vez, tareas automáticas (corre una a la vez), envíos, candados de agenda y de caja, y tiempo real. Todo vive en la base.
 - **Sesiones y permisos:** cada servidor recuerda unos segundos. Un cierre de sesión o un cambio de permisos se avisa por la base y llega en milisegundos; **no es instantáneo**. Si un servidor pierde esa escucha, el tope es de 10 a 15 segundos.
 - **Sigue en cada servidor:** los límites de búsqueda, exportación y pedidos en general, y la lista de últimos errores.
-- **Archivos subidos:** `UPLOADS_DIR` tiene que ser un disco compartido. El disco de Render es de un solo servicio: **con él no se puede pasar de un servidor**. Antes hay que mudar los archivos a un almacenamiento de objetos (no está hecho).
+- **Archivos:** fotos, estudios y comprobantes se guardan en la base, así que valen para todos los servidores. Los adjuntos de Ayuda técnica van al disco (`UPLOADS_DIR`), y el disco de Render es de un solo servicio: con varios servidores, esos adjuntos se ven solo en el que los recibió.
 
 ## Actualizar
 `git push` a `main` → Render prepara la base y publica. Las migraciones solo agregan. El servidor viejo termina lo que está guardando antes de cerrarse (hasta 25 segundos).
@@ -48,6 +48,6 @@ Ninguna es obligatoria en la instalación actual de Render.
 | «DOVA no puede acceder a los datos» | Render → `dova-db`: ver si está suspendida o vencida. Al volver, DOVA se reconecta solo. |
 | Se perdió o se dañó la base | 1) No borrar nada. 2) Crear una base nueva. 3) Restaurar la última copia: [COPIAS.md](COPIAS.md). 4) Apuntar `DATABASE_URL` a la nueva. 5) Controlar pacientes, turnos de hoy y caja. |
 | Se perdió el servicio web | Recrearlo con el mismo blueprint. Copiar antes `DOVA_CLAVE_SECRETOS` y `JWT_SECRET`: sin ellas hay que volver a cargar las claves de WhatsApp, Pagopar y SIFEN de cada clínica. |
-| Se perdieron los archivos | Las copias diarias son **solo de la base**. Fotos y estudios dependen de los respaldos del disco (Render → Disks → Snapshots). |
+| Se perdió el disco | Fotos y estudios están en la base y entran en la copia diaria. Se pierden los adjuntos de Ayuda técnica, salvo que haya un respaldo del disco (Render → Disks → Snapshots). |
 
 **Cuánto se puede perder:** con la copia diaria, hasta 24 horas. **Cuánto se tarda:** restaurar 2.800 pacientes y 30.000 turnos llevó segundos; el resto es crear la base y cambiar la variable (15 a 30 minutos).

@@ -31,7 +31,7 @@
 
 **Con la instalación paga** la base no acepta conexiones de internet (`ipAllowList: []` en `render-pago.yaml`) y GitHub no puede copiarla. Opciones: usar solo los respaldos propios de Render, o abrir el acceso (Render → `dova-db` → Access Control) para sumar esta copia externa. La conexión va cifrada y con clave, pero la base queda visible desde afuera: es una decisión de seguridad.
 
-Las copias son **solo de la base**: las fotos y los estudios subidos no están incluidos.
+La copia es de la base completa, con las fotos y los estudios de los pacientes. No incluye los adjuntos de Ayuda técnica, que van al disco.
 
 Requisitos para restaurar: `gpg` y las herramientas de PostgreSQL 16 (`pg_restore`, `psql`).
 

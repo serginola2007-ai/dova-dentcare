@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0076 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0077 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -334,3 +334,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Memorias por proceso (permisos, sesiones, credenciales): avisar a las demás instancias con `utils/instancias.js` (`avisar`/`alRecibir`/`alOlvidar`).
 - SSL de la base: solo `config/ssl.js`. Copias: `scripts/copia.sh` (vuelca, cifra y prueba la restauración; rechaza una base que no sea local y vacía).
 - Netlify: `scripts/preparar-netlify.js` + proxy del mismo origen; las cabeceras de `netlify.toml` tienen que seguir a `arranque/seguridad.js`. Prueba: `tests/ui-netlify.js` con `CORS_ORIGIN=http://localhost:4800`.
+
+## Presupuesto interactivo (0077, 25/12/2026)
+- `modules/presupuestos/propuesta.js`: opciones (`presupuesto_items.alternativa`), versiones (`presupuesto_versiones`, foto completa), aceptación por ítem, imágenes y `clinicas.financiacion` (solo simulación). Al aceptar en parte, `presupuesto_items` queda SOLO con lo aceptado; lo demás vive en la versión. Todo con el candado `presupuesto:cuenta:<id>`; el paciente manda la `version` que vio.
+- Paciente: Mi pago (`propuestaHtml`/`activarPropuesta` en `web/web.js`). Clínica: `DovaPresupuestos.detalle(id)` se usa también desde la ficha.

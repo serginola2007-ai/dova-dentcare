@@ -862,3 +862,8 @@ body.dova-con-ventanas .dova-main { padding-bottom: 64px; }
 .dova-hoy-fila.pasado .dova-nota, .dova-hoy-fila.pasado .dova-hoy-estado { color: var(--ink); }
 .dova-badge.dova-ext-badge-critica { color: color-mix(in srgb, var(--rust) 78%, var(--ink)); }
 a.dova-btn-link[download] { text-decoration: underline; }
+.dova-pres-elegir label { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.dova-pres-elegir label span { flex: 1; min-width: 0; }
+.dova-pres-elegir label strong { white-space: nowrap; }
+.dova-pres-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.dova-pres-versiones section + section { margin-top: 20px; }

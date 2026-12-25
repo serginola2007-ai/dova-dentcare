@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Presupuestos que el paciente elige y acepta (0077, 25/12/2026)
+- **Desde su celular** (Mi pago) ve las piezas dibujadas, las imágenes que la clínica elija, cada precio, el descuento, el total y las cuotas estimadas. Marca lo que quiere hacerse y confirma con su nombre. El presupuesto queda aceptado solo por eso.
+- **Opciones alternativas:** el mismo número en la columna «Opción» (por ejemplo, implante o puente). Se elige una; la primera es la recomendada.
+- **Editar** un presupuesto sin responder y **historial de versiones** con lo que aceptó y lo que no. Si la clínica lo cambia mientras el paciente lo mira, tiene que revisarlo de nuevo.
+- Presupuestos → «Mandar al paciente», «Aceptó una parte» y «Cuotas para el paciente».
+- Corregido: el PDF del presupuesto no mostraba el descuento.
+- Pruebas: `presupuesto-interactivo.test.js` (33), `ui-presupuesto-interactivo.js` (16).
+
 ## Operación confiable: despliegue separado, varios servidores y copias probadas (0076, 25/12/2026)
 - **Pantallas en Netlify con el backend aparte:** se podía entrar, pero la cookie no llegaba, la renovación quedaba bloqueada (la sesión moría a los 15 minutos o al recargar) y las ventanas no abrían por `X-Frame-Options: DENY`. Ahora Netlify reenvía `/api` y `/c` al backend (un solo dominio) y solo DOVA puede abrirse dentro de DOVA. Sin `DOVA_API_URL` el build falla. Prueba: `tests/ui-netlify.js` (15).
 - **Guardar una sola vez** también cuando el servidor se reinicia en el medio (cada actualización) o hay más de uno: la respuesta se anota en la base, no en la memoria.

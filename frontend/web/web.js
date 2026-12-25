@@ -944,6 +944,86 @@
     if (!r.ok) throw new Error((j.error && j.error.message) || 'No se pudo completar. Probá de nuevo en unos minutos.');
     return j;
   }
+  /* Presupuesto interactivo: el paciente ve las piezas, marca lo que quiere hacerse (o la opción que prefiere), ve el total y
+     las cuotas estimadas al momento, y confirma con su nombre. El servidor vuelve a calcular todo. */
+  const DIENTES = [['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28'], ['48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38']];
+  const DE_LECHE = [['55', '54', '53', '52', '51', '61', '62', '63', '64', '65'], ['85', '84', '83', '82', '81', '71', '72', '73', '74', '75']];
+  function nombrePieza(n) {
+    const c = Number(String(n)[0]); const d = Number(String(n)[1]);
+    const nom = c > 4 ? ['', 'incisivo central', 'incisivo lateral', 'canino', 'primera muela', 'segunda muela'][d] : ['', 'incisivo central', 'incisivo lateral', 'canino', 'primer premolar', 'segundo premolar', 'primera muela', 'segunda muela', 'muela de juicio'][d];
+    if (!nom) return '';
+    return `${nom}${c > 4 ? ' de leche' : ''}, ${[1, 2, 5, 6].includes(c) ? 'arriba' : 'abajo'} a la ${[1, 4, 5, 8].includes(c) ? 'derecha' : 'izquierda'}`;
+  }
+  function bocaHtml(p) {
+    const piezas = new Set(p.items.map((i) => String(i.pieza || '')).filter((x) => /^[1-8][1-8]$/.test(x)));
+    if (!piezas.size) return '';
+    const filas = [...piezas].some((x) => Number(x[0]) > 4) ? [DIENTES[0], DE_LECHE[0], DE_LECHE[1], DIENTES[1]] : DIENTES;
+    const diente = (n) => { const d = Number(n[1]); const ancho = d >= 6 ? 'muela' : d >= 4 && Number(n[0]) < 5 ? 'premolar' : d >= 4 ? 'muela' : 'frente'; return `<span class="pz pz-${ancho}${piezas.has(n) ? ' marcada' : ''}" ${piezas.has(n) ? `data-pz="${n}"` : ''}>${piezas.has(n) ? n : ''}</span>`; };
+    return `<figure class="boca" role="img" aria-label="Piezas a tratar: ${esc([...piezas].map((n) => `${n}, ${nombrePieza(n)}`).join('; '))}">${filas.map((f) => `<div class="boca-fila">${f.map(diente).join('')}</div>`).join('')}<figcaption><span>Tu lado derecho</span><span>Tu lado izquierdo</span></figcaption></figure>`;
+  }
+  function propuestaHtml(p, e) {
+    const vistos = new Set(); const id = (x) => `${x}-${p.id}`;
+    const fila = (i, tipo, marcado) => `<li class="prop-item"><label><input type="${tipo}" ${tipo === 'radio' ? `name="alt-${p.id}-${i.alternativa}"` : ''} value="${i.id}" data-item ${marcado ? 'checked' : ''} ${e.puedeAceptar ? '' : 'disabled'} />
+      <span><strong>${esc(i.descripcion || 'Tratamiento')}</strong>${i.cantidad > 1 ? ` × ${i.cantidad}` : ''}${i.pieza ? `<br><span class="ayuda">Pieza ${esc(i.pieza)}${nombrePieza(i.pieza) ? `: ${nombrePieza(i.pieza)}` : ''}</span>` : ''}</span></label><span class="monto">${gs(i.subtotal)}</span></li>`;
+    const lista = p.items.map((i) => {
+      if (!i.alternativa) return fila(i, 'checkbox', true);
+      if (vistos.has(i.alternativa)) return '';
+      vistos.add(i.alternativa);
+      const ops = p.items.filter((x) => x.alternativa === i.alternativa);
+      if (ops.length < 2) return fila(i, 'checkbox', true);
+      return `<li class="prop-grupo"><fieldset><legend>Elegí una opción</legend><ul>${ops.map((x, k) => fila(x, 'radio', k === 0)).join('')}
+        <li class="prop-item"><label><input type="radio" name="alt-${p.id}-${i.alternativa}" value="" data-ninguna ${e.puedeAceptar ? '' : 'disabled'} /> <span>Ninguna de estas</span></label></li></ul></fieldset></li>`;
+    }).join('');
+    return `<section class="presu-pago" data-presu="${p.id}"><h2>Tu presupuesto</h2>
+      <p class="ayuda">Del ${esc(fechaCorta(p.fecha))}${p.odontologo ? ` · ${esc(p.odontologo)}` : ''}${p.vencimiento ? ` · válido hasta el ${esc(fechaCorta(p.vencimiento))}` : ''}</p>
+      ${bocaHtml(p)}
+      ${p.imagenes ? `<div class="prop-imgs" data-imgs="${p.imagenes}"></div>` : ''}
+      <ul class="prop-lista">${lista}</ul>
+      ${p.descuento ? `<p class="total-pago ayuda">Descuento del ${p.descuento}%: <span data-desc></span></p>` : ''}
+      <p class="total-pago">Total elegido: <strong data-total aria-live="polite"></strong></p>
+      ${e.financiacion ? `<div class="campo"><label for="${id('cuotas')}">¿Cómo preferís pagar?</label><select id="${id('cuotas')}" data-cuotas><option value="">Un solo pago</option>${e.financiacion.cuotas.map((n) => `<option value="${n}">${n} cuotas</option>`).join('')}</select><p class="ayuda" data-simulacion></p></div>` : ''}
+      <div class="campo"><label for="${id('nota')}">¿Querés decirnos algo? <span class="opcional">(opcional)</span></label><input id="${id('nota')}" maxlength="500" data-nota /></div>
+      ${e.puedeAceptar ? `<div data-confirmar hidden><div class="campo"><label for="${id('nombre')}">Tu nombre y apellido</label><input id="${id('nombre')}" maxlength="120" autocomplete="name" data-nombre /></div>
+        <label class="prop-acuerdo" data-fila-acuerdo><input type="checkbox" data-acuerdo /> <span>Estoy de acuerdo con los tratamientos y los precios elegidos.</span></label></div>` : ''}
+      <p class="error-pago" role="alert" data-error hidden></p>
+      <div class="acciones-turno">${e.puedeAceptar ? '<button type="button" class="boton" data-aceptar>Aceptar lo elegido</button><button type="button" class="boton boton-claro" data-consulta>Tengo una consulta</button><button type="button" class="boton-texto" data-rechazar>No me interesa</button>' : '<button type="button" class="boton" data-consulta data-empezar>Quiero empezar</button><button type="button" class="boton boton-claro" data-consulta>Tengo una consulta</button>'}</div></section>`;
+  }
+  function activarPropuesta(s, p, e, token, recargar) {
+    const ruta = `${encodeURIComponent(token)}/presupuesto/${p.id}`; const err = $('[data-error]', s); const ci = $('[data-imgs]', s);
+    if (ci) for (let n = 0; n < p.imagenes; n++) { const im = new Image(); im.alt = `Imagen ${n + 1} de tu caso`; im.loading = 'lazy'; im.onerror = () => im.remove(); im.src = deClinica(`/api/web/publico/pago/${ruta}/imagen/${n}`); ci.append(im); }
+    const elegidos = () => $$('[data-item]', s).filter((x) => x.checked).map((x) => Number(x.value));
+    const pintar = () => {
+      const sel = new Set(elegidos()); const bruto = p.items.filter((i) => sel.has(i.id)).reduce((a, i) => a + i.subtotal, 0); const total = Math.round(bruto * (1 - p.descuento / 100));
+      $('[data-total]', s).textContent = gs(total); if ($('[data-desc]', s)) $('[data-desc]', s).textContent = `−${gs(bruto - total)}`;
+      const piezas = new Set(p.items.filter((i) => sel.has(i.id)).map((i) => String(i.pieza))); $$('[data-pz]', s).forEach((d) => d.classList.toggle('elegida', piezas.has(d.dataset.pz)));
+      const q = $('[data-cuotas]', s); if (q) { const n = Number(q.value); const ent = Math.round(total * e.financiacion.entrega / 100); $('[data-simulacion]', s).textContent = n && total ? `${ent ? `Entrega de ${gs(ent)} y ` : ''}${n} cuotas de ${gs(Math.ceil((total - ent) / n))}, aproximadamente. La clínica te confirma el plan.` : ''; }
+      const b = $('[data-aceptar]', s); if (b) b.disabled = !sel.size;
+    };
+    s.addEventListener('change', pintar); pintar();
+    const mandar = async (cuerpo, ok) => {
+      err.hidden = true; $$('button', s).forEach((b) => { b.disabled = true; });
+      try {
+        await apiPago(ruta, { method: 'POST', body: { nota: $('[data-nota]', s).value, version: p.version, ...cuerpo } });
+        s.innerHTML = `<h2>Tu presupuesto</h2><p class="ok-pago" role="status">${esc(ok)}</p>`;
+        if (cuerpo.respuesta === 'aceptar' && !e.presupuestos.some((x) => x.id !== p.id)) s.scrollIntoView({ block: 'center' });
+      } catch (ex) {
+        err.textContent = ex.message; err.hidden = false; $$('button', s).forEach((b) => { b.disabled = false; }); pintar();
+        if (/actualiz/i.test(ex.message)) { const b = document.createElement('button'); b.type = 'button'; b.className = 'boton-texto'; b.textContent = 'Actualizar'; b.addEventListener('click', recargar); err.append(' ', b); }
+      }
+    };
+    // El primer toque muestra los datos para confirmar; el segundo confirma.
+    const conf = $('[data-confirmar]', s); let modo = null;
+    const pedir = (m, texto) => { modo = m; conf.hidden = false; $('[data-fila-acuerdo]', s).hidden = m !== 'aceptar'; $(m === 'aceptar' ? '[data-aceptar]' : '[data-rechazar]', s).textContent = texto; $('[data-nombre]', s).focus(); };
+    const on = (sel, fn) => { const b = $(sel, s); if (b) b.addEventListener('click', fn); };
+    on('[data-aceptar]', () => {
+      if (modo !== 'aceptar') { pedir('aceptar', 'Confirmar'); return; }
+      const q = $('[data-cuotas]', s);
+      mandar({ respuesta: 'aceptar', items: elegidos(), nombre: $('[data-nombre]', s).value, acepta: $('[data-acuerdo]', s).checked, cuotas: q && q.value ? Number(q.value) : undefined }, '¡Listo! Recibimos tu confirmación. Te contactamos para darte el turno.');
+    });
+    on('[data-rechazar]', () => { if (modo !== 'rechazar') { pedir('rechazar', 'Confirmar que no me interesa'); return; } mandar({ respuesta: 'rechazar', nombre: $('[data-nombre]', s).value }, 'Gracias por avisarnos. Si cambiás de idea, escribinos.'); });
+    $$('[data-consulta]', s).forEach((b) => b.addEventListener('click', () => { const emp = b.hasAttribute('data-empezar'); mandar({ respuesta: emp ? 'quiero_empezar' : 'consulta' }, emp ? '¡Genial! Te vamos a contactar para darte el turno.' : 'Recibimos tu consulta. Te respondemos a la brevedad.'); }));
+  }
+
   async function paginaPago() {
     const v = $('[data-vista-pago]');
     const m = location.hash.match(/^#t=([\w-]{20,100})$/);
@@ -969,11 +1049,7 @@
             <div class="turno-acc"><strong class="monto">${gs(d.monto)}</strong>${d.enRevision ? '<span class="estado">En revisión</span>' : `${e.pagoOnline && !d.sinOnline ? `<button type="button" class="boton boton-chico" data-pagar-ahora="${d.id}">Pagar ahora</button>` : ''}${e.puedeInformar ? `<button type="button" class="${e.pagoOnline && !d.sinOnline ? 'boton-texto' : 'boton boton-chico'}" data-pagar="${i}">${e.pagoOnline && !d.sinOnline ? 'Ya transferí' : 'Pagar'}</button>` : ''}`}</div></li>`).join('')}</ul>
           ${total ? `<p class="total-pago">Total pendiente: <strong>${gs(total)}</strong></p>` : ''}` : (e.presupuestos.length ? '' : '<h2>¡Estás al día!</h2><p>No tenés pagos pendientes. Gracias.</p>')}
         <div data-form-pago></div>
-        ${e.presupuestos.map((p) => `<section class="presu-pago" data-presu="${p.id}"><h2>Presupuesto del ${esc(fechaCorta(p.fecha))}</h2>
-          <ul class="lista-cuenta lista-simple">${p.items.map((i) => `<li><span>${esc(i.descripcion || 'Tratamiento')}${i.pieza ? ` · pieza ${esc(i.pieza)}` : ''}${i.cantidad > 1 ? ` × ${i.cantidad}` : ''}</span><span>${gs(i.subtotal)}</span></li>`).join('')}</ul>
-          <p class="total-pago">Total: <strong>${gs(p.total)}</strong></p>
-          <div class="campo"><label for="nota-${p.id}">¿Querés decirnos algo? <span class="opcional">(opcional)</span></label><input id="nota-${p.id}" maxlength="500" data-nota /></div>
-          <div class="acciones-turno"><button type="button" class="boton" data-resp="quiero_empezar">Quiero empezar</button><button type="button" class="boton boton-claro" data-resp="consulta">Tengo una consulta</button></div></section>`).join('')}
+        ${e.presupuestos.map((p) => propuestaHtml(p, e)).join('')}
         ${!e.puedeInformar && deudas.length ? '<p class="ayuda" style="margin-top:12px">Podés pagar en la clínica. Si ya pagaste, avisanos.</p>' : ''}
         <div class="acciones-turno" style="margin-top:20px">${wa ? `<a class="boton boton-claro" href="${esc(wa)}" target="_blank" rel="noopener">Escribir a la clínica</a>` : ''}<a href="index.html" class="boton-texto">Ir a la página</a></div>
         <p class="ayuda" style="margin-top:16px">Este enlace es personal: no lo compartas.</p>
@@ -988,13 +1064,7 @@
       }));
       $$('[data-pagar]', v).forEach((b) => b.addEventListener('click', () => formPago($('[data-form-pago]', v), e, deudas[Number(b.dataset.pagar)], cargar,
         (fd) => apiPago(`${encodeURIComponent(token)}/comprobante`, { method: 'POST', form: fd }))));
-      $$('[data-presu]', v).forEach((s) => $$('[data-resp]', s).forEach((b) => b.addEventListener('click', async () => {
-        $$('[data-resp]', s).forEach((x) => { x.disabled = true; });
-        try {
-          await apiPago(`${encodeURIComponent(token)}/presupuesto/${s.dataset.presu}`, { method: 'POST', body: { respuesta: b.dataset.resp, nota: $('[data-nota]', s).value } });
-          s.querySelector('.acciones-turno').innerHTML = `<p class="ok-pago">${b.dataset.resp === 'quiero_empezar' ? '¡Genial! Te vamos a contactar para darte el turno.' : 'Recibimos tu consulta. Te respondemos a la brevedad.'}</p>`;
-        } catch (ex) { aviso(ex.message); $$('[data-resp]', s).forEach((x) => { x.disabled = false; }); }
-      })));
+      e.presupuestos.forEach((p) => activarPropuesta($(`[data-presu="${p.id}"]`, v), p, e, token, cargar));
     };
     await cargar();
   }
