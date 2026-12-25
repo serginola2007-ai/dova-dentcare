@@ -154,7 +154,7 @@ const DovaClinica = (() => {
         <main class="dova-cli-main">
           <section class="dova-cli-caja dova-cli-consulta">
             <div class="dova-cli-consulta-cab"><h3>${hcFin ? 'Consulta finalizada' : 'Consulta actual'}</h3>
-              ${hcFin ? badge(`Firmada ${fmtFechaHora(hcFin.firmada_en)}`, 'ok') : ed ? '<select data-plantilla aria-label="Plantilla clínica" hidden><option value="">Usar una plantilla…</option></select>' : ''}</div>
+              ${hcFin ? badge(`Firmada ${fmtFechaHora(hcFin.firmada_en)}`, 'ok') : ed ? '<select data-plantilla aria-label="Plantilla clínica" hidden><option value="">Usar una plantilla…</option></select><button type="button" class="dova-btn-secundario" data-dictar>Dictar</button>' : ''}</div>
             ${hcFin ? resumenFinalizada(hcFin) : ed ? `<form data-form class="dova-cli-form">${CAMPOS.map(([k, l, filas, ph]) => `
               <label class="${filas > 1 ? 'dova-cli-ancho' : ''}"><span>${l}</span>${filas > 1 ? `<textarea name="${k}" rows="${filas}" placeholder="${esc(ph)}"></textarea>` : `<input name="${k}" placeholder="${esc(ph)}" autocomplete="off" />`}</label>`).join('')}
               <p class="dova-nota dova-cli-ancho">Se guarda solo mientras escribís. Al finalizar, la consulta queda firmada y no se puede modificar: las correcciones se hacen como enmienda (con motivo, usuario y fecha).</p>
@@ -225,6 +225,12 @@ const DovaClinica = (() => {
         }).catch(() => {});
       }
     }
+    // Dictado: propone, el profesional corrige y recién ahí se suma a la consulta (que sigue siendo un borrador hasta firmarla).
+    const btnDictar = root.querySelector('[data-dictar]');
+    if (btnDictar) btnDictar.addEventListener('click', () => DovaDictado.abrir({ campos: CAMPOS, actuales: datosForm(), alergias: alergiasTxt, alAceptar: (d) => {
+      for (const [k, v] of Object.entries(d)) { const e = form.elements[k]; e.value = !e.value.trim() ? v : k === 'piezas' ? [...new Set(`${e.value} ${v}`.split(/[\s,;]+/).filter(Boolean))].join(', ') : `${e.value.trim()}${e.tagName === 'TEXTAREA' ? '\n' : '. '}${v}`; }
+      sucio = true; return guardarYa();
+    } }));
     function avisoSalida(e) { if (sucio && root.isConnected) { e.preventDefault(); e.returnValue = ''; } }
 
     // ---------- finalizar ----------

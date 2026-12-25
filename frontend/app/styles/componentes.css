@@ -972,3 +972,11 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-int-permisos legend { font-weight: 600; margin-bottom: 8px; }
 .dova-int-permisos label { display: flex; gap: 8px; align-items: center; }
 .dova-int-permisos input { margin: 0; flex: none; width: auto; }
+
+/* Dictado */
+.dova-dict-barra { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+.dova-dict-oyendo::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--mec-error, #B3261E); margin-right: 8px; }
+.dova-dict-prop { display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; margin: 0 0 12px; }
+.dova-dict-prop > input { margin: 3px 0 0; }
+.dova-dict-prop textarea { width: 100%; }
+.dova-dict-avisos { margin: 0 0 12px; padding: 8px 12px 8px 28px; border-left: 3px solid var(--mec-aviso, #9A6700); }

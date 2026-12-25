@@ -4,7 +4,7 @@
 const CIERRAN = /^\/api\/auth\/(logout|logout-todas|bloquear)$/;
 const rutas = require('./rutas.json').slice().sort((a, b) => Number(CIERRAN.test(a.ruta)) - Number(CIERRAN.test(b.ruta)));
 const B = (process.env.DOVA_URL || 'http://localhost:4500');
-const PUBLICAS = [/^\/api\/auth\/(login|refresh|logout|desbloquear)$/, /^\/api\/whatsapp\/webhook$/, /^\/api\/recordatorios\/cron(\/copia)?$/, /^\/api\/web\/publico\//, /^\/api\/web\/cuenta\/(registro|pedir-codigo|activar|ingresar)$/, /^\/api\/clinica\/branding-publico$/, /^\/api\/cobro-online\/aviso\/pagopar$/, /^\/api\/health$/];
+const PUBLICAS = [/^\/api\/auth\/(login|refresh|logout|desbloquear)$/, /^\/api\/whatsapp\/webhook$/, /^\/api\/recordatorios\/cron(\/copia)?$/, /^\/api\/web\/publico\//, /^\/api\/web\/cuenta\/(registro|pedir-codigo|activar|ingresar)$/, /^\/api\/clinica\/branding-publico$/, /^\/api\/cobro-online\/aviso\/pagopar$/, /^\/api\/health$/, /^\/api\/publica\/v1\/openapi\.json$/];
 // soporte/estado y soporte/salir solo miran o cierran la propia sesión de soporte.
 const SOLO_SESION = [/^\/api\/soporte\/(estado|salir)$/, /^\/api\/auth\//, /^\/api\/notificaciones/, /^\/api\/push/, /^\/api\/usuarios\/me\//, /^\/api\/busqueda$/, /^\/api\/odontologos/, /^\/api\/clinica$/, /^\/api\/clinica\/plan$/, /^\/api\/eventos$/, /^\/api\/capacitacion(\/(?!equipo)[^/]+)?$/];
 const esPortal = (r) => r.startsWith('/api/web/cuenta/');

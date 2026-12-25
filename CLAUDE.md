@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0089 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0090 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -384,3 +384,6 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## API pública (0089, 25/12/2026)
 - `modules/api-publica/recursos.js` es la única fuente: rutas, validación, permisos y documentación. En la v1 se suma, no se quita ni se cambia. Nunca datos clínicos. Lo que escribe usa los servicios de siempre con `usuario = { id: null, nombre: 'API: …' }`.
 - La clave no abre `/api/*` de las pantallas ni al revés.
+
+## Dictado (0090, 25/12/2026)
+- `app/components/dictado.js`: `organizar()` solo reparte palabras del profesional; nunca resumir ni completar. Nunca pasar de «equipo» a «servicio» por su cuenta. El texto no va al servidor hasta «Sumar a la consulta».

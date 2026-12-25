@@ -14,6 +14,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Dictado clínico (0090, 25/12/2026)
+
+- **Nuevo:** botón «Dictar» en la consulta. El profesional habla o escribe, DOVA reparte lo dicho en los campos (motivo, diagnóstico, procedimientos, piezas…) y muestra una propuesta para corregir. Recién al confirmarla se suma al borrador; la consulta se firma aparte, como siempre.
+- **No inventa:** reparte con reglas fijas, en el mismo equipo y sin IA. Lo que no reconoce queda «sin ubicar», y avisa lo que falta: medicación sin dosis, una pieza que no existe, o un medicamento que coincide con una alergia registrada (compara el nombre; no conoce familias de medicamentos).
+- **Privacidad:** apagado por defecto. En Configuración la clínica elige: sin voz, solo reconocimiento en el equipo, o el servicio de voz del navegador (manda el audio a su fabricante, y hay que autorizarlo). Si el equipo no puede, no se pasa solo al servicio externo. Queda quién lo autorizó. Política de privacidad y contrato actualizados.
+- Falta probarlo con un micrófono real: acá se probó con un reconocimiento simulado.
+- Migración 0090: `clinicas.dictado_modo`, `dictado_autorizado_por`, `dictado_autorizado_en`. Prueba: `ui-dictado.js` (26).
+
 ## API para integraciones (0089, 25/12/2026)
 
 - **Nuevo:** `/api/publica/v1`, para conectar otros sistemas. 14 operaciones: tratamientos, profesionales, pacientes (datos de contacto), horarios libres, turnos (reservar, confirmar, cancelar), cobros e interesados. **Nunca entrega datos clínicos.**

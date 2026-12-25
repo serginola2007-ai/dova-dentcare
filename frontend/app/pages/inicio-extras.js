@@ -177,6 +177,7 @@ const DovaInicioExtras = (() => {
     await tarjetaMensajes(elMain);
     if (window.DovaAvisos) await DovaAvisos.tarjetaResumen(elMain);
     if (window.DovaPlataforma) await DovaPlataforma.tarjetaMiPlan(elMain);
+    if (window.DovaDictado) await DovaDictado.tarjetaConfiguracion(elMain);
     if (window.DovaSoporte) await DovaSoporte.tarjetaConfiguracion(elMain);
     if (!puede('recalls.manage', 'clinica.config.manage', 'tratamientos.manage')) return;
     const cont = document.createElement('div');
