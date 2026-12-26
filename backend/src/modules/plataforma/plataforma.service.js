@@ -53,14 +53,13 @@ async function listar() {
            c.contacto_nombre, c.contacto_telefono, c.prueba_hasta, (c.soporte_hasta > now()) AS soporte_vigente, c.soporte_hasta,
            (SELECT max(u.ultimo_login) FROM usuarios u WHERE u.clinica_id=c.id) AS ultimo_ingreso
     FROM clinicas c WHERE NOT c.es_plataforma ORDER BY c.id`);
-  const hoy = new Date(); const actual = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
+  const actual = new Date(`${fechaISO(new Date()).slice(0, 7)}-01T00:00:00Z`);
   return r.rows.map((c) => {
     let mesesAtraso = 0;
     const enPrueba = !!c.prueba_hasta && fechaISO(c.prueba_hasta) >= fechaISO(new Date());
     // Mientras dura la prueba gratis no hay deuda.
     if (c.mensualidad > 0 && !enPrueba) {
-      const base = c.ultimo_periodo ? new Date(c.ultimo_periodo) : new Date(c.creado_en);
-      const b = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1));
+      const b = new Date(`${fechaISO(c.ultimo_periodo || c.creado_en).slice(0, 7)}-01T00:00:00Z`);
       mesesAtraso = Math.max(0, (actual.getUTCFullYear() - b.getUTCFullYear()) * 12 + actual.getUTCMonth() - b.getUTCMonth() - (c.ultimo_periodo ? 0 : 1));
     }
     return {
@@ -80,8 +79,9 @@ async function listar() {
   });
 }
 
-// Fecha AAAA-MM-DD en hora de Paraguay (las fechas de la base vienen como Date a medianoche local del servidor).
-const fechaISO = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(d instanceof Date ? d : new Date(d));
+// Fecha AAAA-MM-DD en hora de Paraguay. Una columna `date` ya llega como texto y se usa tal cual:
+// pasarla por Date la toma como medianoche universal y en Paraguay da el día anterior.
+const fechaISO = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) ? d : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(d instanceof Date ? d : new Date(d));
 
 async function existe(id) {
   if (!/^\d{1,9}$/.test(String(id))) throw new ApiError(404, 'Clínica no encontrada');

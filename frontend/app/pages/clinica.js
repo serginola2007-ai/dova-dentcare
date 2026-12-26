@@ -577,7 +577,7 @@ const DovaClinica = (() => {
         if (clinica) { g.fillStyle = '#666666'; g.font = '22px sans-serif'; g.fillText(clinica, M, T + H + PIE / 2 + 6); }
         const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9));
         if (!blob) throw new Error('No se pudo armar la imagen');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `antes-despues-${new Date().toISOString().slice(0, 10)}.jpg`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `antes-despues-${new Date().toLocaleDateString('sv-SE')}.jpg`;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } catch (e) { toast(e.message, 'error'); }
     });

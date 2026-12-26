@@ -42,6 +42,19 @@ const SLUG = `cliente-${Date.now() % 100000000}`;
     const ed = await req('PUT', `/plataforma/clinicas/${id}`, { contactoNombre: 'Dra. Ana Prueba', contactoTelefono: '0981 123 456', contactoCorreo: 'ana@ejemplo.com', notas: 'Paga por transferencia los días 5.', pruebaHasta: finPrueba }, A);
     P('guarda contacto, notas y prueba', ed.s === 200 && ed.j.contactoNombre === 'Dra. Ana Prueba' && ed.j.enPrueba === true, ed);
 
+    // Las fechas vuelven tal como se cargaron (antes salían un día antes y cada guardado le sacaba un día a la prueba).
+    P('el fin de la prueba vuelve igual', ed.j.pruebaHasta === finPrueba, ed.j.pruebaHasta);
+    const otra = await req('PUT', `/plataforma/clinicas/${id}`, { contactoNombre: 'Dra. Ana Prueba', pruebaHasta: ed.j.pruebaHasta }, A);
+    P('guardar de nuevo no le saca días', otra.j.pruebaHasta === finPrueba && (await db.query('SELECT prueba_hasta::text AS f FROM clinicas WHERE id=$1', [id])).rows[0].f === finPrueba, otra.j.pruebaHasta);
+    const hoyPy = new Intl.DateTimeFormat('en-CA', { timeZone: process.env.DOVA_TZ || 'America/Asuncion' }).format(new Date());
+    const ultimo = await req('PUT', `/plataforma/clinicas/${id}`, { pruebaHasta: hoyPy }, A);
+    P('el último día todavía está en prueba', ultimo.j.enPrueba === true && ultimo.j.pruebaHasta === hoyPy, ultimo.j);
+    const pg = await req('POST', `/plataforma/clinicas/${id}/pagos`, { periodo: hoyPy.slice(0, 7), monto: 190000, fechaPago: hoyPy }, A);
+    const cm = (await req('GET', `/plataforma/cobros?mes=${hoyPy.slice(0, 7)}`, undefined, A)).j; const fila = (cm.clinicas || cm.filas || cm.lista || []).find((x) => x.id === id);
+    P('el pago figura con la fecha en que se hizo', pg.s < 300 && fila && fila.pago && fila.pago.fechaPago === hoyPy, { pg, fila });
+    await db.query('DELETE FROM suscripcion_pagos WHERE clinica_id=$1', [id]);
+    await req('PUT', `/plataforma/clinicas/${id}`, { pruebaHasta: finPrueba }, A);
+
     // Ficha
     const f = await req('GET', `/plataforma/clinicas/${id}`, undefined, A);
     P('ficha de la clínica', f.s === 200 && f.j.nombre === 'Cliente de Prueba' && f.j.notas.includes('transferencia') && f.j.contactoCorreo === 'ana@ejemplo.com', f);

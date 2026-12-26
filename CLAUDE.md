@@ -414,3 +414,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Lo que el paciente ve para pagar sale de `finanzas-ext/por-pagar.js`. La suma tiene que dar el saldo de la ficha: lo controla `tests/cuenta-unica.test.js`.
 - Un plan de cuotas sin presupuesto es un cargo por sí mismo; con presupuesto, solo un calendario.
 - Quien recorre el esquema (exportar, privacidad) mira solo tablas (`table_type='BASE TABLE'`): `dova_cuenta` es una vista y no tiene `id`.
+
+## Fechas (26/12/2026)
+- Una columna `date` llega como texto (`config/db.js`): nunca `new Date('AAAA-MM-DD')` y después formatear en hora de Paraguay, da el día anterior. «Hoy» sale de `utils/recurso.hoyIso()`; en el front, `DovaExt.hoy()`.
+- Una prueba que cambia `clinicas` directo en la base espera 16 s al restaurar: los permisos quedan 15 s en memoria.

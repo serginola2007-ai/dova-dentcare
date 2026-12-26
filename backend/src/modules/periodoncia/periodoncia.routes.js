@@ -15,11 +15,7 @@ async function edadPaciente(clinicaId, pacienteId) {
   const r = await query('SELECT fecha_nacimiento FROM pacientes WHERE clinica_id=$1 AND id=$2', [clinicaId, pacienteId]);
   const f = r.rows[0] && r.rows[0].fecha_nacimiento;
   if (!f) return null;
-  const [y, m, d] = String(f).split('-').map(Number);
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - y;
-  if (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d)) edad--;
-  return edad;
+  return require('../odontograma/odontograma.service').edad(f);
 }
 
 const rutasExtra = express.Router();

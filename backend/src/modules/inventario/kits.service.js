@@ -273,8 +273,8 @@ async function consumo(clinicaId, meses = 6) {
     const diario = (ult30[x.insumoId] || 0) / 30;
     return { ...x, ultimos30: r2(ult30[x.insumoId] || 0), diasDeStock: diario > 0 ? Math.floor(x.stock / diario) : null };
   }).sort((a, b) => (a.diasDeStock === null) - (b.diasDeStock === null) || (a.diasDeStock || 0) - (b.diasDeStock || 0));
-  const hoy = new Date();
-  const mesesLista = Array.from({ length: m }, (_, i) => { const d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - (m - 1 - i), 1)); return d.toISOString().slice(0, 7); });
+  const [anioHoy, mesHoy] = require('../../utils/recurso').hoyIso().split('-').map(Number);
+  const mesesLista = Array.from({ length: m }, (_, i) => { const d = new Date(Date.UTC(anioHoy, mesHoy - 1 - (m - 1 - i), 1)); return d.toISOString().slice(0, 7); });
   return { meses: mesesLista, insumos: lista };
 }
 

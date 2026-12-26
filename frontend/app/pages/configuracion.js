@@ -61,7 +61,7 @@ const DovaConfiguracion = (() => {
     if (be) be.addEventListener('click', async () => {
       const texto = be.textContent; be.disabled = true; be.textContent = 'Preparando el archivo… (puede tardar un minuto)';
       try {
-        await DOVA.descargarPdf('/clinica/exportar-todo?formato=xlsx', `dova-todos-los-datos-${new Date().toISOString().slice(0, 10)}.xlsx`);
+        await DOVA.descargarPdf('/clinica/exportar-todo?formato=xlsx', `dova-todos-los-datos-${new Date().toLocaleDateString('sv-SE')}.xlsx`);
         toast('Listo: el archivo se descargó', 'ok');
       } catch (e) { toast('No se pudo descargar el archivo. Probá de nuevo en un rato.', 'error'); } finally { be.disabled = false; be.textContent = texto; }
     });

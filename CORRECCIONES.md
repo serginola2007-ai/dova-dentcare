@@ -14,6 +14,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Fechas que se corrían un día (26/12/2026)
+- **Corregido:** en Plataforma, el fin de la prueba gratis y la fecha de los pagos se mostraban un día antes. Al guardar los datos de una clínica, su prueba **perdía un día cada vez**, y el último día ya figuraba vencida.
+- **Corregido:** la última noche del mes (después de las 21) el panel contaba un mes más de deuda y el consumo de insumos mostraba el mes siguiente.
+- La edad en el odontograma y en periodoncia se calcula con la hora de Paraguay, no con la del servidor.
+- Pruebas: 4 casos nuevos en `plataforma-clientes.test.js` (33). `ortodoncia.test.js` y `cobro-online.test.js` ya no dejan permisos viejos en memoria para la prueba que sigue.
+
 ## Una sola deuda para cada paciente (0093, 26/12/2026)
 - **Grave, corregido:** las cuotas de **ortodoncia** no se cargaban en la cuenta del paciente. No aparecían en «Quién debe» ni en los reportes de saldos y, al cobrar una cuota, la ficha mostraba un saldo a favor que no existía.
 - **Corregido:** desde su celular el paciente no veía la entrega que le faltaba de un presupuesto en cuotas, los recargos ni el saldo anterior importado. Lo que ve y lo que dice la ficha ahora es lo mismo, y si tiene plata a favor se le avisa.

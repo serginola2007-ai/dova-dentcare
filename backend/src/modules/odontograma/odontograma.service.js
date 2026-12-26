@@ -24,10 +24,9 @@ async function exigirPaciente(clinicaId, pacienteId) {
 // Edad en años cumplidos a hoy (null si no hay fecha de nacimiento).
 function edad(fechaNacimiento) {
   if (!fechaNacimiento) return null;
-  const n = new Date(fechaNacimiento); const h = new Date();
-  let a = h.getFullYear() - n.getFullYear();
-  if (h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) a--;
-  return a;
+  const n = fechaNacimiento instanceof Date ? fechaNacimiento.toISOString().slice(0, 10) : String(fechaNacimiento).slice(0, 10);
+  const h = require('../../utils/recurso').hoyIso(); // en hora de Paraguay, no la del servidor
+  return Number(h.slice(0, 4)) - Number(n.slice(0, 4)) - (h.slice(5) < n.slice(5) ? 1 : 0);
 }
 // Sin elección guardada: menor de 6 años temporal, de 6 a 12 mixta, si no permanente.
 function denticionAutomatica(fechaNacimiento) {
@@ -138,6 +137,6 @@ async function actualizarPieza(clinicaId, pacienteId, datos, usuario) {
 }
 
 module.exports = {
-  obtenerPorPaciente, datosOdontograma, historialPaciente, guardarDenticion, obtenerHistorialPieza, expedientePieza, actualizarPieza,
+  obtenerPorPaciente, edad, datosOdontograma, historialPaciente, guardarDenticion, obtenerHistorialPieza, expedientePieza, actualizarPieza,
   denticionAutomatica, ESTADOS_VALIDOS, SUPERFICIES_VALIDAS, ESTADOS_DE_CARA,
 };

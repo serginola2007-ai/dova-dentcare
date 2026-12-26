@@ -45,7 +45,7 @@ const DovaExt = (() => {
       case 'bool': return `<label class="dova-ext-check"><input type="checkbox" id="${id}" name="${c.k}" ${val === true ? 'checked' : ''}/> ${esc(c.textoCheck || 'Sí')}</label>`;
       case 'numero': return `<input type="number" id="${id}" name="${c.k}" value="${esc(val)}" step="${c.paso || (esMonto(c) ? '1' : 'any')}" ${esMonto(c) ? 'data-monto' : ''} ${c.min !== undefined ? `min="${c.min}"` : ''} ${c.max !== undefined ? `max="${c.max}"` : ''} ${req}/>`;
       case 'fecha': return `<input type="date" id="${id}" name="${c.k}" value="${esc(String(val).slice(0, 10))}" ${req}/>`;
-      case 'fechahora': return `<input type="datetime-local" id="${id}" name="${c.k}" value="${esc(val ? new Date(val).toISOString().slice(0, 16) : '')}" ${req}/>`;
+      case 'fechahora': return `<input type="datetime-local" id="${id}" name="${c.k}" value="${esc(val ? new Date(new Date(val).getTime() - new Date(val).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')}" ${req}/>`;
       case 'hora': return `<input type="time" id="${id}" name="${c.k}" value="${esc(String(val).slice(0, 5))}" ${req}/>`;
       case 'color': {
         const v = /^#[0-9a-f]{6}$/i.test(val) ? val.toUpperCase() : '';
