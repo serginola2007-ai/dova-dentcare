@@ -59,7 +59,7 @@ async function resumenPaciente(clinicaId, pacienteId) {
   );
   const proximaCuota = await query(
     `SELECT c.* FROM cuotas c JOIN planes_pago pp ON pp.id = c.plan_pago_id
-     WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND c.estado='pendiente'
+     WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND pp.estado<>'cancelado' AND c.estado='pendiente'
      ORDER BY c.vencimiento ASC LIMIT 1`,
     [clinicaId, pacienteId]
   );
@@ -74,9 +74,11 @@ async function resumenPaciente(clinicaId, pacienteId) {
   const totalPresupuestado = Number(presupuestado.rows[0].total);
   const totalPagado = Number(pagado.rows[0].total);
   const totalAjustes = Math.round((Number(ajustes.rows[0].creditos) - Number(ajustes.rows[0].debitos)) * 100) / 100;
-  const saldo = Math.round((totalPresupuestado - totalPagado - totalAjustes) * 100) / 100;
+  // El saldo sale de la vista común (también cuenta las cuotas de ortodoncia, que no tienen presupuesto).
+  const cta = (await query("SELECT COALESCE(sum(debe-haber),0) AS s, COALESCE(sum(debe) FILTER (WHERE tipo='plan'),0) AS planes FROM dova_cuenta WHERE clinica_id=$1 AND paciente_id=$2", [clinicaId, pacienteId])).rows[0];
+  const saldo = Math.round(Number(cta.s) * 100) / 100;
   return {
-    totalPresupuestado,
+    totalPresupuestado, totalEnCuotasSinPresupuesto: Number(cta.planes),
     totalPagado,
     totalAjustes,
     saldoPendiente: Math.max(0, saldo),

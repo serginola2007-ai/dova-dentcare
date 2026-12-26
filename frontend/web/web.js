@@ -759,14 +759,18 @@
 
   const SIN_VERIFICAR = 'Ya podés reservar y ver tus turnos. Para ver tus pagos y comprobantes y pagar desde acá, mostrá tu cédula en recepción en tu próxima visita.';
   const panelSinVerificar = (p, titulo) => { p.innerHTML = `<h2>${titulo}</h2><p class="vacio">${esc(SIN_VERIFICAR)}</p>`; };
+  // Los renglones que no son cuotas, iguales en el portal y en Mi pago.
+  const quitarAtencion = (t) => t.replace(/^Atención del [0-9/]+: /, '');
+  const deudaPresupuesto = (x) => ({ tipo: 'presupuesto', id: x.id, titulo: x.enCuotas ? `Entrega del presupuesto del ${fechaCorta(x.fecha)}` : `Presupuesto del ${fechaCorta(x.fecha)}`, detalle: x.enCuotas ? 'Lo que no entra en las cuotas' : `Total ${gs(x.total)} · pagado ${gs(x.pagado)}`, monto: x.pendiente, aCuenta: true, sinOnline: true, enRevision: !!x.enRevision });
+  const deudaACuenta = (a) => { const solo = a.lista.every((x) => x.tipo === 'atencion'); return { tipo: 'atenciones', titulo: solo ? (a.lista.length > 1 ? 'Atenciones' : 'Atención') : a.lista.length > 1 ? 'Otros saldos' : quitarAtencion(a.lista[0].detalle), detalle: a.lista.slice(0, 3).map((x) => `${fechaCorta(x.fecha)}: ${quitarAtencion(x.detalle)}`).join(' · ') + (a.lista.length > 3 ? ' · …' : ''), monto: a.pendiente, aCuenta: true, sinOnline: true, enRevision: !!a.enRevision }; };
+  const aFavorHtml = (n, hayDeuda) => (n > 0 ? `<p class="total-pago">Tenés <strong>${gs(n)}</strong> a favor en la clínica${hayDeuda ? ': avisá para descontarlo de lo que falta' : ''}.</p>` : '');
   async function panelPagos(p) {
     const e = await cuentaApi('/estado');
     if (e.sinVerificar) return panelSinVerificar(p, 'Pagos');
     const deudas = [
       ...e.cuotas.map((q) => ({ tipo: 'cuota', id: q.id, titulo: `Cuota ${q.numero} de ${q.cantidad_cuotas}`, detalle: `Vence el ${fechaCorta(q.vencimiento)}`, monto: q.monto, vencida: q.vencida, enRevision: e.enviados.some((x) => x.cuota_id === q.id && x.estado === 'pendiente') })),
-      ...e.presupuestos.filter((x) => x.estado === 'aceptado' && x.pendiente > 0 && !x.enCuotas).map((x) => ({ tipo: 'presupuesto', id: x.id, titulo: `Presupuesto del ${fechaCorta(x.fecha)}`, detalle: `Total ${gs(x.total)} · pagado ${gs(x.pagado)}`, monto: x.pendiente, aCuenta: true })),
-
-      ...(e.atenciones && e.atenciones.pendiente > 0 ? [{ tipo: 'atenciones', titulo: 'Atenciones', detalle: e.atenciones.lista.slice(0, 3).map((a) => `${fechaCorta(a.fecha)}: ${a.detalle.replace(/^Atención del [0-9/]+: /, '')}`).join(' · ') + (e.atenciones.lista.length > 3 ? ' · …' : ''), monto: e.atenciones.pendiente, aCuenta: true, enRevision: !!e.atenciones.enRevision }] : []),
+      ...e.presupuestos.filter((x) => x.estado === 'aceptado' && x.pendiente > 0).map(deudaPresupuesto),
+      ...(e.atenciones && e.atenciones.pendiente > 0 ? [deudaACuenta(e.atenciones)] : []),
     ];
     // Cuotas: se muestran las vencidas y la próxima de cada plan; las demás quedan plegadas.
     const yaPlan = new Set();
@@ -784,6 +788,7 @@
       ${deudas.length ? `<ul class="lista-cuenta">${deudas.map((d, i) => (visible[i] ? item(d, i) : '')).join('')}</ul>
         ${ocultas.length ? `<details class="cuotas-mas"><summary>Ver las cuotas que vienen después (${ocultas.length})</summary><ul class="lista-cuenta">${ocultas.join('')}</ul></details>` : ''}`
         : '<p class="vacio">No tenés pagos pendientes.</p>'}
+      ${aFavorHtml(e.resumen.aFavor, deudas.length)}
       ${!e.pagosActivos ? '<p class="ayuda">Los pagos online no están activos. Podés pagar en la clínica.</p>' : `<p style="margin-top:12px"><button type="button" class="boton-texto" data-pagar="libre">Hacer otro pago (seña o a cuenta)</button></p>`}
       <div data-form-pago></div>
       <h2 class="panel-sub">Pagos que enviaste</h2>
@@ -1077,17 +1082,14 @@
       }
       const wa = e.whatsappClinica ? `https://wa.me/${e.whatsappClinica}?text=${encodeURIComponent(`Hola, soy ${e.nombre}. Te escribo por mi pago.`)}` : null;
       const deudas = e.cuotas.map((q) => ({ tipo: 'cuota', id: q.id, titulo: `Cuota ${q.numero} de ${q.de}`, detalle: `${q.vencida ? 'Venció' : 'Vence'} el ${fechaCorta(q.vencimiento)}`, monto: q.monto, vencida: q.vencida, enRevision: q.enRevision }));
-      if (e.atenciones) {
-        deudas.push({ tipo: 'atenciones', titulo: e.atenciones.lista.length > 1 ? 'Atenciones' : 'Atención', monto: e.atenciones.pendiente, enRevision: e.atenciones.enRevision, sinOnline: true,
-          detalle: e.atenciones.lista.slice(0, 3).map((a) => `${fechaCorta(a.fecha)}: ${a.detalle.replace(/^Atención del [0-9/]+: /, '')}`).join(' · ') + (e.atenciones.lista.length > 3 ? ' · …' : '') });
-      }
+      deudas.push(...e.porPagar.map(deudaPresupuesto)); if (e.atenciones) deudas.push(deudaACuenta(e.atenciones));
       const total = deudas.filter((d) => !d.enRevision).reduce((s, d) => s + d.monto, 0);
       v.innerHTML = `<div class="tarjeta-turno tarjeta-pago">
         <p class="saludo-pago">Hola, ${esc(e.nombre)}</p>
         ${deudas.length ? `<h2>Lo que tenés pendiente</h2>
           <ul class="lista-cuenta">${deudas.map((d, i) => `<li class="turno-item ${d.vencida ? 'vencida' : ''}"><div><strong>${esc(d.titulo)}</strong><br><span class="ayuda">${esc(d.detalle)}</span></div>
             <div class="turno-acc"><strong class="monto">${gs(d.monto)}</strong>${d.enRevision ? '<span class="estado">En revisión</span>' : `${e.pagoOnline && !d.sinOnline ? `<button type="button" class="boton boton-chico" data-pagar-ahora="${d.id}">Pagar ahora</button>` : ''}${e.puedeInformar ? `<button type="button" class="${e.pagoOnline && !d.sinOnline ? 'boton-texto' : 'boton boton-chico'}" data-pagar="${i}">${e.pagoOnline && !d.sinOnline ? 'Ya transferí' : 'Pagar'}</button>` : ''}`}</div></li>`).join('')}</ul>
-          ${total ? `<p class="total-pago">Total pendiente: <strong>${gs(total)}</strong></p>` : ''}` : (e.presupuestos.length ? '' : '<h2>¡Estás al día!</h2><p>No tenés pagos pendientes. Gracias.</p>')}
+          ${total ? `<p class="total-pago">Total pendiente: <strong>${gs(total)}</strong></p>` : ''}${aFavorHtml(e.aFavor, true)}` : (e.presupuestos.length ? '' : '<h2>¡Estás al día!</h2><p>No tenés pagos pendientes. Gracias.</p>')}
         <div data-form-pago></div>
         ${e.presupuestos.map((p) => propuestaHtml(p, e)).join('')}
         ${!e.puedeInformar && deudas.length ? '<p class="ayuda" style="margin-top:12px">Podés pagar en la clínica. Si ya pagaste, avisanos.</p>' : ''}

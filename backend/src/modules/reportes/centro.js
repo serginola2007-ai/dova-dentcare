@@ -143,9 +143,9 @@ const REPORTES = {
       FROM facturas f WHERE f.clinica_id=$1 AND f.fecha BETWEEN $2 AND $3 ${x.f.estadoFactura ? `AND ${x.cond('f.estado', 'estadoFactura')}` : "AND f.estado<>'anulada'"} ${x.pac('f.paciente_id')} ORDER BY f.fecha, f.id`),
   },
   saldos_pendientes: {
-    grupo: 'Financieros', titulo: 'Saldos pendientes', descripcion: 'Pacientes con saldo a la fecha (presupuestos aceptados − cobros − ajustes). El período no aplica.',
-    filtros: [], sinPeriodo: true, totalizar: ['presupuestado', 'pagado', 'saldo'],
-    columnas: [{ k: 'paciente', t: 'Paciente' }, { k: 'telefono', t: 'Teléfono' }, { k: 'presupuestado', t: 'Presupuestado', tipo: 'gs' }, { k: 'pagado', t: 'Pagado', tipo: 'gs' }, { k: 'saldo', t: 'Saldo', tipo: 'gs' }, { k: 'ultimo_pago', t: 'Último pago', tipo: 'fecha' }],
+    grupo: 'Financieros', titulo: 'Saldos pendientes', descripcion: 'Pacientes que deben a la fecha: todo lo cargado en su cuenta (presupuestos aceptados, ortodoncias, atenciones y recargos) menos lo que pagó y los descuentos. El período no aplica.',
+    filtros: [], sinPeriodo: true, totalizar: ['cargos', 'pagado', 'saldo'],
+    columnas: [{ k: 'paciente', t: 'Paciente' }, { k: 'telefono', t: 'Teléfono' }, { k: 'cargos', t: 'Cargado', tipo: 'gs' }, { k: 'pagado', t: 'Pagado', tipo: 'gs' }, { k: 'saldo', t: 'Saldo', tipo: 'gs' }, { k: 'ultimo_pago', t: 'Último pago', tipo: 'fecha' }],
     datos: (x) => x.q(`SELECT s.* FROM (${SQL_SALDOS} ${x.pac('pa.id')}) s WHERE s.saldo > 0 ORDER BY s.saldo DESC`),
   },
   cuotas_vencidas: {
@@ -241,14 +241,9 @@ const REPORTES = {
   },
 };
 
-const SQL_SALDOS = `SELECT pa.apellido || ', ' || pa.nombre AS paciente, COALESCE(pa.whatsapp, pa.telefono) AS telefono,
-    (SELECT COALESCE(SUM(total),0) FROM presupuestos WHERE paciente_id=pa.id AND estado='aceptado') AS presupuestado,
-    (SELECT COALESCE(SUM(monto),0) FROM pagos WHERE paciente_id=pa.id AND estado='pagado') AS pagado,
-    (SELECT COALESCE(SUM(total),0) FROM presupuestos WHERE paciente_id=pa.id AND estado='aceptado')
-      - (SELECT COALESCE(SUM(monto),0) FROM pagos WHERE paciente_id=pa.id AND estado='pagado')
-      - (SELECT COALESCE(SUM(CASE WHEN tipo IN ('recargo','atencion') THEN -monto ELSE monto END),0) FROM ajustes_cuenta WHERE paciente_id=pa.id AND NOT anulado) AS saldo,
-    (SELECT max((fecha AT TIME ZONE 'America/Asuncion')::date) FROM pagos WHERE paciente_id=pa.id AND estado='pagado') AS ultimo_pago
-  FROM pacientes pa WHERE pa.clinica_id=$1 AND pa.activo`;
+const SQL_SALDOS = `SELECT pa.apellido || ', ' || pa.nombre AS paciente, COALESCE(pa.whatsapp, pa.telefono) AS telefono, c.cargos, c.pagado, c.saldo, c.ultimo_pago
+  FROM pacientes pa JOIN (SELECT paciente_id, sum(debe) AS cargos, COALESCE(sum(haber) FILTER (WHERE tipo='pago'),0) AS pagado, sum(debe-haber) AS saldo, max(fecha) FILTER (WHERE tipo='pago') AS ultimo_pago
+         FROM dova_cuenta WHERE clinica_id=$1 GROUP BY 1) c ON c.paciente_id=pa.id WHERE pa.clinica_id=$1 AND pa.activo`;
 
 // Horas disponibles por odontólogo activo, según el horario de atención y los bloqueos.
 async function horasDisponibles(clinicaId, desde, hasta) {
@@ -440,7 +435,7 @@ function pdf(res, r, filtrosTxt, clinica) {
   const rango = doc.bufferedPageRange();
   for (let i = rango.start; i < rango.start + rango.count; i++) {
     doc.switchToPage(i); doc.page.margins.bottom = 0; // el pie va en el margen: sin esto se agrega una hoja en blanco por cada una
-    doc.font('Helvetica').fontSize(7).fillColor('#999').text(`Generado por DOVA el ${new Date().toLocaleString('es-PY', { timeZone: 'America/Asuncion' })} · Página ${i + 1} de ${rango.count}`, 36, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
+    doc.font('Helvetica').fontSize(7).fillColor('#999').text(`Generado con DOVA el ${require('../../utils/documento').momento(new Date())} · Página ${i + 1} de ${rango.count}`, 36, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
   }
   doc.end();
 }

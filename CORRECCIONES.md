@@ -14,6 +14,16 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Una sola deuda para cada paciente (0093, 26/12/2026)
+- **Grave, corregido:** las cuotas de **ortodoncia** no se cargaban en la cuenta del paciente. No aparecían en «Quién debe» ni en los reportes de saldos y, al cobrar una cuota, la ficha mostraba un saldo a favor que no existía.
+- **Corregido:** desde su celular el paciente no veía la entrega que le faltaba de un presupuesto en cuotas, los recargos ni el saldo anterior importado. Lo que ve y lo que dice la ficha ahora es lo mismo, y si tiene plata a favor se le avisa.
+- **Ortodoncia que ya está en un presupuesto:** al generar las cuotas se elige el presupuesto, para no cobrar dos veces. Si ya se generaron aparte, el cuadro de cuotas ofrece unirlos.
+- Todos los saldos salen de una sola vista de la base, `dova_cuenta`. La migración 0093 solo la crea: no toca datos.
+- Un saldo anterior importado se ve en Mi pago, pero no dispara mensajes automáticos por su cuenta.
+- **Al actualizar:** los pacientes con ortodoncia en cuotas van a figurar debiendo lo que les falta. Si alguno pagó la entrega inicial y no se registró, hay que cargar ese cobro.
+- Fechas con hora siempre en formato de 24 horas (varias pantallas y facturas decían «8:19 p. m.»); el aviso de un cobro online con monto distinto muestra los montos con puntos.
+- Pruebas: `cuenta-unica.test.js` (34: la misma deuda preguntada de seis maneras, en 15 situaciones y en toda una clínica), `ui-portal.js` (33: portal, Mi pago y página pública, en celular y computadora).
+
 ## Documentos impresos rehechos (26/12/2026)
 - **Grave, corregido:** el PDF «Estado de cuenta» decía siempre «Saldo pendiente: Gs. 0», aunque el paciente debiera. Ahora muestra los mismos movimientos y el mismo saldo que la ficha, con lo vencido y lo que falta vencer.
 - **Corregido:** el recibo, el presupuesto, el plan, el consentimiento, la historia y los reportes en PDF imprimían **una hoja en blanco de más por cada hoja**. El total del presupuesto se partía en dos renglones y los encabezados de la tabla salían desalineados.

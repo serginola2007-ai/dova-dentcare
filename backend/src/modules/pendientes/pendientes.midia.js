@@ -87,12 +87,8 @@ async function preparar(clinicaId, odontologoId, fechaTxt, permisos) {
             WHERE pp.clinica_id=$1 AND pp.paciente_id = ANY($2::int[]) AND pp.estado='activo'
               AND c.estado IN ('pendiente','vencida') AND c.vencimiento < $3
             GROUP BY pp.paciente_id`, [clinicaId, ids, fecha]),
-    // Saldo de cuenta: presupuestos aceptados − pagos − ajustes (igual que la ficha).
-    query(`SELECT p.id AS paciente_id,
-                  COALESCE((SELECT SUM(total) FROM presupuestos pr WHERE pr.clinica_id=$1 AND pr.paciente_id=p.id AND pr.estado='aceptado'),0)
-                - COALESCE((SELECT SUM(monto) FROM pagos pg WHERE pg.clinica_id=$1 AND pg.paciente_id=p.id AND pg.estado='pagado'),0)
-                - COALESCE((SELECT SUM(CASE WHEN a.tipo IN ('recargo','atencion') THEN -a.monto ELSE a.monto END) FROM ajustes_cuenta a WHERE a.clinica_id=$1 AND a.paciente_id=p.id AND NOT a.anulado),0) AS saldo
-             FROM pacientes p WHERE p.clinica_id=$1 AND p.id = ANY($2::int[])`, [clinicaId, ids]),
+    // Saldo de cuenta: el mismo de la ficha.
+    query(`SELECT paciente_id, sum(debe-haber) AS saldo FROM dova_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) GROUP BY 1`, [clinicaId, ids]),
   ]);
 
   const conPrevia = new Set(previas.rows.map((r) => r.paciente_id));

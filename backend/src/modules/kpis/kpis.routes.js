@@ -141,7 +141,7 @@ router.get('/auditoria', requirePermiso('auditoria.view'), h(async (req) => {
     await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'exportar_auditoria', modulo: 'auditoria', detalle: { filtros: req.query, filas: filas.rowCount } });
     const { celdaCsv: e } = require('../../utils/texto');
     const txt = [['Fecha', 'Usuario', 'Acción', 'Módulo', 'Registro', 'Resultado', 'IP', 'Detalle'].map(e).join(';'),
-      ...filas.rows.map((a) => [new Date(a.creado_en).toLocaleString('es-PY', { timeZone: 'America/Asuncion' }), a.usuario_nombre || 'sistema', a.accion, a.modulo, a.entidad_id, a.resultado || 'ok', a.ip, a.detalle ? JSON.stringify(a.detalle) : ''].map(e).join(';'))].join('\r\n');
+      ...filas.rows.map((a) => [new Date(a.creado_en).toLocaleString('es-PY', { timeZone: 'America/Asuncion', hour12: false }), a.usuario_nombre || 'sistema', a.accion, a.modulo, a.entidad_id, a.resultado || 'ok', a.ip, a.detalle ? JSON.stringify(a.detalle) : ''].map(e).join(';'))].join('\r\n');
     return { __csv: txt };
   }
   return { registros: filas.rows, modulos: modulos.rows.map((m) => m.modulo), acciones: acciones.rows.map((m) => m.accion) };
@@ -158,6 +158,7 @@ router.get('/exportar-paciente/:pacienteId', requirePermiso('pacientes.export'),
   const tablas = await query(
     `SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='paciente_id'
        AND table_name IN (SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='clinica_id')
+       AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')
      ORDER BY table_name`);
   const datos = {};
   const { COLUMNA_SECRETA, EXCLUIR } = require('../clinica/exportar-todo');

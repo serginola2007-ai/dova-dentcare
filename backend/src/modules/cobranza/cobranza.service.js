@@ -124,7 +124,8 @@ async function atencionesDe(clinicaId, pacienteId = null) {
   const pend = await require('../finanzas-ext/cargo-atencion').atencionesPendientesDe(clinicaId, ps.map((p) => p.paciente_id));
   const av = new Map((await query(`SELECT e.referencia_id, json_agg(json_build_object('etapa', e.etapa, 'estado', e.estado, 'canal', e.canal, 'en', e.creado_en, 'automatico', e.automatico, 'error', e.error) ORDER BY e.etapa) AS a
       FROM cobranza_envios e WHERE e.tipo='atencion' AND e.referencia_id = ANY($1::int[]) GROUP BY 1`, [[...pend.values()].map((x) => x.ultimaId)])).rows.map((x) => [x.referencia_id, x.a]));
-  return ps.filter((p) => pend.has(p.paciente_id)).map((p) => {
+  // Se avisa solo si entre lo impago hay una atención: un saldo anterior importado no dispara mensajes por su cuenta.
+  return ps.filter((p) => pend.has(p.paciente_id) && pend.get(p.paciente_id).lista.some((x) => x.tipo === 'atencion')).map((p) => {
     const at = pend.get(p.paciente_id);
     return {
       ...p, id: at.ultimaId, monto: at.pendiente, cantidad: at.lista.length, fecha: at.ultimaFecha,
@@ -392,19 +393,17 @@ async function miPago(token) {
   const cfg = await web.obtenerConfig(pt.clinica_id);
   const clin = (await query('SELECT nombre, slug, whatsapp, telefono FROM clinicas WHERE id=$1', [pt.clinica_id])).rows[0];
   const hoy = hoyIso();
-  const [cuotas, propuestas] = await Promise.all([
-    query(`SELECT c.id, c.numero, c.monto, c.vencimiento::text AS vencimiento, pp.cantidad_cuotas,
-             EXISTS (SELECT 1 FROM web_pagos w WHERE w.cuota_id=c.id AND w.estado='pendiente') AS en_revision
-             FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
-            WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND c.estado <> 'pagada' AND pp.estado NOT IN ('cancelado','cancelada','anulado') ORDER BY c.vencimiento LIMIT 60`, [pt.clinica_id, pt.paciente_id]),
+  const [deuda, propuestas] = await Promise.all([
+    require('../finanzas-ext/por-pagar').porPagar(pt.clinica_id, pt.paciente_id),
     require('../presupuestos/propuesta').paraPaciente(pt.clinica_id, pt.paciente_id),
   ]);
-  const atenc = await require('../finanzas-ext/cargo-atencion').atencionesPendientes(pt.clinica_id, pt.paciente_id);
+  const atenc = deuda.aCuenta;
   return {
     nombre: pt.nombre, clinica: cfg.titulo || clin.nombre,
     whatsappClinica: normalizarTelefonoPy(cfg.whatsapp || clin.whatsapp || clin.telefono) || null,
-    cuotas: cuotas.rows.map((c) => ({ id: c.id, numero: c.numero, de: c.cantidad_cuotas, monto: Number(c.monto), vencimiento: c.vencimiento, vencida: c.vencimiento < hoy, enRevision: c.en_revision })),
-    atenciones: atenc.pendiente ? { pendiente: atenc.pendiente, enRevision: atenc.enRevision, lista: atenc.lista.slice(0, 10).map((x) => ({ fecha: x.fecha, detalle: x.detalle, monto: x.monto })) } : null,
+    porPagar: deuda.presupuestos.map((p) => ({ id: p.id, fecha: p.fecha, total: p.total, pagado: p.pagado, pendiente: p.pendiente, enCuotas: p.en_cuotas, enRevision: p.en_revision })), aFavor: deuda.aFavor,
+    cuotas: deuda.cuotas.slice(0, 60).map((c) => ({ id: c.id, numero: c.numero, de: c.cantidad_cuotas, monto: Number(c.monto), vencimiento: c.vencimiento, vencida: c.vencimiento < hoy, enRevision: c.en_revision })),
+    atenciones: atenc.pendiente ? { pendiente: atenc.pendiente, enRevision: atenc.enRevision, lista: atenc.lista.slice(0, 10).map((x) => ({ tipo: x.tipo, fecha: x.fecha, detalle: x.detalle, monto: x.monto })) } : null,
     ...propuestas,
     puedeAceptar: pt.web_verificado !== false,
     pagoOnline: await require('../cobro-online/cobro-online.service').disponible(pt.clinica_id),

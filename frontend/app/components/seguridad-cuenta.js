@@ -4,7 +4,7 @@
      solo para quien administra la clínica. */
 const DovaSeguridad = (() => {
   const { esc, toast } = DovaAyudantes;
-  const fecha = (f) => (f ? new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+  const fecha = (f) => (f ? new Date(f).toLocaleString('es-PY', { timeZone: 'America/Asuncion', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : '-');
 
   function seccionHtml() {
     return '<div id="dova-seguridad-panel" class="dova-seguridad-panel"><p class="dova-cargando">Cargando…</p></div>';

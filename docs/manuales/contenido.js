@@ -265,7 +265,7 @@ module.exports = {
       ]), grupo('Atender', clinico('odontologo')),
       grupo('Tus números', [
         { t: 'Comisiones', img: 'odontologo-comisiones', pie: 'Finanzas → Comisiones.', p: 'Elegí las fechas y tocá **Calcular**. Muestra tus trabajos realizados y tu comisión. **Detalle** los lista uno por uno, para comparar con lo que se te paga.' },
-        { t: 'Ortodoncia', img: 'odontologo-ortodoncia', pie: 'Tablero de ortodoncia.', p: 'Reúne los casos en tratamiento, los controles atrasados y las cuotas vencidas. Los casos se crean desde la ficha, en **Especialidades → Ortodoncia**.' },
+        { t: 'Ortodoncia', img: 'odontologo-ortodoncia', pie: 'Tablero de ortodoncia.', p: 'Reúne los casos en tratamiento, los controles atrasados y las cuotas vencidas. Los casos se crean desde la ficha, en **Especialidades → Ortodoncia**. Con **Cuotas** se arma el plan mensual: desde ahí el paciente figura debiendo el honorario, y se cobra cuota por cuota. Si el honorario ya está en un presupuesto aceptado, elegilo en ese cuadro para no cobrarlo dos veces. La entrega inicial se registra como un cobro común.' },
       ]),
       grupo('Ayuda', cierre('tu administrador o gerente', [['Firmé una consulta con un error', 'Abrila desde el historial y agregá una enmienda con el motivo.'], ['No aparecen mis pacientes en Inicio', 'Tu usuario no está vinculado a tu nombre de odontólogo. Lo corrige el administrador o el gerente en Usuarios.']]))],
   },

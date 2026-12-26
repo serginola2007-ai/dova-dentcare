@@ -46,7 +46,7 @@ const sumar = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate
     await db.query("INSERT INTO consentimientos (clinica_id, paciente_id, odontologo_id, procedimiento, texto, estado) VALUES (1,$1,1,'Extracción','Texto','pendiente')", [ana]);
     await db.query("INSERT INTO laboratorio (clinica_id, paciente_id, odontologo_id, trabajo, pieza, estado, fecha_estimada) VALUES (1,$1,1,'Corona zirconio','36','enviado',$2)", [ana, sumar(fecha, -1)]);
     await db.query("INSERT INTO laboratorio (clinica_id, paciente_id, odontologo_id, trabajo, pieza, estado, fecha_estimada) VALUES (1,$1,1,'Placa miorrelajante',NULL,'recibido',$2)", [beto, sumar(fecha, -3)]);
-    const plan = (await q1("INSERT INTO planes_pago (clinica_id, paciente_id, total, cantidad_cuotas, estado) VALUES (1,$1,300000,2,'activo') RETURNING id", [ana])).id;
+    const plan = (await q1("INSERT INTO planes_pago (clinica_id, paciente_id, presupuesto_id, total, cantidad_cuotas, estado) SELECT 1,$1,(SELECT max(id) FROM presupuestos WHERE paciente_id=$1 AND estado='aceptado'),300000,2,'activo' RETURNING id", [ana])).id;
     await db.query("INSERT INTO cuotas (plan_pago_id, numero, monto, vencimiento, estado) VALUES ($1,1,150000,$2,'pendiente'), ($1,2,150000,$3,'pendiente')", [plan, sumar(fecha, -10), sumar(fecha, 20)]);
     await db.query("INSERT INTO planes_tratamiento (clinica_id, paciente_id, odontologo_id, nombre, estado, sesiones_totales, sesiones_realizadas) VALUES (1,$1,1,'Rehabilitación sector posterior','en_proceso',4,1)", [beto]);
 

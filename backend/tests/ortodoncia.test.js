@@ -71,7 +71,7 @@ const hoy = new Date().toISOString().slice(0, 10);
     P('si el plan no incluye ortodoncia: panel, casos y visitas se cierran', (await req('GET', '/ortodoncia/panel', undefined, A)).s === 403 && (await req('GET', '/especialidades/orto-casos', undefined, A)).s === 403 && (await req('GET', '/especialidades/orto-visitas', undefined, A)).s === 403);
     await db.query("UPDATE clinicas SET modulos_quitar='{}' WHERE id=1");
   } catch (e) { P('error inesperado', false, e.stack || e.message); }
-  finally { await db.query("UPDATE clinicas SET modulos_quitar='{}' WHERE id=1"); await db.end(); }
+  finally { await db.query("UPDATE clinicas SET modulos_quitar='{}' WHERE id=1"); await new Promise((r) => setTimeout(r, 16000)); /* el servidor guarda los permisos 15 s: no dejarle un 403 a la prueba que sigue */ await db.end(); }
   console.log(`\n${res.filter(Boolean).length}/${res.length}`);
   process.exit(res.every(Boolean) ? 0 : 1);
 })();

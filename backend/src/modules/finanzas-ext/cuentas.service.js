@@ -23,20 +23,26 @@ function diasEntre(desdeIso, hastaIso) {
   return Math.round((Date.parse(`${hastaIso}T12:00:00Z`) - Date.parse(`${String(desdeIso).slice(0, 10)}T12:00:00Z`)) / 86400000);
 }
 
+// Planes de cuotas sin presupuesto (ortodoncia): el plan es el cargo. Misma regla que la vista dova_cuenta.
+const SQL_PLANES = `SELECT d.ref AS id, d.paciente_id, d.fecha, d.debe AS total, EXISTS (SELECT 1 FROM orto_casos o WHERE o.plan_pago_id=d.ref) AS orto, pp.estado='cancelado' AS cancelado
+  FROM dova_cuenta d JOIN planes_pago pp ON pp.id=d.ref WHERE d.clinica_id=$1 AND d.paciente_id = ANY($2::int[]) AND d.tipo='plan' AND d.debe > 0`;
+
 async function movimientos(clinicaId, pacienteId) {
-  const [pres, pagos, ajustes] = await Promise.all([
+  const [pres, pagos, ajustes, planes] = await Promise.all([
     query("SELECT id, fecha, total, observaciones FROM presupuestos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='aceptado'", [clinicaId, pacienteId]),
     query("SELECT id, fecha, monto, metodo, concepto FROM pagos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='pagado'", [clinicaId, pacienteId]),
     query('SELECT a.*, u.nombre AS usuario_nombre FROM ajustes_cuenta a LEFT JOIN usuarios u ON u.id=a.usuario_id WHERE a.clinica_id=$1 AND a.paciente_id=$2 AND NOT a.anulado', [clinicaId, pacienteId]),
+    query(SQL_PLANES, [clinicaId, [Number(pacienteId)]]),
   ]);
-  return armarMovimientos(pres.rows, pagos.rows, ajustes.rows, await formas.nombres(clinicaId));
+  return armarMovimientos(pres.rows, pagos.rows, ajustes.rows, await formas.nombres(clinicaId), planes.rows);
 }
 
 // Un solo formateador: crear uno por fila es lo más lento de todo el cálculo.
 const FECHA_PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' });
 const fechaDe = (f) => (f instanceof Date ? FECHA_PY.format(f) : String(f).slice(0, 10));
-function armarMovimientos(pres, pagos, ajustes, metodos = {}) {
+function armarMovimientos(pres, pagos, ajustes, metodos = {}, planes = []) {
   const lista = [
+    ...planes.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'plan', referenciaId: p.id, concepto: `${p.orto ? 'Ortodoncia' : 'Plan de cuotas'} (plan N.º ${p.id})${p.cancelado ? ', anulado: lo que se cobró' : ''}`, debe: Number(p.total), haber: 0 })),
     ...pres.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'presupuesto', referenciaId: p.id, concepto: `Presupuesto N.º ${p.id}`, debe: Number(p.total), haber: 0 })),
     ...pagos.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'pago', referenciaId: p.id, concepto: `Pago: ${formas.nombre(metodos, p.metodo).replace(/^[A-ZÁÉÍÓÚ](?=[a-z])/, (l) => l.toLowerCase())}${p.concepto ? ' — ' + p.concepto : ''}`, debe: 0, haber: Number(p.monto) })),
     ...ajustes.map((a) => ({
@@ -52,7 +58,7 @@ function armarMovimientos(pres, pagos, ajustes, metodos = {}) {
 const r2 = (n) => Math.round(n * 100) / 100;
 
 /* Calendario de vencimientos de los presupuestos financiados del paciente:
-   { [presupuestoId]: [{ fecha, monto, concepto }] }. Lo que el plan no cubre del presupuesto
+   { [presupuestoId o 'plan'+id]: [{ fecha, monto, concepto }] }. Lo que el plan no cubre del presupuesto
    vence el día del presupuesto (no se agrega acá). */
 async function calendarioPlanes(clinicaId, pacienteId) {
   return (await calendarios(clinicaId, pacienteId))[Number(pacienteId)] || {};
@@ -62,12 +68,12 @@ async function calendarios(clinicaId, pacienteId = null) {
   const r = await query(`SELECT pp.id, pp.paciente_id, pp.presupuesto_id, pp.entrega, pp.creado_en,
       COALESCE(json_agg(json_build_object('v', c.vencimiento::text, 'm', c.monto, 'n', c.numero) ORDER BY c.numero) FILTER (WHERE c.id IS NOT NULL), '[]') AS cuotas
     FROM planes_pago pp LEFT JOIN cuotas c ON c.plan_pago_id=pp.id
-    WHERE pp.clinica_id=$1 AND ($2::int IS NULL OR pp.paciente_id=$2) AND pp.presupuesto_id IS NOT NULL AND pp.estado NOT IN ('cancelado','cancelada','anulado')
+    WHERE pp.clinica_id=$1 AND ($2::int IS NULL OR pp.paciente_id=$2) AND pp.estado NOT IN ('cancelado','cancelada','anulado')
     GROUP BY pp.id`, [clinicaId, pacienteId === null ? null : Number(pacienteId)]);
   const todos = {};
   for (const p of r.rows) {
     const cal = (todos[p.paciente_id] = todos[p.paciente_id] || {});
-    const l = (cal[p.presupuesto_id] = cal[p.presupuesto_id] || []);
+    const k = p.presupuesto_id || `plan${p.id}`; const l = (cal[k] = cal[k] || []);
     if (Number(p.entrega) > 0) l.push({ fecha: fechaDe(p.creado_en), monto: Number(p.entrega), concepto: `Entrega del plan #${p.id}` });
     for (const c of p.cuotas) l.push({ fecha: c.v, monto: Number(c.m), concepto: `Cuota ${c.n} del plan #${p.id}` });
   }
@@ -80,7 +86,7 @@ async function calendarios(clinicaId, pacienteId = null) {
 function antiguedad(lista, hoy = hoyIso(), calendario = {}) {
   const deudas = [];
   for (const m of lista.filter((x) => x.debe > 0)) {
-    const plan = m.tipo === 'presupuesto' ? calendario[m.referenciaId] : null;
+    const plan = m.tipo === 'presupuesto' ? calendario[m.referenciaId] : m.tipo === 'plan' ? calendario[`plan${m.referenciaId}`] : null;
     if (plan && plan.length) {
       let resto = m.debe;
       for (const c of plan) { const usa = Math.min(c.monto, resto); if (usa > 0) deudas.push({ fecha: c.fecha, pendiente: usa }); resto = r2(resto - usa); }
@@ -127,27 +133,23 @@ async function cuentaCorriente(clinicaId, pacienteId) {
 // (un saldo por paciente) y después se traen de una vez los movimientos solo de esos.
 async function reporteAntiguedad(clinicaId) {
   const pacs = await query(
-    `WITH mov AS (
-        SELECT paciente_id, total AS m FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado'
-        UNION ALL SELECT paciente_id, -monto FROM pagos WHERE clinica_id=$1 AND estado='pagado'
-        UNION ALL SELECT paciente_id, CASE WHEN tipo = ANY($2::text[]) THEN monto WHEN tipo = ANY($3::text[]) THEN -monto ELSE 0 END
-          FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado),
-      s AS (SELECT paciente_id FROM mov GROUP BY paciente_id HAVING sum(m) > 0)
-     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 AND ($4::int[] IS NULL OR dova_sede_paciente(p.id) = ANY($4)) ORDER BY p.id`,
-    [clinicaId, AJUSTES_DEBITO, AJUSTES_CREDITO, require('../../utils/sede').filtro()]);
+    `WITH s AS (SELECT paciente_id FROM dova_cuenta WHERE clinica_id=$1 GROUP BY paciente_id HAVING sum(debe-haber) > 0)
+     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 AND ($2::int[] IS NULL OR dova_sede_paciente(p.id) = ANY($2)) ORDER BY p.id`,
+    [clinicaId, require('../../utils/sede').filtro()]);
   const ids = pacs.rows.map((p) => p.id);
-  const [pres, pagos, ajustes] = ids.length ? await Promise.all([
+  const [pres, pagos, ajustes, planes] = ids.length ? await Promise.all([
     query("SELECT id, paciente_id, fecha, total FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),
     query("SELECT id, paciente_id, fecha, monto, metodo FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),
     query('SELECT id, paciente_id, fecha, tipo, monto, motivo FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado AND paciente_id = ANY($2::int[])', [clinicaId, ids]),
-  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }];
+    query(SQL_PLANES, [clinicaId, ids]),
+  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }];
   const porPaciente = (filas) => { const m = new Map(); for (const f of filas) { const l = m.get(f.paciente_id); if (l) l.push(f); else m.set(f.paciente_id, [f]); } return m; };
-  const [mPres, mPagos, mAjustes] = [pres, pagos, ajustes].map((r) => porPaciente(r.rows));
+  const [mPres, mPagos, mAjustes, mPlanes] = [pres, pagos, ajustes, planes].map((r) => porPaciente(r.rows));
   const filas = [];
   const cals = await calendarios(clinicaId);
   const totales = { saldo: 0, vencido: 0, aVencer: 0, conDeudaVencida: 0, '0_30': 0, '31_60': 0, '61_90': 0, '90_mas': 0 };
   for (const p of pacs.rows) {
-    const lista = armarMovimientos(mPres.get(p.id) || [], mPagos.get(p.id) || [], mAjustes.get(p.id) || []);
+    const lista = armarMovimientos(mPres.get(p.id) || [], mPagos.get(p.id) || [], mAjustes.get(p.id) || [], {}, mPlanes.get(p.id) || []);
     const saldo = lista.length ? lista[lista.length - 1].saldo : 0;
     if (saldo <= 0) continue;
     const { tramos, vencido, aVencer, proximoVencimiento } = antiguedad(lista, hoyIso(), cals[p.id] || {});

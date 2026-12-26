@@ -11,5 +11,6 @@ router.use(authMiddleware, resolverClinicaMiddleware);
 router.get('/panel', requirePermiso('ortodoncia.view', 'ortodoncia.manage'), h((req) => s.panel(req.clinicaId)));
 router.get('/casos/:id/cuotas', requirePermiso('ortodoncia.view', 'ortodoncia.manage'), h((req) => s.cuotasDelCaso(req.clinicaId, req.params.id)));
 router.post('/casos/:id/cuotas', requirePermiso('ortodoncia.manage'), h((req) => s.generarCuotas(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
+router.put('/casos/:id/presupuesto', requirePermiso('ortodoncia.manage'), h((req) => s.unirPresupuesto(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
 
 module.exports = router;

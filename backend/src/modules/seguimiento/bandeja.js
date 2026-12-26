@@ -59,9 +59,7 @@ const DETECCIONES = {
       COALESCE(cv.desde, s.ultimo_pago::date, s.desde_pres), GREATEST(COALESCE(cv.monto,0), s.saldo)
     FROM pacientes p
     JOIN (SELECT paciente_id, sum(m) AS saldo, max(pago) AS ultimo_pago, min(debe_desde) AS desde_pres FROM (
-        SELECT paciente_id, total AS m, NULL::timestamptz AS pago, fecha AS debe_desde FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado'
-        UNION ALL SELECT paciente_id, -monto, fecha, NULL FROM pagos WHERE clinica_id=$1 AND estado='pagado'
-        UNION ALL SELECT paciente_id, CASE WHEN tipo IN ('recargo','atencion') THEN monto ELSE -monto END, NULL, CASE WHEN tipo IN ('recargo','atencion') THEN fecha END FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado
+        SELECT paciente_id, debe - haber AS m, CASE WHEN tipo='pago' THEN fecha END AS pago, CASE WHEN debe > 0 THEN fecha END AS debe_desde FROM dova_cuenta WHERE clinica_id=$1
         UNION ALL SELECT paciente_id, 0, NULL, NULL FROM planes_pago WHERE clinica_id=$1
       ) x GROUP BY paciente_id) s ON s.paciente_id=p.id
     LEFT JOIN (SELECT pp.paciente_id, count(*) n, SUM(c.monto) monto, min(c.vencimiento) desde FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id

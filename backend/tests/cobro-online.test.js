@@ -105,7 +105,7 @@ const hashDe = (url) => decodeURIComponent(url.split('/').pop());
     pedidos[hB].pagado = true; pedidos[hB].monto = 250000;
     await aviso(hB);
     const coB = await q1('SELECT estado, ultimo_error FROM cobros_online WHERE hash_proveedor=$1', [hB]);
-    P('monto distinto: queda para revisar y la cuota sigue pendiente', coB.estado === 'revisar' && /250000/.test(coB.ultimo_error) && (await q1('SELECT estado FROM cuotas WHERE id=$1', [cuB])).estado !== 'pagada', coB);
+    P('monto distinto: queda para revisar y la cuota sigue pendiente', coB.estado === 'revisar' && /250\.000/.test(coB.ultimo_error) && (await q1('SELECT estado FROM cuotas WHERE id=$1', [cuB])).estado !== 'pagada', coB);
 
     // 5) Cuota ya pagada a mano cuando llega el pago online → revisar
     const cai = await pac('Cai'); const cuC = await cuota(cai); const tC = await enlace(cai);
@@ -151,7 +151,7 @@ const hashDe = (url) => decodeURIComponent(url.split('/').pop());
     P('pasarela caída: error claro y no queda un cobro abierto', caida.s === 502 && !(await q1("SELECT 1 FROM cobros_online WHERE cuota_id=$1 AND estado='creado'", [cuF])), caida);
   } catch (e) { P('error inesperado', false, e.stack || e.message); }
   finally {
-    await db.query("UPDATE clinicas SET cobro_online_activo=false, modulos_quitar='{}' WHERE id=1");
+    await db.query("UPDATE clinicas SET cobro_online_activo=false, modulos_quitar='{}' WHERE id=1"); await new Promise((r) => setTimeout(r, 16000)); /* el servidor guarda los permisos 15 s: no dejarle un 403 a la prueba que sigue */
     await db.end(); mock.close();
   }
   console.log(`\n${res.filter(Boolean).length}/${res.length}`);

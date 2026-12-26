@@ -102,7 +102,7 @@ async function confirmar(cobroId) {
     if (x.estado === 'pagado') return x;
     if (r.pagado) {
       if (r.monto !== Number(x.monto)) {
-        await query("UPDATE cobros_online SET estado='revisar', ultimo_error=$2, actualizado_en=now() WHERE id=$1", [x.id, `La pasarela cobró Gs. ${r.monto} y la cuota era de Gs. ${Number(x.monto)}`]);
+        await query("UPDATE cobros_online SET estado='revisar', ultimo_error=$2, actualizado_en=now() WHERE id=$1", [x.id, `La pasarela cobró Gs. ${Number(r.monto).toLocaleString('es-PY')} y la cuota era de Gs. ${Number(x.monto).toLocaleString('es-PY')}`]);
         await avisarClinica(x.clinica_id, 'Un cobro online no coincide con la cuota', `La pasarela cobró un monto distinto al de la cuota. Revisalo en Finanzas → Cobro online.`, x.id);
         return (await query('SELECT * FROM cobros_online WHERE id=$1', [x.id])).rows[0];
       }

@@ -326,11 +326,9 @@ async function cuenta(pt) {
     return { sinVerificar: true, resumen: { pendiente: 0, cuotasVencidas: 0, enRevision: 0 }, presupuestos: [], cuotas: [], pagos: [], facturas: [], enviados: [], pagosActivos: false, datosPago: null };
   }
   const fac = require('../facturacion/facturacion.service');
-  const [press, cuotas, pagos, facturas, enviados] = await Promise.all([
+  const [press, deuda, pagos, facturas, enviados] = await Promise.all([
     query("SELECT id, fecha::text AS fecha, total, estado FROM presupuestos WHERE clinica_id=$1 AND paciente_id=$2 AND estado IN ('aceptado','enviado') ORDER BY fecha DESC", [pt.clinicaId, pt.pacienteId]),
-    query(`SELECT c.id, c.numero, c.monto, c.vencimiento::text AS vencimiento, c.estado, pp.id AS plan_id, pp.cantidad_cuotas
-             FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
-            WHERE pp.clinica_id=$1 AND pp.paciente_id=$2 AND pp.estado <> 'cancelado' AND c.estado <> 'pagada' ORDER BY c.vencimiento`, [pt.clinicaId, pt.pacienteId]),
+    require('../finanzas-ext/por-pagar').porPagar(pt.clinicaId, pt.pacienteId),
     query(`SELECT p.id, p.fecha, p.monto, p.metodo, p.concepto, f.id AS factura_id, f.numero_completo AS factura_numero
              FROM pagos p LEFT JOIN factura_pagos fp ON fp.pago_id=p.id AND fp.activo LEFT JOIN facturas f ON f.id=fp.factura_id AND f.estado<>'anulada'
             WHERE p.clinica_id=$1 AND p.paciente_id=$2 AND p.estado='pagado' ORDER BY p.fecha DESC LIMIT 40`, [pt.clinicaId, pt.pacienteId]),
@@ -338,23 +336,18 @@ async function cuenta(pt) {
     query('SELECT id, monto, metodo, referencia, estado, motivo_rechazo, creado_en, cuota_id, presupuesto_id FROM web_pagos WHERE paciente_id=$1 ORDER BY id DESC LIMIT 20', [pt.pacienteId]),
   ]);
   const presupuestos = [];
-  // Los presupuestos financiados en cuotas se pagan por cuota (no se ofrecen dos veces).
-  const conPlan = new Set((await query("SELECT presupuesto_id FROM planes_pago WHERE clinica_id=$1 AND paciente_id=$2 AND estado <> 'cancelado' AND presupuesto_id IS NOT NULL", [pt.clinicaId, pt.pacienteId])).rows.map((x) => x.presupuesto_id));
-  for (const p of press.rows) { const r = await fac.resumenPresupuesto(pt.clinicaId, p.id); presupuestos.push({ id: p.id, fecha: p.fecha, estado: p.estado, total: r.total, pagado: r.pagado, pendiente: r.pendiente, enCuotas: conPlan.has(p.id) }); }
+  // De los que están en cuotas se ofrece solo lo que el plan no cubre (la entrega).
+  const falta = new Map(deuda.presupuestos.map((p) => [p.id, p]));
+  for (const p of press.rows) { const r = await fac.resumenPresupuesto(pt.clinicaId, p.id); const d = falta.get(p.id); presupuestos.push({ id: p.id, fecha: p.fecha, estado: p.estado, total: r.total, pagado: r.pagado, pendiente: p.estado === 'aceptado' ? (d ? d.pendiente : 0) : r.pendiente, enCuotas: !!(d && d.en_cuotas) }); }
   const hoy = hoyIso();
   const enRevision = enviados.rows.filter((x) => x.estado === 'pendiente').reduce((s, x) => s + Number(x.monto), 0);
-  // Atenciones cargadas al atender (trabajos fuera de un presupuesto).
-  const atenc = await require('../finanzas-ext/cargo-atencion').atencionesPendientes(pt.clinicaId, pt.pacienteId);
-  const pendienteAtenciones = atenc.pendiente;
-  // "Te queda por pagar" = lo mismo que lista la pestaña Pagos: cuotas sin pagar + presupuestos aceptados
-  // que no están en cuotas + atenciones.
-  const pendienteCuotas = cuotas.rows.reduce((acc, c) => acc + Number(c.monto), 0);
-  const pendienteSueltos = presupuestos.filter((p) => p.estado === 'aceptado' && !p.enCuotas).reduce((acc, p) => acc + p.pendiente, 0);
+  // Atenciones, recargos y entregas sin presupuesto.
+  const atenc = deuda.aCuenta; const cuotas = deuda.cuotas;
   return {
-    resumen: { pendiente: Math.round(pendienteCuotas + pendienteSueltos + pendienteAtenciones), cuotasVencidas: cuotas.rows.filter((c) => c.vencimiento < hoy).length, enRevision },
-    atenciones: { pendiente: atenc.pendiente, enRevision: atenc.enRevision, lista: atenc.lista.slice(0, 20).map((x) => ({ fecha: x.fecha, detalle: x.detalle, monto: x.monto })) },
+    resumen: { pendiente: deuda.debe, aFavor: deuda.aFavor, cuotasVencidas: cuotas.filter((c) => c.vencimiento < hoy).length, enRevision },
+    atenciones: { pendiente: atenc.pendiente, enRevision: atenc.enRevision, lista: atenc.lista.slice(0, 20).map((x) => ({ tipo: x.tipo, fecha: x.fecha, detalle: x.detalle, monto: x.monto })) },
     presupuestos,
-    cuotas: cuotas.rows.map((c) => ({ ...c, monto: Number(c.monto), vencida: c.vencimiento < hoy })),
+    cuotas: cuotas.map((c) => ({ ...c, monto: Number(c.monto), vencida: c.vencimiento < hoy })),
     pagos: pagos.rows.map((p) => ({ ...p, monto: Number(p.monto) })),
     facturas: facturas.rows.map((f) => ({ ...f, total: Number(f.total) })),
     enviados: enviados.rows.map((x) => ({ ...x, monto: Number(x.monto) })),

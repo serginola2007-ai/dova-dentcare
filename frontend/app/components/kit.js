@@ -30,7 +30,7 @@ const DovaExt = (() => {
     odontopediatria: 'Odontopediatría', radiologia: 'Radiología', panoramica: 'Panorámica', tomografia: 'Tomografía', electronico: 'Electrónico',
   };
   const etiqueta = (s) => ETIQ[s] || String(s ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-  const fmtFechaHora = (f) => (f ? new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+  const fmtFechaHora = (f) => (f ? new Date(f).toLocaleString('es-PY', { timeZone: 'America/Asuncion', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : '-');
   const cargando = '<div class="dova-cargando">Cargando…</div>';
 
   // ---------------- Formularios declarativos ----------------

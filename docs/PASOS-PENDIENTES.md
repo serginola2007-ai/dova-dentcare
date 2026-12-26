@@ -2,6 +2,22 @@
 
 Lo que se pudo hacer desde el código ya está hecho. Esto necesita tus accesos, tu tarjeta o una firma. En orden de urgencia.
 
+## 0. DOVA caído por la base de datos — URGENTE (26/12/2026)
+
+El 26/12 a las 19 h, `https://dova.onrender.com/api/health/completo` respondía `"base":"sin respuesta"` y los despliegues nuevos fallaban. El código está bien: la misma versión se instala y arranca en una base nueva. Lo más probable es que haya vencido la base gratuita. Hay unos 14 días antes de que Render la borre.
+
+**Si `dova-db` todavía aparece en Render (lo esperable):**
+1. Render → `dova-db` → **Change instance type** → **Basic-256mb**. No se pierden datos.
+2. Cuando diga *Available*: servicio `dova` → **Manual Deploy → Deploy latest commit**.
+3. Abrir `https://dova.onrender.com/api/health/completo`: tiene que decir `"ok":true`.
+4. Seguir enseguida con las copias (punto 1).
+
+**Si ya no aparece:**
+1. Render → **New → Postgres**, nombre `dova-db`, misma región que el servicio, plan Basic-256mb.
+2. Servicio `dova` → **Environment** → `DATABASE_URL` = la **Internal Database URL** de la base nueva.
+3. **Manual Deploy**. Las tablas, los roles y el usuario `admin` se crean solos; la clave temporal sale en el registro del despliegue (buscar `seed`).
+4. Los datos anteriores vuelven solo si había una copia: `docs/COPIAS.md`.
+
 ## 1. Copias de seguridad — HOY (5 minutos)
 
 Hoy **no se está haciendo ninguna copia**: faltan dos secretos en GitHub. Desde esta versión, la corrida diaria sale en rojo y GitHub te manda un correo hasta que se configure.

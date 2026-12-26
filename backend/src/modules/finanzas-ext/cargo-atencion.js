@@ -104,7 +104,8 @@ async function acompanarTurno(clinicaId, turnoId) {
   await query("UPDATE ajustes_cuenta a SET fecha=t.fecha, odontologo_id=t.odontologo_id FROM turnos t WHERE t.id=a.turno_id AND a.clinica_id=$1 AND a.turno_id=$2 AND a.tipo='atencion' AND NOT a.anulado", [clinicaId, Number(turnoId)]);
 }
 
-/** Lo que el paciente debe de atenciones. Se pagan con pagos "a cuenta" (sin cuota ni presupuesto)
+/** Lo que el paciente debe fuera de presupuestos y cuotas: atenciones, recargos (también el saldo anterior) y la entrega de un
+ *  plan sin presupuesto (ortodoncia). Se pagan con pagos "a cuenta" (sin cuota ni presupuesto)
  *  y las reducen los descuentos/bonificaciones de la cuenta. Fuente única para portal, Mi pago y avisos de cobro.
  *  Devuelve { pendiente, lista, ultimaId, ultimaFecha, enRevision }. */
 async function atencionesPendientes(clinicaId, pacienteId) {
@@ -116,7 +117,10 @@ async function atencionesPendientesDe(clinicaId, pacienteIds) {
   const ids = pacienteIds.map(Number); const salida = new Map();
   if (!ids.length) return salida;
   const [at, cre, rev] = await Promise.all([
-    query("SELECT id, paciente_id, fecha::text AS fecha, motivo, monto FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND tipo='atencion' AND NOT anulado ORDER BY fecha DESC, id DESC", [clinicaId, ids]),
+    query(`SELECT id, paciente_id, fecha::text AS fecha, motivo, monto, tipo FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND tipo IN ('atencion','recargo') AND NOT anulado
+      UNION ALL SELECT NULL, pp.paciente_id, (pp.creado_en AT TIME ZONE 'America/Asuncion')::date::text, CASE WHEN EXISTS (SELECT 1 FROM orto_casos o WHERE o.plan_pago_id=pp.id) THEN 'Entrega de la ortodoncia' ELSE 'Entrega del plan de cuotas' END, pp.entrega, 'entrega'
+        FROM planes_pago pp WHERE pp.clinica_id=$1 AND pp.paciente_id = ANY($2::int[]) AND pp.presupuesto_id IS NULL AND pp.estado<>'cancelado' AND pp.entrega > 0
+      ORDER BY 3 DESC, 1 DESC NULLS LAST`, [clinicaId, ids]),
     query(`SELECT paciente_id, sum(m) AS a_cuenta FROM (
         SELECT paciente_id, monto AS m FROM pagos WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND estado='pagado' AND cuota_id IS NULL AND presupuesto_id IS NULL
         UNION ALL SELECT paciente_id, monto FROM ajustes_cuenta WHERE clinica_id=$1 AND paciente_id = ANY($2::int[]) AND NOT anulado AND tipo NOT IN ('recargo','atencion')) x GROUP BY paciente_id`, [clinicaId, ids]),
@@ -131,8 +135,9 @@ async function atencionesPendientesDe(clinicaId, pacienteIds) {
     if (!pendiente) continue;
     // Las que siguen impagas: se cubren primero las más viejas.
     let resto = pendiente; const lista = [];
-    for (const x of filas) { if (resto <= 0) break; lista.push({ id: x.id, fecha: x.fecha, detalle: x.motivo, monto: Math.min(Number(x.monto), resto) }); resto -= Number(x.monto); }
-    salida.set(pid, { pendiente, lista, ultimaId: filas[0].id, ultimaFecha: filas[0].fecha, enRevision: revision.has(pid) });
+    for (const x of filas) { if (resto <= 0) break; lista.push({ id: x.id, tipo: x.tipo, fecha: x.fecha, detalle: x.motivo, monto: Math.min(Number(x.monto), resto) }); resto -= Number(x.monto); }
+    const ultima = filas.find((x) => x.tipo === 'atencion') || {}; // el aviso de cobro cuelga de la atención más nueva
+    salida.set(pid, { pendiente, lista, ultimaId: ultima.id || null, ultimaFecha: ultima.fecha || null, enRevision: revision.has(pid) });
   }
   return salida;
 }

@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0092 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0093 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -408,3 +408,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - PDF nuevo: siempre con `utils/documento.js` (`crear` → `paciente`, `seccion`, `campo`, `tabla`, `totales`, `firmas`, `fin`) y su caso en `tests/documentos.test.js` (necesita poppler). Escribir en el margen de abajo sin poner `margins.bottom = 0` agrega hojas en blanco.
 - Estados con `documento.estado()`, formas de pago con `utils/metodos.js`, porcentajes con `X.fmtPct`. Después de tocar pantallas, correr `tests/ui-textos.js`: tiene que dar 0.
 - `pagos.resumenPaciente` devuelve `saldoPendiente` y `saldoAFavor` (no hay `saldo`).
+
+## Cuenta del paciente (0093, 26/12/2026)
+- Todo saldo sale de `dova_cuenta` (`sum(debe-haber)`), nunca de sumar tablas a mano. Un cargo nuevo se agrega en la vista (migración nueva) y en `cuentas.armarMovimientos`.
+- Lo que el paciente ve para pagar sale de `finanzas-ext/por-pagar.js`. La suma tiene que dar el saldo de la ficha: lo controla `tests/cuenta-unica.test.js`.
+- Un plan de cuotas sin presupuesto es un cargo por sí mismo; con presupuesto, solo un calendario.
+- Quien recorre el esquema (exportar, privacidad) mira solo tablas (`table_type='BASE TABLE'`): `dova_cuenta` es una vista y no tiene `id`.

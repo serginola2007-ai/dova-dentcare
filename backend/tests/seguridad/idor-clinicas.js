@@ -10,7 +10,7 @@ const PAC = Number(process.argv[2]);
   const tok = (await (await fetch(`${B}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'adminb', password: 'Clave1234!', clinicaSlug: 'clinica-b' }) })).json()).accessToken;
   if (!tok) throw new Error('no login adminb');
   // IDs del marcador en todas las tablas que tienen paciente_id
-  const tablas = (await db.query("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='paciente_id' AND table_name NOT IN ('auditoria')")).rows.map((r) => r.table_name);
+  const tablas = (await db.query("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='paciente_id' AND table_name NOT IN ('auditoria') AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')")).rows.map((r) => r.table_name);
   const ids = new Set([PAC]); const snap = {};
   for (const t of tablas) {
     const rows = (await db.query(`SELECT * FROM ${t} WHERE paciente_id=$1`, [PAC])).rows;

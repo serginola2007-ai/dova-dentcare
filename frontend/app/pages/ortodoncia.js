@@ -48,16 +48,21 @@ const DovaOrtodoncia = (() => {
       let d;
       try { d = await DOVA.get(`/ortodoncia/casos/${casoId}/cuotas`); } catch (e) { cont.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; return; }
       const resumen = `<p>Honorario: <strong>${fmtGs(d.honorario)}</strong> · Entrega inicial: <strong>${fmtGs(d.entrega)}</strong>${d.cuotaMensual ? ` · Cuota mensual: <strong>${fmtGs(d.cuotaMensual)}</strong>` : ''}</p>`;
+      const opciones = (d.presupuestos || []).map((p) => `<option value="${p.id}" ${p.deOrtodoncia ? 'selected' : ''}>N.º ${p.id} del ${X.fmtFecha(p.fecha)}, ${fmtGs(p.total)}</option>`).join('');
       if (d.tienePlan) {
+        const unir = puede('ortodoncia.manage') ? (d.presupuestos || []).filter((p) => p.deOrtodoncia) : [];
         cont.innerHTML = `${resumen}<table class="dova-tabla"><thead><tr><th>N°</th><th>Vence</th><th>Monto</th><th>Estado</th></tr></thead><tbody>
           ${d.cuotas.map((q) => `<tr><td>${q.numero}</td><td>${esc(X.fmtFecha(q.vencimiento))}</td><td>${fmtGs(q.monto)}</td><td>${q.estado === 'pagada' ? X.badge('Pagada', 'ok') : (q.vencida ? X.badge('Vencida', 'critica') : X.badge('Pendiente', 'info'))}</td></tr>`).join('')}</tbody></table>
-          <p class="dova-nota">La entrega inicial se registra como un cobro normal en la ficha del paciente. Las cuotas se cobran como siempre (caja, Mi pago, cobro online).</p>
+          ${unir.map((p) => `<div class="dova-aviso"><p>El presupuesto N.º ${p.id} (${fmtGs(p.total)}), ya aceptado, también incluye ortodoncia. Si es este mismo tratamiento, unilos: si no, el paciente figura debiendo los dos.</p><p><button type="button" class="dova-btn-secundario" data-unir="${p.id}">Es el mismo: unir</button></p></div>`).join('')}
+          <p class="dova-nota">${d.presupuestoId ? `Son las cuotas del presupuesto N.º ${d.presupuestoId}. ` : ''}La entrega inicial se registra como un cobro normal en la ficha del paciente. Las cuotas se cobran como siempre (caja, Mi pago, cobro online).</p>
           <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cerrar</button></div>`;
+        cont.querySelectorAll('[data-unir]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await DOVA.put(`/ortodoncia/casos/${casoId}/presupuesto`, { presupuestoId: Number(b.dataset.unir) }); toast('Listo: es una sola deuda', 'ok'); if (alCambiar) alCambiar(); await pintar(); } catch (ex) { toast(ex.message, 'error'); b.disabled = false; } }));
       } else if (puede('ortodoncia.manage')) {
         cont.innerHTML = `${resumen}
           ${d.honorario > d.entrega ? `<form class="dova-ext-modal-form"><div class="dova-ext-form-grid">
             <div class="dova-ext-campo"><label for="oc-cant">Cantidad de cuotas mensuales</label><input id="oc-cant" type="number" min="1" max="60" step="1" value="${d.cuotaMensual ? Math.ceil((d.honorario - d.entrega) / d.cuotaMensual) : ''}" required /></div>
-            <div class="dova-ext-campo"><label for="oc-ini">Fecha de inicio (la primera vence un mes después)</label><input id="oc-ini" type="date" value="${X.hoy()}" /></div></div>
+            <div class="dova-ext-campo"><label for="oc-ini">Fecha de inicio (la primera vence un mes después)</label><input id="oc-ini" type="date" value="${X.hoy()}" /></div>
+            ${opciones ? `<div class="dova-ext-campo dova-ext-campo-completo"><label for="oc-pres">¿El honorario ya está en un presupuesto aceptado?</label><select id="oc-pres"><option value="">No, cargarlo aparte en la cuenta</option>${opciones}</select></div>` : ''}</div>
             <p class="dova-nota">Saldo a financiar: <strong>${fmtGs(d.honorario - d.entrega)}</strong>. La última cuota absorbe el redondeo.</p>
             <p class="dova-error-text" data-error hidden></p>
             <div class="dova-modal-actions"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button type="submit" class="dova-btn-primary">Generar cuotas</button></div></form>`
@@ -66,7 +71,7 @@ const DovaOrtodoncia = (() => {
         if (form) form.addEventListener('submit', async (e) => {
           e.preventDefault(); const err = form.querySelector('[data-error]'); err.hidden = true;
           try {
-            await DOVA.post(`/ortodoncia/casos/${casoId}/cuotas`, { cantidad: Number(form.querySelector('#oc-cant').value), primerVencimiento: form.querySelector('#oc-ini').value });
+            await DOVA.post(`/ortodoncia/casos/${casoId}/cuotas`, { cantidad: Number(form.querySelector('#oc-cant').value), primerVencimiento: form.querySelector('#oc-ini').value, presupuestoId: form.querySelector('#oc-pres') ? Number(form.querySelector('#oc-pres').value) || undefined : undefined });
             toast('Cuotas generadas', 'ok'); if (alCambiar) alCambiar(); await pintar();
           } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         });
