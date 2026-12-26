@@ -21,7 +21,7 @@
       <form data-p-form class="dova-precios-form">
         <div><label for="pm-cat">Tratamientos</label><select id="pm-cat" name="categoria"><option value="">Todos</option>${categorias.map((c) => `<option value="${esc(c)}">Categoría: ${esc(c)}</option>`).join('')}</select></div>
         <div><label for="pm-tipo">Ajuste</label><select id="pm-tipo" name="tipo"><option value="porcentaje">Porcentaje</option><option value="monto">Monto fijo (Gs.)</option></select></div>
-        <div><label for="pm-valor" data-p-valor-label>Cuánto (%; negativo para bajar)</label><input id="pm-valor" name="valor" type="number" step="0.01" required placeholder="Ej.: 10" /></div>
+        <div><label for="pm-valor" data-p-valor-label>Cuánto (%; negativo para bajar)</label><input id="pm-valor" name="valor" data-monto="mixto" type="number" step="0.01" required placeholder="Ej.: 10" /></div>
         <div><label for="pm-red">Redondeo</label><select id="pm-red" name="redondeo">${REDONDEOS.map(([v, t]) => `<option value="${v}" ${v === 1000 ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div><label for="pm-cuando">Cuándo</label><select id="pm-cuando" name="cuando"><option value="ahora">Ahora</option><option value="fecha">Desde una fecha</option></select></div>
         <div data-p-fecha hidden><label for="pm-fecha">Fecha</label><input id="pm-fecha" name="aplicarEl" type="date" min="${hoy()}" /></div>

@@ -178,7 +178,7 @@ const DovaFichaOperativa = (() => {
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><select data-t><option value="">— Otro (escribir) —</option>${trats.filter((t) => t.activo !== false).map((t) => `<option value="${t.id}" data-p="${num(t.precio)}">${esc(t.nombre)}</option>`).join('')}</select><input data-desc placeholder="Descripción" style="margin-top:4px"/></td>
         <td><input data-pieza maxlength="2" size="3" inputmode="numeric"/></td><td><input data-cant type="number" min="1" value="1" style="width:64px"/></td>
-        <td><input data-precio type="number" min="0" step="1000" value="0" style="width:120px"/></td><td data-sub>Gs. 0</td><td><button type="button" class="dova-btn-link dova-ext-peligro" data-quitar>✕</button></td>`;
+        <td><input data-precio data-monto type="number" min="0" step="1" value="0" style="width:120px"/></td><td data-sub>Gs. 0</td><td><button type="button" class="dova-btn-link dova-ext-peligro" data-quitar>✕</button></td>`;
       tbody.appendChild(tr);
       const sel = tr.querySelector('[data-t]');
       sel.addEventListener('change', () => {

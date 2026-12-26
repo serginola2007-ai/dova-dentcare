@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Montos escritos con puntos (26/12/2026)
+- **Grave, corregido:** escribir «150.000» en un cobro, un gasto, un presupuesto o cualquier importe guardaba **Gs. 150**, sin avisar. Ahora los puntos de miles se aceptan, escritos o pegados («Gs. 1.500.000» también), en todos los campos de plata.
+- Debajo del campo se lee el monto con puntos antes de guardar.
+- **Corregido:** abrir la caja o cargar un precio con un número que no fuera de miles redondos (12.500) daba error.
+- La rueda del mouse ya no cambia un número sin querer.
+- Prueba: `ui-montos.js` (21; también avisa si se agrega un campo de plata sin marcar).
+
 ## Fechas que se corrían un día (26/12/2026)
 - **Corregido:** en Plataforma, el fin de la prueba gratis y la fecha de los pagos se mostraban un día antes. Al guardar los datos de una clínica, su prueba **perdía un día cada vez**, y el último día ya figuraba vencida.
 - **Corregido:** la última noche del mes (después de las 21) el panel contaba un mes más de deuda y el consumo de insumos mostraba el mes siguiente.

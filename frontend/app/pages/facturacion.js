@@ -460,8 +460,8 @@ const DovaFacturacion = (() => {
       tr.innerHTML = `<td><select data-t aria-label="Tratamiento"><option value="">— Otro (escribir) —</option>${trats.filter((t) => t.activo !== false).map((t) => `<option value="${t.id}" data-p="${num(t.precio)}" ${String(it.tratamientoId) === String(t.id) ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select><input data-desc maxlength="250" placeholder="Descripción" aria-label="Descripción" value="${esc(it.descripcion || '')}"/></td>
         <td data-l="Pieza"><input data-pieza maxlength="10" size="3" aria-label="Pieza" value="${esc(it.pieza || '')}"/></td>
         <td data-l="Cantidad"><input data-cant type="number" min="1" step="1" aria-label="Cantidad" value="${it.cantidad || 1}"/></td>
-        <td data-l="Precio unit."><input data-precio type="number" min="0" step="1000" aria-label="Precio" value="${num(it.precioUnitario)}"/></td>
-        <td data-l="Descuento"><input data-descuento type="number" min="0" step="1000" aria-label="Descuento" value="${num(it.descuento)}"/></td>
+        <td data-l="Precio unit."><input data-precio data-monto type="number" min="0" step="1" aria-label="Precio" value="${num(it.precioUnitario)}"/></td>
+        <td data-l="Descuento"><input data-descuento data-monto type="number" min="0" step="1" aria-label="Descuento" value="${num(it.descuento)}"/></td>
         <td data-l="IVA"><select data-iva aria-label="IVA">${[[10, '10%'], [5, '5%'], [0, 'Exenta']].map(([v, t]) => `<option value="${v}" ${Number(it.tasaIva ?? ivaDef) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
         <td data-sub data-l="Subtotal">-</td><td><button type="button" class="dova-btn-link dova-ext-peligro" data-quitar aria-label="Quitar">✕</button></td>`;
       tr.dataset.presItem = it.presupuestoItemId || '';

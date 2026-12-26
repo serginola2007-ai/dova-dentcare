@@ -237,7 +237,7 @@ const DovaFinanzas = (() => {
       descripcion: 'Opcional. Lo que quieras descontar además: material descartable por sesión, la comisión de la tarjeta como porcentaje, o el alquiler por mes (se reparte según los minutos de cada tratamiento).',
       vacio: 'No hay otros costos cargados.', claseFila: (r) => (r.activo === false ? 'dova-op-fila-apagada' : ''),
       columnas: [{ t: 'Costo', v: (r) => esc(r.nombre) }, { t: 'Cómo se cuenta', v: (r) => TIPO[r.tipo] }, { t: 'Valor', v: (r) => (r.tipo === 'porcentaje' ? `${DovaAyudantes.fmtPct(Number(r.valor))}` : fmtGs(r.valor)) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'Todos') }, { t: 'Estado', v: (r) => (r.activo === false ? badge('Quitado', 'critica') : badge('Activo', 'ok')) }],
-      campos: [{ k: 'nombre', label: 'Nombre', req: true, max: 120 }, { k: 'tipo', label: 'Cómo se cuenta', tipo: 'select', req: true, opciones: Object.entries(TIPO) }, { k: 'valor', label: 'Valor (Gs. o %)', tipo: 'numero', req: true, min: 0 }, { k: 'tratamientoId', label: 'Tratamiento (vacío = todos)', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
+      campos: [{ k: 'nombre', label: 'Nombre', req: true, max: 120 }, { k: 'tipo', label: 'Cómo se cuenta', tipo: 'select', req: true, opciones: Object.entries(TIPO) }, { k: 'valor', label: 'Valor (Gs. o %)', tipo: 'numero', mixto: true, req: true, min: 0 }, { k: 'tratamientoId', label: 'Tratamiento (vacío = todos)', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
       alGuardar: () => { costos(); calcular().catch((x) => X.toast(x.message, 'error')); },
     });
     costos();
@@ -254,7 +254,7 @@ const DovaFinanzas = (() => {
       if (puede('metas.manage')) X.tablaCrud({
         root: c.querySelector('[data-crud]'), titulo: 'Metas del mes', endpoint: '/finanzas/metas', query: `periodo=${f.periodo.value}`, fijos: { periodo: f.periodo.value }, puedeCrear: true, puedeEditar: true, puedeBorrar: true,
         columnas: [{ t: 'Tipo', v: (m) => esc(etiqueta(m.tipo)) }, { t: 'Odontólogo', v: (m) => esc(m.odontologo_nombre || 'Toda la clínica') }, { t: 'Objetivo', v: (m) => esc(Number(m.objetivo).toLocaleString('es-PY')) }],
-        campos: [{ k: 'tipo', label: 'Tipo', tipo: 'select', req: true, opciones: OPC(['produccion', 'cobranza', 'pacientes_nuevos', 'turnos_atendidos', 'tasa_aceptacion']) }, { k: 'odontologoId', label: 'Odontólogo (vacío = clínica)', tipo: 'select', opciones: ods }, { k: 'objetivo', label: 'Objetivo', tipo: 'numero', req: true }],
+        campos: [{ k: 'tipo', label: 'Tipo', tipo: 'select', req: true, opciones: OPC(['produccion', 'cobranza', 'pacientes_nuevos', 'turnos_atendidos', 'tasa_aceptacion']) }, { k: 'odontologoId', label: 'Odontólogo (vacío = clínica)', tipo: 'select', opciones: ods }, { k: 'objetivo', label: 'Objetivo', tipo: 'numero', mixto: true, req: true }],
         alGuardar: cargar,
       });
     };

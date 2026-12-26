@@ -418,3 +418,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Fechas (26/12/2026)
 - Una columna `date` llega como texto (`config/db.js`): nunca `new Date('AAAA-MM-DD')` y después formatear en hora de Paraguay, da el día anterior. «Hoy» sale de `utils/recurso.hoyIso()`; en el front, `DovaExt.hoy()`.
 - Una prueba que cambia `clinicas` directo en la base espera 16 s al restaurar: los permisos quedan 15 s en memoria.
+
+## Campos de plata (26/12/2026)
+- Todo `<input type="number">` con un importe lleva `data-monto` (`components/montos.js`); `data-monto="mixto"` si puede ser monto o porcentaje (`mixto: true` en `modalForm`). Nunca `step="1000"`. `tests/ui-montos.js` falla si queda uno suelto.
+- El Chrome sin pantalla se cae al imprimir un PDF: una prueba que factura con «Imprimir al terminar» corta `/facturacion/<id>/pdf`.

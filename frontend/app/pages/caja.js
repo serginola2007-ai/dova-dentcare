@@ -31,7 +31,7 @@ const DovaCaja = (() => {
           <h4>La caja está cerrada</h4>
           ${e.pagosSinCaja && e.pagosSinCaja.length ? `<p class="dova-nota dova-nota-alerta">Hoy se cobraron ${e.pagosSinCaja.length} pago(s) por ${fmtGs(e.totalSinCaja)} con la caja cerrada. Al abrirla se suman automáticamente.</p>
             <ul class="dova-lista-simple">${e.pagosSinCaja.map((p) => `<li>${esc(p.paciente)} — ${fmtGs(p.monto)} (${esc(etiqueta(p.metodo))})</li>`).join('')}</ul>` : '<p class="dova-nota">Abrí la caja al empezar el día, con el efectivo que hay en el cajón.</p>'}
-          ${maneja ? `<form class="dova-ext-filtros" data-abrir><div><label>Efectivo inicial en el cajón (Gs.)</label><input type="number" name="montoInicial" min="0" step="1000" value="0" required/></div><button class="dova-btn-primary">Abrir caja</button></form>` : ''}
+          ${maneja ? `<form class="dova-ext-filtros" data-abrir><div><label>Efectivo inicial en el cajón (Gs.)</label><input type="number" name="montoInicial" data-monto min="0" step="1" value="0" required/></div><button class="dova-btn-primary">Abrir caja</button></form>` : ''}
         </div>`;
       const fa = c.querySelector('[data-abrir]');
       if (fa) fa.addEventListener('submit', async (ev) => {

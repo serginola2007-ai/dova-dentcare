@@ -221,7 +221,7 @@ const DovaInventario = (() => {
     const fila = (ini) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><select data-ins required><option value="">—</option>${lista.map((i) => `<option value="${i.id}" data-p="${num(i.precio_compra)}">${esc(i.nombre)}</option>`).join('')}</select></td>
-        <td><input data-cant type="number" min="1" value="1" style="width:80px" required/></td><td><input data-precio type="number" min="0" step="100" value="0" style="width:120px"/></td>
+        <td><input data-cant type="number" min="1" value="1" style="width:80px" required/></td><td><input data-precio data-monto type="number" min="0" step="1" value="0" style="width:120px"/></td>
         <td><input data-lote maxlength="60" style="width:100px" placeholder="opcional"/></td><td><input data-vence type="date"/></td>
         <td><button type="button" class="dova-btn-link dova-ext-peligro" data-quitar>✕</button></td>`;
       tbody.appendChild(tr);

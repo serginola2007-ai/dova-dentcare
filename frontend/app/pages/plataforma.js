@@ -474,7 +474,7 @@ const DovaPlataforma = (() => {
       <div class="dova-ext-campo"><label for="pl-nombre">Nombre de la clínica *</label><input id="pl-nombre" required maxlength="150" /></div>
       <div class="dova-ext-campo"><label for="pl-slug">Código para ingresar *</label><input id="pl-slug" required maxlength="60" pattern="[a-z0-9][a-z0-9\\-]{1,59}" placeholder="ej. sonrisa-luque" autocapitalize="none" /><span class="dova-nota">Minúsculas, números y guiones. Va en su enlace de ingreso y en la dirección de su página web. Después no se cambia.</span></div>
       <div class="dova-ext-campo"><label for="pl-plan">Plan</label><select id="pl-plan">${opcionesPlan(cat, 'esencial')}</select></div>
-      <div class="dova-ext-campo"><label for="pl-mens">Mensualidad (Gs.)</label><input id="pl-mens" type="number" min="0" step="1" value="${cat.planes[0].precio || 0}" /></div>
+      <div class="dova-ext-campo"><label for="pl-mens">Mensualidad (Gs.)</label><input id="pl-mens" data-monto type="number" min="0" step="1" value="${cat.planes[0].precio || 0}" /></div>
       <div class="dova-ext-campo"><label for="pl-prueba">Prueba sin costo</label><select id="pl-prueba"><option value="0">Sin prueba</option><option value="1">1 mes</option><option value="2" selected>2 meses</option><option value="3">3 meses</option></select><span class="dova-nota">Mientras dura, la mensualidad no se cuenta como deuda.</span></div>
       <div class="dova-ext-campo"><label for="pl-adm">Nombre de quien administra</label><input id="pl-adm" maxlength="120" placeholder="Administrador" /></div>
       <p class="dova-error-text" data-error hidden></p>
@@ -508,7 +508,7 @@ const DovaPlataforma = (() => {
     const box = X.modal(`Plan de ${c.nombre}`, `<form class="dova-ext-modal-form">
       <div class="dova-ext-form-grid">
         <div class="dova-ext-campo"><label for="pe-plan">Plan</label><select id="pe-plan">${opcionesPlan(cat, c.plan)}</select></div>
-        <div class="dova-ext-campo"><label for="pe-mens">Mensualidad (Gs.)</label><input id="pe-mens" type="number" min="0" step="1" value="${c.mensualidad}" /></div>
+        <div class="dova-ext-campo"><label for="pe-mens">Mensualidad (Gs.)</label><input id="pe-mens" data-monto type="number" min="0" step="1" value="${c.mensualidad}" /></div>
       </div>
       <p class="dova-nota">Podés darle a una clínica un módulo de un plan superior, o quitarle uno de su plan, sin cambiarle el plan.</p>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Módulo</th><th>Desde</th><th>Para esta clínica</th></tr></thead><tbody>${filas}</tbody></table></div>
@@ -665,7 +665,7 @@ const DovaPlataforma = (() => {
         <form class="dova-ext-modal-form dova-plat-pago">
           <div class="dova-ext-form-grid">
             <div class="dova-ext-campo"><label for="pg-mes">Mes que paga</label><input id="pg-mes" type="month" required value="${mesActual()}" /></div>
-            <div class="dova-ext-campo"><label for="pg-monto">Monto (Gs.)</label><input id="pg-monto" type="number" min="0" step="1" required value="${c.mensualidad || ''}" /></div>
+            <div class="dova-ext-campo"><label for="pg-monto">Monto (Gs.)</label><input id="pg-monto" data-monto type="number" min="0" step="1" required value="${c.mensualidad || ''}" /></div>
             <div class="dova-ext-campo"><label for="pg-nota">Nota</label><input id="pg-nota" maxlength="200" placeholder="Transferencia, efectivo…" /></div>
           </div>
           <p class="dova-error-text" data-error hidden></p>

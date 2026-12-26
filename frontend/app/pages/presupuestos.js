@@ -239,7 +239,7 @@ const DovaPresupuestos = (() => {
       tr.innerHTML = `<td><select data-t required aria-label="Tratamiento"><option value="">Elegí un tratamiento…</option>${activos.map((t) => `<option value="${t.id}" data-p="${num(t.precio)}">${esc(t.nombre)}</option>`).join('')}</select></td>
         <td><input data-pieza maxlength="2" size="3" inputmode="numeric" aria-label="Pieza"/></td>
         <td><input data-cant type="number" min="1" value="1" style="width:64px" aria-label="Cantidad"/></td>
-        <td><input data-precio type="number" min="0" step="1000" value="0" style="width:120px" aria-label="Precio unitario"/></td>
+        <td><input data-precio data-monto type="number" min="0" step="1" value="0" style="width:120px" aria-label="Precio unitario"/></td>
         <td data-sub class="num">Gs. 0</td><td><input data-alt type="number" min="1" max="20" style="width:56px" aria-label="Número de grupo de opciones"/></td><td><button type="button" class="dova-btn-link dova-ext-peligro" data-quitar aria-label="Quitar">Quitar</button></td>`;
       tbody.appendChild(tr);
       const sel = tr.querySelector('[data-t]');
