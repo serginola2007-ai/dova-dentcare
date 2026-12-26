@@ -108,7 +108,7 @@ const DovaCatalogo = (() => {
         { t: 'Nombre', v: (r) => `<span class="dova-ext-punto-color" style="background:${colorOdo(r)}"></span>${esc(r.nombre)}` }, { t: 'Especialidad', v: (r) => esc(r.especialidad || '-') }, { t: 'Matrícula', v: (r) => esc(r.matricula || '-') },
         { t: 'Contacto', v: (r) => esc([r.telefono, r.email].filter(Boolean).join(' · ') || '-') },
         { t: 'Atiende', v: (r) => (r.horarios ? esc(resumenHorario(r.horarios)) : '<span class="dova-nota">Horario de la clínica</span>') },
-        ...(conComision ? [{ t: 'Comisión', v: (r) => (pct(r.id) === null ? '<span class="dova-nota">Sin cargar</span>' : `${pct(r.id)}%`) }] : []),
+        ...(conComision ? [{ t: 'Comisión', v: (r) => (pct(r.id) === null ? '<span class="dova-nota">Sin cargar</span>' : `${DovaAyudantes.fmtPct(pct(r.id))}`) }] : []),
         { t: 'Estado', v: (r) => (r.activo === false ? badge('Inactivo', 'critica') : badge('Activo', 'ok')) },
       ],
       acciones: [{ texto: 'Horario', visible: (r) => r.activo !== false, fn: (r) => modalHorario(r, () => { X.olvidarCatalogo('odontologos'); odontologos(c); }) },

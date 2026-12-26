@@ -188,7 +188,7 @@ const DovaInicioExtras = (() => {
         root: cont.querySelector('[data-tipos]'), titulo: 'Tipos de control', endpoint: '/recalls/tipos', query: 'incluirInactivos=true', puedeCrear: true, puedeEditar: true,
         descripcion: 'Cada tipo define cada cuánto tiene que volver el paciente. El intervalo se puede cambiar por paciente.',
         columnas: [{ t: 'Nombre', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Cada', v: (r) => `${r.intervalo_meses} meses` }, { t: 'Descripción', v: (r) => esc(r.descripcion || '-') }, { t: 'Activo', v: (r) => (r.activo ? 'Sí' : 'No') }],
-        campos: [{ k: 'codigo', label: 'Código interno', req: true, soloCrear: true, ayuda: 'Sin espacios, ej. control_blanqueamiento' }, { k: 'nombre', label: 'Nombre', req: true }, { k: 'intervaloMeses', label: 'Intervalo (meses)', tipo: 'numero', req: true, min: 1, max: 60 }, { k: 'descripcion', label: 'Descripción', tipo: 'textarea' }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
+        campos: [{ k: 'nombre', label: 'Nombre', req: true }, { k: 'intervaloMeses', label: 'Intervalo (meses)', tipo: 'numero', req: true, min: 1, max: 60 }, { k: 'descripcion', label: 'Descripción', tipo: 'textarea' }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
       });
     }
     if (puede('tratamientos.manage')) {

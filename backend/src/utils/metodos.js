@@ -5,7 +5,8 @@ const BASE = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta_deb
 const codigo = (m) => (m === 'tarjeta' ? 'tarjeta_credito' : m);
 async function nombres(clinicaId) {
   const l = (await query('SELECT metodos_pago AS m FROM facturacion_config WHERE clinica_id=$1', [clinicaId])).rows[0]; const n = { ...BASE };
-  for (const x of l && Array.isArray(l.m) ? l.m : []) if (x && x.codigo && x.nombre) n[codigo(x.codigo)] = x.nombre;
+  const lista = (l && Array.isArray(l.m) ? l.m : []).filter((x) => x && x.codigo && x.nombre);
+  for (const x of lista) if (x.codigo !== 'tarjeta' || !lista.some((y) => y.codigo === 'tarjeta_credito')) n[codigo(x.codigo)] = x.nombre;
   return n;
 }
 const nombre = (n, m) => n[codigo(m)] || m;

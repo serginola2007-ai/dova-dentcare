@@ -9,7 +9,7 @@
   const REDONDEOS = [[0, 'Sin redondear'], [100, 'A 100'], [500, 'A 500'], [1000, 'A 1.000'], [5000, 'A 5.000'], [10000, 'A 10.000']];
   const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
   const signo = (n) => (n > 0 ? '+' : '');
-  const textoRegla = (a) => (a.tipo === 'porcentaje' ? `${signo(a.valor)}${a.valor}%` : `${signo(a.valor)}${fmtGs(a.valor)}`) + (a.redondeo ? `, redondeo a ${fmtGs(a.redondeo).replace('Gs.\u00a0', '')}` : '');
+  const textoRegla = (a) => (a.tipo === 'porcentaje' ? `${signo(a.valor)}${DovaAyudantes.fmtPct(a.valor)}` : `${signo(a.valor)}${fmtGs(a.valor)}`) + (a.redondeo ? `, redondeo a ${fmtGs(a.redondeo).replace('Gs.\u00a0', '')}` : '');
 
   async function abrir({ listaId = null, listaNombre = '' } = {}, alTerminar) {
     const trats = await DOVA.get('/tratamientos').catch(() => []);

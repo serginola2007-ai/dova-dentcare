@@ -20,7 +20,7 @@ const DovaReportes = (() => {
   const celda = (v, tipo) => {
     if (v === null || v === undefined || v === '') return '<span class="dova-nota">—</span>';
     if (tipo === 'gs') return fmtGs(v);
-    if (tipo === 'pct') return `${String(v).replace('.', ',')} %`;
+    if (tipo === 'pct') return X.fmtPct(v);
     if (tipo === 'num') return Number(v).toLocaleString('es-PY');
     if (tipo === 'fecha') return fmtFecha(v);
     return esc(v);

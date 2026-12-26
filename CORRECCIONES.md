@@ -14,6 +14,15 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Documentos impresos rehechos (26/12/2026)
+- **Grave, corregido:** el PDF «Estado de cuenta» decía siempre «Saldo pendiente: Gs. 0», aunque el paciente debiera. Ahora muestra los mismos movimientos y el mismo saldo que la ficha, con lo vencido y lo que falta vencer.
+- **Corregido:** el recibo, el presupuesto, el plan, el consentimiento, la historia y los reportes en PDF imprimían **una hoja en blanco de más por cada hoja**. El total del presupuesto se partía en dos renglones y los encabezados de la tabla salían desalineados.
+- **Corregido:** el recibo y la cuenta mostraban códigos («tarjeta_credito», «en_proceso»). Los porcentajes salen con coma en todas las pantallas.
+- **Un solo diseño** para todos (`utils/documento.js`): hoja A4, logo, RUC y sucursal; recuadro con tipo, número y fecha; tablas que siguen en la hoja siguiente con su encabezado; número de página; sello en los anulados.
+- El recibo suma el monto en letras, la cuota, quién cobró y el saldo. El presupuesto suma el profesional, el vencimiento, las observaciones y el lugar para firmar.
+- Un tipo de control nuevo ya no pide un «código interno».
+- Pruebas: `documentos.test.js` (26: cada documento, textos larguísimos, logo dañado y 37 estados de cuenta contra la ficha) y `ui-textos.js` (busca códigos internos, fechas al revés y decimales con punto en unas 300 vistas, con las fichas de pacientes).
+
 ## Informes, Seguimiento y Finanzas por sucursal (0092, 26/12/2026)
 - Con una sucursal elegida arriba, **Informes, los reportes detallados (y sus PDF, Excel y CSV), Seguimiento, Quién debe, Avisos de cobro, Compromisos y los avisos de Inicio** muestran solo lo de esa sucursal, y la pantalla dice de cuál. Las sucursales suman siempre el total de la clínica.
 - Turnos, cobros y caja cuentan donde ocurrieron. Lo que es del paciente (deuda, controles, presupuestos, facturas, paciente nuevo) va a la sucursal de su último turno; quien todavía no tuvo turno, a la principal.

@@ -135,7 +135,7 @@ const DovaFicha = (() => {
       columnas: [
         { t: 'Fecha', v: (r) => X.fmtFechaHora(r.fecha) },
         { t: 'Presión', v: (r) => (r.presion_sistolica ? `${r.presion_sistolica}/${r.presion_diastolica || '-'} ${r.presion_sistolica >= 180 || r.presion_diastolica >= 110 ? badge('muy alta', 'critica') : r.presion_sistolica >= 140 || r.presion_diastolica >= 90 ? badge('elevada', 'atencion') : ''}` : '-') },
-        { t: 'Pulso', v: (r) => esc(r.pulso ?? '-') }, { t: 'SpO₂', v: (r) => (r.spo2 ? `${r.spo2}%` : '-') },
+        { t: 'Pulso', v: (r) => esc(r.pulso ?? '-') }, { t: 'SpO₂', v: (r) => (r.spo2 ? `${DovaAyudantes.fmtPct(r.spo2)}` : '-') },
         { t: 'Glucemia', v: (r) => esc(r.glucemia ?? '-') }, { t: 'Temp.', v: (r) => esc(r.temperatura ?? '-') },
         { t: 'Peso / IMC', v: (r) => (r.peso_kg ? `${r.peso_kg} kg${r.imc ? ` · IMC ${r.imc}` : ''}` : '-') },
       ],
@@ -267,7 +267,7 @@ const DovaFicha = (() => {
     if (!ix) return '';
     const k = (v, l, alerta) => `<div class="dova-ext-kpi ${alerta ? 'alerta' : ''}"><div class="dova-ext-kpi-valor${String(v ?? '').length > 15 ? ' largo' : ''}">${v ?? '—'}</div><div class="dova-ext-kpi-label">${l}</div></div>`;
     return `<div class="dova-ext-kpis">
-      ${k(`${ix.sangradoPct}%`, 'Sangrado al sondaje (BOP)', ix.sangradoPct >= 10)}${k(`${ix.placaPct}%`, 'Índice de placa', ix.placaPct >= 20)}
+      ${k(`${DovaAyudantes.fmtPct(ix.sangradoPct)}`, 'Sangrado al sondaje (BOP)', ix.sangradoPct >= 10)}${k(`${DovaAyudantes.fmtPct(ix.placaPct)}`, 'Índice de placa', ix.placaPct >= 20)}
       ${k(ix.psMedia, 'PS media (mm)')}${k(ix.nicMedio, 'NIC medio (mm)')}${k(ix.sitiosPs4a5, 'Sitios PS 4–5 mm', ix.sitiosPs4a5 > 0)}${k(ix.sitiosPs6oMas, 'Sitios PS ≥ 6 mm', ix.sitiosPs6oMas > 0)}
       ${k(ix.piezasPresentes, 'Piezas presentes')}${k(ix.piezasConMovilidad, 'Con movilidad', ix.piezasConMovilidad > 0)}${k(ix.piezasConFurca, 'Con lesión de furca', ix.piezasConFurca > 0)}
     </div>${ix.sugerencia ? `<p>${badge('Sugerencia automática', 'info')} <strong>${esc(ix.sugerencia.texto)}</strong> <span class="dova-nota">(clasificación AAP/EFP 2017 simplificada; confirmá con radiografías)</span></p>` : ''}`;
@@ -281,7 +281,7 @@ const DovaFicha = (() => {
         <div>${edita ? `<button class="dova-btn-primary" data-nuevo-perio>+ Nuevo periodontograma</button>` : ''}</div></div>
       ${evol.length >= 2 ? `<div class="dova-ext-graficos" data-graf></div>` : ''}
       <table class="dova-tabla"><thead><tr><th>Fecha</th><th>Tipo</th><th>BOP</th><th>Placa</th><th>PS ≥ 4</th><th>Diagnóstico</th><th></th></tr></thead><tbody>
-        ${examenes.map((e) => `<tr><td>${fmtFecha(e.fecha)}</td><td>${esc(etiqueta(e.tipo))}</td><td>${e.indices.sangradoPct}%</td><td>${e.indices.placaPct}%</td>
+        ${examenes.map((e) => `<tr><td>${fmtFecha(e.fecha)}</td><td>${esc(etiqueta(e.tipo))}</td><td>${DovaAyudantes.fmtPct(e.indices.sangradoPct)}</td><td>${DovaAyudantes.fmtPct(e.indices.placaPct)}</td>
           <td>${(e.indices.sitiosPs4a5 || 0) + (e.indices.sitiosPs6oMas || 0)}</td>
           <td>${e.estadio ? `Estadio ${esc(e.estadio)}${e.grado ? ' grado ' + esc(e.grado) : ''}${e.extension ? ', ' + esc(e.extension) : ''}` : `<span class="dova-nota">${esc((e.indices.sugerencia || {}).texto || '-')}</span>`}</td>
           <td class="dova-ext-acciones"><button class="dova-btn-link" data-ver="${e.id}">Ver</button>${edita ? `<button class="dova-btn-link" data-editar="${e.id}">Editar</button><button class="dova-btn-link" data-clonar="${e.id}">Usar como base</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Todavía no hay periodontogramas.</td></tr>'}
@@ -917,7 +917,7 @@ const DovaFicha = (() => {
     X.tablaCrud({
       root: c.querySelector('[data-cob]'), titulo: 'Seguros, prepagas y convenios', endpoint: '/finanzas/coberturas', query: `pacienteId=${pid}`, fijos: { pacienteId: pid },
       puedeCrear: ed, puedeEditar: ed, puedeBorrar: ed,
-      columnas: [{ t: 'Aseguradora', v: (r) => `<strong>${esc(r.aseguradora_nombre)}</strong> — ${esc(r.plan_nombre)}` }, { t: 'Afiliado', v: (r) => esc(r.numero_afiliado || '-') }, { t: 'Cobertura', v: (r) => `${Number(r.cobertura_general)}% general${r.requiere_autorizacion ? ' · requiere autorización' : ''}` }, { t: 'Vigencia', v: (r) => `${fmtFecha(r.vigencia_desde)} → ${fmtFecha(r.vigencia_hasta)}` }, { t: '', v: (r) => (r.principal ? badge('Principal', 'ok') : '') }],
+      columnas: [{ t: 'Aseguradora', v: (r) => `<strong>${esc(r.aseguradora_nombre)}</strong> — ${esc(r.plan_nombre)}` }, { t: 'Afiliado', v: (r) => esc(r.numero_afiliado || '-') }, { t: 'Cobertura', v: (r) => `${DovaAyudantes.fmtPct(Number(r.cobertura_general))} general${r.requiere_autorizacion ? ' · requiere autorización' : ''}` }, { t: 'Vigencia', v: (r) => `${fmtFecha(r.vigencia_desde)} → ${fmtFecha(r.vigencia_hasta)}` }, { t: '', v: (r) => (r.principal ? badge('Principal', 'ok') : '') }],
       campos: [{ k: 'planId', label: 'Plan', tipo: 'select', req: true, opciones: planes.map((p) => [p.id, `${p.aseguradora_nombre} — ${p.nombre}`]) }, { k: 'numeroAfiliado', label: 'N.º de afiliado' }, { k: 'titular', label: 'Titular' }, { k: 'parentesco', label: 'Parentesco con el titular' }, { k: 'vigenciaDesde', label: 'Vigente desde', tipo: 'fecha' }, { k: 'vigenciaHasta', label: 'Vigente hasta', tipo: 'fecha' }, { k: 'principal', label: 'Cobertura principal', tipo: 'bool' }, { k: 'activa', label: 'Activa', tipo: 'bool', soloEditar: true }],
       valoresNuevo: () => ({ principal: true }),
     });
@@ -929,7 +929,7 @@ const DovaFicha = (() => {
       try {
         const r = await DOVA.get(`/finanzas/precio?pacienteId=${pid}&tratamientoId=${e.target.t.value}`);
         p.querySelector('[data-cot-res]').innerHTML = `<p>Precio: <strong>${fmtGs(r.precio)}</strong> <span class="dova-nota">(${esc(r.origenPrecio)})</span><br>
-          ${r.cobertura ? `Cubre ${esc(r.cobertura.aseguradora)} (${r.cobertura.porcentaje}%): <strong>${fmtGs(r.montoCubierto)}</strong>${r.cobertura.requiereAutorizacion ? ' ' + badge('requiere autorización', 'atencion') : ''}<br>` : 'Sin cobertura vigente.<br>'}
+          ${r.cobertura ? `Cubre ${esc(r.cobertura.aseguradora)} (${DovaAyudantes.fmtPct(r.cobertura.porcentaje)}): <strong>${fmtGs(r.montoCubierto)}</strong>${r.cobertura.requiereAutorizacion ? ' ' + badge('requiere autorización', 'atencion') : ''}<br>` : 'Sin cobertura vigente.<br>'}
           A cargo del paciente: <strong>${fmtGs(r.aCargoPaciente)}</strong></p>`;
       } catch (ex) { X.toast(ex.message, 'error'); }
     });

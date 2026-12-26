@@ -7,7 +7,7 @@
    Nada acá conoce reglas clínicas: esas viven en el backend. */
 const DovaExt = (() => {
   const V = () => Vistas; // global léxico de pages/vistas.js (script clásico)
-  const { esc, fmtFecha, fmtGs, toast } = DovaAyudantes;
+  const { esc, fmtFecha, fmtGs, fmtPct, toast } = DovaAyudantes;
   const puede = (...c) => c.some((x) => DOVA.tienePermiso(x));
   const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
   const sumarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -290,7 +290,7 @@ const DovaExt = (() => {
     if (formato === 'pct') return `${v}%`;
     return Number(v).toLocaleString('es-PY');
   }
-  function fmtValor(v, formato) { return v === null || v === undefined ? '—' : formato === 'gs' ? fmtGs(v) : formato === 'pct' ? `${v}%` : Number(v).toLocaleString('es-PY'); }
+  function fmtValor(v, formato) { return v === null || v === undefined ? '—' : formato === 'gs' ? fmtGs(v) : formato === 'pct' ? fmtPct(v) : Number(v).toLocaleString('es-PY'); }
 
   // ancho: unidades del dibujo. Un gráfico que ocupa todo el ancho de la página
   // usa un ancho mayor para que los textos no se agranden al escalar.
@@ -411,7 +411,7 @@ const DovaExt = (() => {
 
   return {
     vivo,
-    esc, fmtFecha, fmtFechaHora, fmtGs, toast, puede, hoy, sumarDias, etiqueta, cargando,
+    esc, fmtFecha, fmtFechaHora, fmtGs, fmtPct, toast, puede, hoy, sumarDias, etiqueta, cargando,
     formHtml, leerForm, modal, modalForm, cerrarModal, tablaCrud, subPestanas, badge, badgeFecha, linkWhatsapp,
     bannerAlertas, grafico, activarGraficos, descargarJson, descargarCsv, filasPorPartes, imprimir, catalogo, olvidarCatalogo, opcionesOdontologos,
   };

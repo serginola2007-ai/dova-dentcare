@@ -408,7 +408,7 @@ function pdf(res, r, filtrosTxt, clinica) {
   res.setHeader('Content-Disposition', `inline; filename="${r.clave}-${r.desde}-${r.hasta}.pdf"`);
   doc.pipe(res);
   const W = doc.page.width - 72;
-  doc.fontSize(14).fillColor(clinica.color_primario || '#428B6D').text(clinica.nombre || 'DOVA');
+  doc.fontSize(14).fillColor(require('../../utils/documento').acento(clinica.color_primario)).text(clinica.nombre || 'DOVA');
   const [tit, ...resto] = encabezados(r, filtrosTxt);
   doc.moveDown(0.3).fontSize(13).fillColor('#000').text(tit);
   doc.fontSize(9).fillColor('#555').text(resto.join(' · '));
@@ -439,7 +439,7 @@ function pdf(res, r, filtrosTxt, clinica) {
   if (r.totales) fila(r.columnas.map((c, i) => (i === 0 ? 'TOTAL' : r.totales[c.k] !== undefined ? fmtCelda(r.totales[c.k], c.tipo) : '')), { negrita: true, fondo: '#ECEEEF' });
   const rango = doc.bufferedPageRange();
   for (let i = rango.start; i < rango.start + rango.count; i++) {
-    doc.switchToPage(i);
+    doc.switchToPage(i); doc.page.margins.bottom = 0; // el pie va en el margen: sin esto se agrega una hoja en blanco por cada una
     doc.font('Helvetica').fontSize(7).fillColor('#999').text(`Generado por DOVA el ${new Date().toLocaleString('es-PY', { timeZone: 'America/Asuncion' })} · Página ${i + 1} de ${rango.count}`, 36, doc.page.height - 30, { width: W, align: 'center', lineBreak: false });
   }
   doc.end();

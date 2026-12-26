@@ -175,7 +175,7 @@ const DovaFinanzas = (() => {
           <td class="dova-ext-acciones"><button class="dova-btn-link" data-det="${i}">Detalle</button>${gestiona ? `<button class="dova-btn-link" data-liquidar="${o.odontologoId}">Registrar pago de comisión</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Sin producción en el período.</td></tr>'}</tbody></table>`;
       res.querySelectorAll('[data-det]').forEach((b) => b.addEventListener('click', () => {
         const o = r.odontologos[Number(b.dataset.det)];
-        X.modal(`Detalle — ${o.odontologo}`, `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Paciente</th><th>Plan</th><th>Valor</th><th>%</th><th>Comisión</th></tr></thead><tbody>${o.detalle.map((d) => `<tr><td>${fmtFecha(d.fecha)}</td><td>${esc(d.paciente)}</td><td>${esc(d.plan)}</td><td>${fmtGs(d.valor)}</td><td>${d.porcentaje}%</td><td>${fmtGs(d.comision)}</td></tr>`).join('')}</tbody></table></div><div class="dova-modal-actions"><button class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`, { ancho: 'ancho' });
+        X.modal(`Detalle — ${o.odontologo}`, `<div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Paciente</th><th>Plan</th><th>Valor</th><th>%</th><th>Comisión</th></tr></thead><tbody>${o.detalle.map((d) => `<tr><td>${fmtFecha(d.fecha)}</td><td>${esc(d.paciente)}</td><td>${esc(d.plan)}</td><td>${fmtGs(d.valor)}</td><td>${DovaAyudantes.fmtPct(d.porcentaje)}</td><td>${fmtGs(d.comision)}</td></tr>`).join('')}</tbody></table></div><div class="dova-modal-actions"><button class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`, { ancho: 'ancho' });
       }));
       res.querySelectorAll('[data-liquidar]').forEach((b) => b.addEventListener('click', async () => {
         try { await DOVA.post('/finanzas/comisiones/liquidar', { odontologoId: Number(b.dataset.liquidar), desde: f.desde.value, hasta: f.hasta.value }); X.toast('Liquidación generada', 'ok'); cargarLiq(); } catch (e) { X.toast(e.message, 'error'); }
@@ -192,7 +192,7 @@ const DovaFinanzas = (() => {
       X.tablaCrud({
         root: c.querySelector('[data-reglas]'), titulo: 'Reglas de comisión', endpoint: '/finanzas/comision-reglas', puedeCrear: true, puedeEditar: true, puedeBorrar: true,
         descripcion: 'Una regla general por odontólogo (sin tratamiento) y, si hace falta, reglas específicas por tratamiento que tienen prioridad.',
-        columnas: [{ t: 'Odontólogo', v: (r) => esc(r.odontologo_nombre) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'General (todos)') }, { t: '%', v: (r) => `${Number(r.porcentaje)}%` }, { t: 'Descuenta laboratorio', v: (r) => (r.descontar_laboratorio ? 'Sí' : 'No') }, { t: 'Activa', v: (r) => (r.activa ? 'Sí' : 'No') }],
+        columnas: [{ t: 'Odontólogo', v: (r) => esc(r.odontologo_nombre) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'General (todos)') }, { t: '%', v: (r) => `${DovaAyudantes.fmtPct(Number(r.porcentaje))}` }, { t: 'Descuenta laboratorio', v: (r) => (r.descontar_laboratorio ? 'Sí' : 'No') }, { t: 'Activa', v: (r) => (r.activa ? 'Sí' : 'No') }],
         campos: [{ k: 'odontologoId', label: 'Odontólogo', tipo: 'select', req: true, opciones: ods }, { k: 'tratamientoId', label: 'Tratamiento (vacío = general)', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) }, { k: 'porcentaje', label: 'Porcentaje', tipo: 'numero', req: true, min: 0, max: 100 }, { k: 'descontarLaboratorio', label: 'Descontar costo de laboratorio', tipo: 'bool' }, { k: 'activa', label: 'Activa', tipo: 'bool' }],
         valoresNuevo: () => ({ descontarLaboratorio: true, activa: true }),
       });
@@ -208,7 +208,7 @@ const DovaFinanzas = (() => {
       <p class="dova-nota">Lo ganado = sesiones realizadas × (precio neto del plan ÷ sesiones). Se descuentan los insumos usados en cada sesión (a su precio de compra), el laboratorio y la comisión de los odontólogos. El laboratorio no está atado a un tratamiento: por eso aparece por odontólogo y en el total, no en cada tratamiento. Los insumos de una atención son los que se descontaron al marcarla atendida.</p>
       <div data-res></div><div data-costos style="margin-top:24px"></div>`;
     const f = c.querySelector('[data-f]');
-    const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
+    const pct = (v) => (v === null || v === undefined ? '—' : X.fmtPct(v));
     const cls = (v) => (v < 0 ? 'dova-ext-neg' : '');
     const calcular = async () => {
       const q = new URLSearchParams(Object.fromEntries(Array.from(new FormData(f)).filter(([, v]) => v))).toString();
@@ -236,7 +236,7 @@ const DovaFinanzas = (() => {
       root: c.querySelector('[data-costos]'), titulo: 'Otros costos', endpoint: '/finanzas/costos', puedeCrear: true, puedeEditar: true, puedeBorrar: true, nuevoTexto: '+ Agregar costo', tituloModal: 'Costo',
       descripcion: 'Opcional. Lo que quieras descontar además: material descartable por sesión, la comisión de la tarjeta como porcentaje, o el alquiler por mes (se reparte según los minutos de cada tratamiento).',
       vacio: 'No hay otros costos cargados.', claseFila: (r) => (r.activo === false ? 'dova-op-fila-apagada' : ''),
-      columnas: [{ t: 'Costo', v: (r) => esc(r.nombre) }, { t: 'Cómo se cuenta', v: (r) => TIPO[r.tipo] }, { t: 'Valor', v: (r) => (r.tipo === 'porcentaje' ? `${Number(r.valor)}%` : fmtGs(r.valor)) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'Todos') }, { t: 'Estado', v: (r) => (r.activo === false ? badge('Quitado', 'critica') : badge('Activo', 'ok')) }],
+      columnas: [{ t: 'Costo', v: (r) => esc(r.nombre) }, { t: 'Cómo se cuenta', v: (r) => TIPO[r.tipo] }, { t: 'Valor', v: (r) => (r.tipo === 'porcentaje' ? `${DovaAyudantes.fmtPct(Number(r.valor))}` : fmtGs(r.valor)) }, { t: 'Tratamiento', v: (r) => esc(r.tratamiento_nombre || 'Todos') }, { t: 'Estado', v: (r) => (r.activo === false ? badge('Quitado', 'critica') : badge('Activo', 'ok')) }],
       campos: [{ k: 'nombre', label: 'Nombre', req: true, max: 120 }, { k: 'tipo', label: 'Cómo se cuenta', tipo: 'select', req: true, opciones: Object.entries(TIPO) }, { k: 'valor', label: 'Valor (Gs. o %)', tipo: 'numero', req: true, min: 0 }, { k: 'tratamientoId', label: 'Tratamiento (vacío = todos)', tipo: 'select', opciones: trats.map((t) => [t.id, t.nombre]) }, { k: 'activo', label: 'Activo', tipo: 'bool', soloEditar: true }],
       alGuardar: () => { costos(); calcular().catch((x) => X.toast(x.message, 'error')); },
     });
@@ -249,8 +249,8 @@ const DovaFinanzas = (() => {
     const f = c.querySelector('[data-f]');
     const cargar = async () => {
       const r = await DOVA.get(`/finanzas/metas-progreso?periodo=${f.periodo.value}`);
-      const val = (m, v) => (['produccion', 'cobranza'].includes(m.tipo) ? fmtGs(v) : m.tipo === 'tasa_aceptacion' ? `${v}%` : v);
-      c.querySelector('[data-prog]').innerHTML = `<div class="dova-ext-kpis">${r.metas.map((m) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${m.avancePct ?? 0}%</div><div class="dova-ext-kpi-label">${esc(etiqueta(m.tipo))}${m.odontologo_nombre ? ` — ${esc(m.odontologo_nombre)}` : ''}</div><div class="dova-ext-progreso" role="progressbar" aria-valuenow="${m.avancePct || 0}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.min(m.avancePct || 0, 100)}%"></span></div><div class="dova-ext-kpi-sub">${val(m, m.actual)} de ${val(m, Number(m.objetivo))}</div></div>`).join('') || '<p class="dova-vacio">No hay metas cargadas para este mes.</p>'}</div>`;
+      const val = (m, v) => (['produccion', 'cobranza'].includes(m.tipo) ? fmtGs(v) : m.tipo === 'tasa_aceptacion' ? X.fmtPct(v) : v);
+      c.querySelector('[data-prog]').innerHTML = `<div class="dova-ext-kpis">${r.metas.map((m) => `<div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${DovaAyudantes.fmtPct(m.avancePct ?? 0)}</div><div class="dova-ext-kpi-label">${esc(etiqueta(m.tipo))}${m.odontologo_nombre ? ` — ${esc(m.odontologo_nombre)}` : ''}</div><div class="dova-ext-progreso" role="progressbar" aria-valuenow="${m.avancePct || 0}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.min(m.avancePct || 0, 100)}%"></span></div><div class="dova-ext-kpi-sub">${val(m, m.actual)} de ${val(m, Number(m.objetivo))}</div></div>`).join('') || '<p class="dova-vacio">No hay metas cargadas para este mes.</p>'}</div>`;
       if (puede('metas.manage')) X.tablaCrud({
         root: c.querySelector('[data-crud]'), titulo: 'Metas del mes', endpoint: '/finanzas/metas', query: `periodo=${f.periodo.value}`, fijos: { periodo: f.periodo.value }, puedeCrear: true, puedeEditar: true, puedeBorrar: true,
         columnas: [{ t: 'Tipo', v: (m) => esc(etiqueta(m.tipo)) }, { t: 'Odontólogo', v: (m) => esc(m.odontologo_nombre || 'Toda la clínica') }, { t: 'Objetivo', v: (m) => esc(Number(m.objetivo).toLocaleString('es-PY')) }],
@@ -266,7 +266,7 @@ const DovaFinanzas = (() => {
     c.innerHTML = '<div data-a></div><div data-p></div>';
     const verPlanes = (a) => X.tablaCrud({
       root: c.querySelector('[data-p]'), titulo: `Planes — ${a.nombre}`, endpoint: '/finanzas/planes-cobertura', query: `aseguradoraId=${a.id}`, fijos: { aseguradoraId: a.id }, puedeCrear: true, puedeEditar: true, puedeBorrar: true,
-      columnas: [{ t: 'Plan', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Cobertura general', v: (r) => `${Number(r.cobertura_general)}%` }, { t: 'Por categoría', v: (r) => esc(Object.entries(r.cobertura || {}).map(([k, v]) => `${k}: ${v}%`).join(' · ') || '-') }, { t: 'Tope anual', v: (r) => (r.tope_anual ? fmtGs(r.tope_anual) : '-') }, { t: 'Autorización', v: (r) => (r.requiere_autorizacion ? 'Requiere' : 'No') }],
+      columnas: [{ t: 'Plan', v: (r) => `<strong>${esc(r.nombre)}</strong>` }, { t: 'Cobertura general', v: (r) => `${DovaAyudantes.fmtPct(Number(r.cobertura_general))}` }, { t: 'Por categoría', v: (r) => esc(Object.entries(r.cobertura || {}).map(([k, v]) => `${k}: ${DovaAyudantes.fmtPct(v)}`).join(' · ') || '-') }, { t: 'Tope anual', v: (r) => (r.tope_anual ? fmtGs(r.tope_anual) : '-') }, { t: 'Autorización', v: (r) => (r.requiere_autorizacion ? 'Requiere' : 'No') }],
       campos: [{ k: 'nombre', label: 'Nombre del plan', req: true }, { k: 'coberturaGeneral', label: 'Cobertura general (%)', tipo: 'numero', min: 0, max: 100 }, { k: 'coberturaTexto', label: 'Cobertura por categoría', ancho: 'completo', ayuda: 'Formato: Categoría=porcentaje, separadas por coma. Ej.: Prevención=100, Endodoncia=60, Ortodoncia=0' }, { k: 'topeAnual', label: 'Tope anual (Gs.)', tipo: 'numero' }, { k: 'copagoFijo', label: 'Copago fijo (Gs.)', tipo: 'numero' }, { k: 'requiereAutorizacion', label: 'Requiere autorización previa', tipo: 'bool' }],
       valoresEditar: (r) => ({ ...r, coberturaTexto: Object.entries(r.cobertura || {}).map(([k, v]) => `${k}=${v}`).join(', ') }),
       preparar: (d) => {

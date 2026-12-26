@@ -1,11 +1,13 @@
 /* DOVA — ayudantes comunes a todas las pantallas (objeto global DovaAyudantes).
    - esc(texto): escapa un texto antes de ponerlo en innerHTML. SIEMPRE usarlo con datos del usuario o del servidor.
+   - fmtPct(numero): "59,4%" (coma y un decimal como mucho).
    - fmtGs(monto): "Gs. 200.000" (sin decimales, con espacio duro para que no se corte).
    - fmtFecha(fecha): "15/10/2026". hoyPy(): la fecha de hoy en Paraguay, "2026-10-15".
    - toast(mensaje, tipo): aviso breve abajo a la derecha. tipo: 'info' | 'ok' | 'error'.
    - manejarError(funcion): corre la función y, si falla, muestra el error en un aviso.
    - abrirModal(html): abre una ventana de diálogo; los botones con data-cerrar-modal la cierran. */
 const DovaAyudantes = (() => {
+  function fmtPct(n) { const v = Number(n); return Number.isFinite(v) ? `${v.toLocaleString('es-PY', { maximumFractionDigits: 1 })}%` : '-'; }
   function fmtGs(n) { const v = Number(n || 0); return Number.isFinite(v) ? 'Gs.\u00a0' + Math.round(v).toLocaleString('es-PY') : '-'; } // el guaraní no usa decimales
   // Un día calendario ('AAAA-MM-DD') se arma en hora LOCAL: new Date('2026-01-05')
   // lo toma como medianoche UTC y en Paraguay (UTC-3) mostraba el 4/1.
@@ -101,6 +103,6 @@ const DovaAyudantes = (() => {
   const observar = () => { unirEtiquetas(document); new MutationObserver((l) => { if (l.some((m) => m.addedNodes.length)) programar(); }).observe(document.body, { subtree: true, childList: true }); };
   if (document.body) observar(); else document.addEventListener('DOMContentLoaded', observar);
 
-  return { fmtGs, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
+  return { fmtGs, fmtPct, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
 })();
 window.DovaAyudantes = DovaAyudantes;

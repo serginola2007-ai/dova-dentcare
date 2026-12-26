@@ -94,7 +94,7 @@ const DovaPresupuestos = (() => {
       <p><strong>${esc(`${p.paciente_nombre} ${p.paciente_apellido}`)}</strong> · ${fmtFecha(p.fecha)}${p.vencimiento ? ` · válido hasta ${fmtFecha(p.vencimiento)}` : ''} · ${badge(etiqueta(p.estado), NIVEL[p.estado])}</p>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Tratamiento</th><th>Pieza</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
       <tbody>${(p.items || []).map((i) => `<tr><td>${esc(i.descripcion)}${i.alternativa ? ` ${badge(`Opción ${letra(p.items, i)} del grupo ${i.alternativa}`, 'info')}` : ''}</td><td>${esc(i.pieza || '—')}</td><td>${num(i.cantidad)}</td><td class="num">${fmtGs(i.precio_unitario)}</td><td class="num">${fmtGs(num(i.cantidad) * num(i.precio_unitario))}</td></tr>`).join('')}</tbody></table></div>
-      <p class="dova-op-total">${num(p.descuento) ? `Descuento ${num(p.descuento)}% · ` : ''}Total: <strong>${fmtGs(p.total)}</strong></p>
+      <p class="dova-op-total">${num(p.descuento) ? `Descuento ${DovaAyudantes.fmtPct(num(p.descuento))} · ` : ''}Total: <strong>${fmtGs(p.total)}</strong></p>
       ${p.observaciones ? `<p class="dova-nota">${esc(p.observaciones)}</p>` : ''}
       ${tieneOpciones(p.items) ? '<p class="dova-nota">De cada grupo se elige una opción. En el total suma la primera (la recomendada).</p>' : ''}
       ${p.version > 1 ? '<p><button type="button" class="dova-btn-link" data-versiones>Ver historial de versiones</button></p>' : ''}

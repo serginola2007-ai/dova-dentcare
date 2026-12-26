@@ -21,7 +21,7 @@ const DovaEstadisticas = (() => {
     });
     const cargar = async () => {
       const k = await DOVA.get(`/kpis?desde=${f.desde.value}&hasta=${f.hasta.value}`);
-      const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
+      const pct = (v) => (v === null || v === undefined ? '—' : X.fmtPct(v));
       root.querySelector('[data-k]').innerHTML = `
         <h3 class="dova-section-title">Dinero</h3><div class="dova-ext-kpis">
           ${kpi(fmtGs(k.produccion.total), 'Trabajos realizados (Gs.)')}${kpi(fmtGs(k.cobranza.total), 'Cobrado', { sub: `${k.cobranza.pagos} pagos` })}

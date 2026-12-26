@@ -403,3 +403,8 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Lo que es siempre de toda la clínica se calcula con `sede.enToda(fn)` y la pestaña lo dice con `DovaSedes.conAlcance('clinica', render)` (`pacientes` e `informe` para lo demás).
 - Lo que alguien tiene que atender ya (urgencias) no se esconde por sucursal.
 - Nombres de formas de pago: siempre `utils/metodos.js`, nunca una lista suelta. `tarjeta` es el código viejo de `tarjeta_credito`.
+
+## Documentos y textos (26/12/2026)
+- PDF nuevo: siempre con `utils/documento.js` (`crear` → `paciente`, `seccion`, `campo`, `tabla`, `totales`, `firmas`, `fin`) y su caso en `tests/documentos.test.js` (necesita poppler). Escribir en el margen de abajo sin poner `margins.bottom = 0` agrega hojas en blanco.
+- Estados con `documento.estado()`, formas de pago con `utils/metodos.js`, porcentajes con `X.fmtPct`. Después de tocar pantallas, correr `tests/ui-textos.js`: tiene que dar 0.
+- `pagos.resumenPaciente` devuelve `saldoPendiente` y `saldoAFavor` (no hay `saldo`).

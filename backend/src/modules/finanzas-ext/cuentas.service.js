@@ -11,10 +11,12 @@
    que se armó el plan y cada cuota en su vencimiento. Lo que todavía no vence va aparte
    («a vencer») y no cuenta como deuda atrasada. */
 const { query } = require('../../config/db');
+const formas = require('../../utils/metodos');
 const { ApiError } = require('../../middlewares/error.middleware');
 const { hoyIso } = require('../../utils/recurso');
 
 const AJUSTES_CREDITO = ['descuento', 'bonificacion', 'cortesia', 'incobrable', 'nota_credito'];
+const AJUSTES_NOMBRE = { descuento: 'Descuento', bonificacion: 'Bonificación', cortesia: 'Cortesía', incobrable: 'Incobrable', nota_credito: 'Nota de crédito', recargo: 'Recargo' };
 const AJUSTES_DEBITO = ['recargo', 'atencion']; // 'atencion' lo genera solo DOVA al atender (cargo-atencion.js)
 
 function diasEntre(desdeIso, hastaIso) {
@@ -27,18 +29,18 @@ async function movimientos(clinicaId, pacienteId) {
     query("SELECT id, fecha, monto, metodo, concepto FROM pagos WHERE clinica_id=$1 AND paciente_id=$2 AND estado='pagado'", [clinicaId, pacienteId]),
     query('SELECT a.*, u.nombre AS usuario_nombre FROM ajustes_cuenta a LEFT JOIN usuarios u ON u.id=a.usuario_id WHERE a.clinica_id=$1 AND a.paciente_id=$2 AND NOT a.anulado', [clinicaId, pacienteId]),
   ]);
-  return armarMovimientos(pres.rows, pagos.rows, ajustes.rows);
+  return armarMovimientos(pres.rows, pagos.rows, ajustes.rows, await formas.nombres(clinicaId));
 }
 
 // Un solo formateador: crear uno por fila es lo más lento de todo el cálculo.
 const FECHA_PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' });
 const fechaDe = (f) => (f instanceof Date ? FECHA_PY.format(f) : String(f).slice(0, 10));
-function armarMovimientos(pres, pagos, ajustes) {
+function armarMovimientos(pres, pagos, ajustes, metodos = {}) {
   const lista = [
-    ...pres.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'presupuesto', referenciaId: p.id, concepto: `Presupuesto #${p.id} aceptado`, debe: Number(p.total), haber: 0 })),
-    ...pagos.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'pago', referenciaId: p.id, concepto: `Pago ${p.metodo}${p.concepto ? ' — ' + p.concepto : ''}`, debe: 0, haber: Number(p.monto) })),
+    ...pres.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'presupuesto', referenciaId: p.id, concepto: `Presupuesto N.º ${p.id}`, debe: Number(p.total), haber: 0 })),
+    ...pagos.map((p) => ({ fecha: fechaDe(p.fecha), tipo: 'pago', referenciaId: p.id, concepto: `Pago: ${formas.nombre(metodos, p.metodo).replace(/^[A-ZÁÉÍÓÚ](?=[a-z])/, (l) => l.toLowerCase())}${p.concepto ? ' — ' + p.concepto : ''}`, debe: 0, haber: Number(p.monto) })),
     ...ajustes.map((a) => ({
-      fecha: fechaDe(a.fecha), tipo: 'ajuste', subtipo: a.tipo, referenciaId: a.id, turnoId: a.turno_id || undefined, concepto: a.tipo === 'atencion' ? a.motivo : `${a.tipo.replace('_', ' ')}: ${a.motivo}`,
+      fecha: fechaDe(a.fecha), tipo: 'ajuste', subtipo: a.tipo, referenciaId: a.id, turnoId: a.turno_id || undefined, concepto: a.tipo === 'atencion' ? a.motivo : `${AJUSTES_NOMBRE[a.tipo] || a.tipo}: ${a.motivo}`,
       debe: AJUSTES_DEBITO.includes(a.tipo) ? Number(a.monto) : 0, haber: AJUSTES_CREDITO.includes(a.tipo) ? Number(a.monto) : 0, usuario: a.usuario_nombre,
     })),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.debe ? -1 : 1));

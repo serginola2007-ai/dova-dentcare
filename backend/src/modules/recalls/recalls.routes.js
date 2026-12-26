@@ -1,5 +1,6 @@
 const express = require('express');
 const { crearRecurso } = require('../../utils/recurso');
+const { query } = require('../../config/db');
 const { authMiddleware } = require('../../middlewares/auth.middleware');
 const { resolverClinicaMiddleware } = require('../../middlewares/clinica.middleware');
 const { requirePermiso } = require('../../middlewares/rbac.middleware');
@@ -12,16 +13,20 @@ const router = express.Router();
 // Tipos de recall (configuración de la clínica)
 router.use('/tipos', crearRecurso({
   tabla: 'recall_tipos', modulo: 'recalls', permisos: { ver: [...VER, 'pacientes.clinical.view'], editar: ['recalls.manage', 'clinica.config.manage'] },
-  borrado: 'logico:activo', orden: 't.nombre',
+  borrado: 'logico:activo', orden: 't.nombre', candado: () => 'codigo',
   campos: {
-    codigo: { tipo: 'texto', requerido: true, max: 40, soloCrear: true },
+    codigo: { tipo: 'texto', max: 40, soloCrear: true },
     nombre: { tipo: 'texto', requerido: true, max: 100 },
     intervaloMeses: { tipo: 'entero', requerido: true, min: 1, maxNum: 60 },
     descripcion: { tipo: 'texto' },
     color: { tipo: 'texto', max: 20 },
     activo: { tipo: 'bool' },
   },
-  antesDeGuardar: async (d) => { if (d.codigo) d.codigo = d.codigo.toLowerCase().replace(/[^a-z0-9_]/g, '_'); },
+  // El código es interno: si no viene, sale del nombre y no se repite dentro de la clínica.
+  antesDeGuardar: async (d, ctx) => {
+    if (!ctx.creando) return; const base = String(d.codigo || d.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34) || 'control';
+    const ya = new Set((await query('SELECT codigo FROM recall_tipos WHERE clinica_id=$1', [ctx.clinicaId])).rows.map((x) => x.codigo)); let c = base; for (let i = 2; !d.codigo && ya.has(c); i += 1) c = `${base}_${i}`; d.codigo = c;
+  },
 }));
 
 const r = express.Router();

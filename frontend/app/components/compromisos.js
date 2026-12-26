@@ -48,7 +48,7 @@ const DovaCompromisos = (() => {
 
   async function seccion(c, estado = 'abiertos') {
     const r = await DOVA.get(`/cobranza/compromisos${estado ? `?estado=${estado}` : ''}`); const t = r.resumen; const recargar = () => seccion(c, estado);
-    c.innerHTML = `<div class="dova-ext-kpis">${DovaSeccionBase.kpi(fmtGs(t.esperado), `Prometido y por cobrar (${t.vigentes})`)}${DovaSeccionBase.kpi(t.vencidos, 'Vencidos sin cumplir', { alerta: t.vencidos > 0 })}${DovaSeccionBase.kpi(t.cumplimiento === null ? '-' : `${t.cumplimiento}%`, 'Cumplieron a tiempo (90 días)')}</div>
+    c.innerHTML = `<div class="dova-ext-kpis">${DovaSeccionBase.kpi(fmtGs(t.esperado), `Prometido y por cobrar (${t.vigentes})`)}${DovaSeccionBase.kpi(t.vencidos, 'Vencidos sin cumplir', { alerta: t.vencidos > 0 })}${DovaSeccionBase.kpi(t.cumplimiento === null ? '-' : `${DovaAyudantes.fmtPct(t.cumplimiento)}`, 'Cumplieron a tiempo (90 días)')}</div>
       <div class="dova-ext-toolbar"><div><label for="cmp-ver">Ver</label> <select id="cmp-ver">${[['abiertos', 'Vigentes y vencidos'], ['', 'Todos'], ...Object.entries(ESTADO).map(([k, v]) => [k, v[0]])].map(([k, v]) => `<option value="${k}" ${k === estado ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <span class="dova-ext-toolbar-botones">${maneja() ? '<button type="button" class="dova-btn-primary" data-cmp-alta>+ Nuevo compromiso</button>' : ''}</span></div>${tabla(r.items, true)}`;
     c.querySelector('#cmp-ver').addEventListener('change', (e) => seccion(c, e.target.value));

@@ -61,7 +61,7 @@ const DovaInformes = (() => {
         ${kpi(fmtGs(a.cobrado), 'Cobrado', `${a.cobros} cobro(s) ${variacion(a.cobrado, p.cobrado)}`)}
         ${kpi(fmtGs(a.facturado), 'Facturado', `${a.facturas} comprobante(s) ${variacion(a.facturado, p.facturado)}`)}
         ${kpi(a.atendidos, 'Pacientes atendidos', `de ${a.turnos} turno(s) ${variacion(a.atendidos, p.atendidos)}`)}
-        ${kpi(a.ausencias, 'Ausencias', `${a.asistencia === null ? 'sin datos de asistencia' : `${String(a.asistencia).replace('.', ',')} % de asistencia`} ${variacion(a.ausencias, p.ausencias, { menosEsMejor: true })}`)}
+        ${kpi(a.ausencias, 'Ausencias', `${a.asistencia === null ? 'sin datos de asistencia' : `${X.fmtPct(a.asistencia)} de asistencia`} ${variacion(a.ausencias, p.ausencias, { menosEsMejor: true })}`)}
         ${kpi(a.pacientesNuevos, 'Pacientes nuevos', variacion(a.pacientesNuevos, p.pacientesNuevos))}
         ${kpi(fmtGs(a.aceptado), 'Presupuestos aceptados', `${a.aceptados} de ${a.presupuestos} ${variacion(a.aceptado, p.aceptado)}`)}
         ${kpi(fmtGs(a.egresos), 'Egresos de caja', variacion(a.egresos, p.egresos, { menosEsMejor: true }))}
