@@ -6,6 +6,7 @@ const { resolverClinicaMiddleware } = require('../../middlewares/clinica.middlew
 const { requirePermiso } = require('../../middlewares/rbac.middleware');
 const { ApiError } = require('../../middlewares/error.middleware');
 const { enlaceWhatsapp, PLANTILLAS } = require('../../utils/mensajes');
+const sede = require('../../utils/sede');
 
 const VER = ['seguimiento.view', 'seguimiento.manage', 'recalls.view'];
 const EDITAR = ['seguimiento.manage', 'recalls.manage'];
@@ -124,7 +125,7 @@ r.get('/reactivacion', requirePermiso(...VER), h(async (req) => {
     [req.clinicaId, meses]
   );
   const clinica = await nombreClinica(req.clinicaId);
-  return rs.rows.map((p) => ({
+  return (await sede.soloPacientes(rs.rows, (p) => p.id)).map((p) => ({
     ...p,
     whatsapp_link: p.acepta_recordatorios === false ? null : enlaceWhatsapp(p.whatsapp || p.telefono, PLANTILLAS.reactivacion({ nombre: p.nombre, clinica, meses: Math.floor(p.dias_sin_venir / 30) })),
   }));
@@ -148,7 +149,7 @@ r.get('/cumpleanos', requirePermiso(...VER), h(async (req) => {
     [req.clinicaId, dias]
   );
   const clinica = await nombreClinica(req.clinicaId);
-  return rs.rows.map(({ _aux, ...p }) => ({
+  return (await sede.soloPacientes(rs.rows, (p) => p.id)).map(({ _aux, ...p }) => ({
     ...p,
     es_hoy: String(p.fecha_nacimiento).slice(5) === hoyIso().slice(5),
     whatsapp_link: p.acepta_whatsapp === false ? null : enlaceWhatsapp(p.whatsapp || p.telefono, PLANTILLAS.cumpleanos({ nombre: p.nombre, clinica })),
@@ -175,7 +176,7 @@ r.get('/tratamientos-sin-turno', requirePermiso(...VER, 'planes_tratamiento.view
     params
   );
   const clinica = await nombreClinica(req.clinicaId);
-  return rs.rows.map((x) => ({
+  return (await sede.soloPacientes(rs.rows)).map((x) => ({
     ...x,
     whatsapp_link: x.acepta_recordatorios === false ? null : enlaceWhatsapp(x.whatsapp || x.telefono, PLANTILLAS.tratamiento_pendiente({ nombre: x.nombre, clinica, tratamiento: x.plan_nombre })),
   }));
@@ -191,7 +192,7 @@ r.get('/presupuestos-sin-respuesta', requirePermiso(...VER, 'presupuestos.view')
       ORDER BY pr.fecha ASC LIMIT 10000`,
     [req.clinicaId]
   );
-  return rs.rows;
+  return sede.soloPacientes(rs.rows);
 }));
 
 // Recordatorios de turnos de un día (por defecto, mañana) con enlace de WhatsApp.
@@ -202,9 +203,9 @@ r.get('/recordatorios-turnos', requirePermiso(...VER, 'agenda.view'), h(async (r
             o.nombre AS odontologo_nombre,
             (SELECT max(c.fecha) FROM comunicaciones c WHERE c.referencia_tipo='turno' AND c.referencia_id=t.id) AS recordado_en
        FROM turnos t JOIN pacientes p ON p.id=t.paciente_id LEFT JOIN odontologos o ON o.id=t.odontologo_id
-      WHERE t.clinica_id=$1 AND t.fecha = COALESCE($2::date, current_date + 1) AND t.estado IN ('reservado','confirmado')
+      WHERE t.clinica_id=$1 AND t.fecha = COALESCE($2::date, current_date + 1) AND t.estado IN ('reservado','confirmado') AND ($3::int[] IS NULL OR t.sede_id = ANY($3))
       ORDER BY t.hora_inicio`,
-    [req.clinicaId, fecha]
+    [req.clinicaId, fecha, sede.filtro()]
   );
   const clinica = await nombreClinica(req.clinicaId);
   return rs.rows.map((t) => ({
@@ -248,25 +249,27 @@ setInterval(() => { for (const [k, g] of guardados) if (g.vence < Date.now()) gu
 
 r.get('/panel', requirePermiso(...VER), h(async (req) => {
   const c = req.clinicaId;
-  const uno = async (sql, params = [c]) => Number((await query(sql, params)).rows[0].n);
+  // Con una sucursal elegida, los contadores de pacientes y turnos son los suyos ($2), igual que sus listas. Tareas, laboratorio y encuestas son de toda la clínica.
+  const s = sede.filtro(); const pac = (col) => `AND ($2::int[] IS NULL OR dova_sede_paciente(${col}) = ANY($2))`; const tur = 'AND ($2::int[] IS NULL OR sede_id = ANY($2))'; const donde = s ? s.join('-') : 'todas';
+  const uno = async (sql, params = [c, s]) => Number((await query(sql, params)).rows[0].n);
   const [recallsVencidos, recallsProximos, controlesVencidos, controlesSemana, observacionesVencidas, sinTurno, reactivar, cumpleHoy, turnosManana, sinConfirmar, labAtrasados, biopsiasPendientes, tareasPend, nps] = await Promise.all([
-    uno("SELECT count(*) n FROM paciente_recalls r JOIN pacientes p ON p.id=r.paciente_id AND p.activo WHERE r.clinica_id=$1 AND r.estado='activo' AND r.proxima_fecha < current_date"),
-    uno("SELECT count(*) n FROM paciente_recalls r JOIN pacientes p ON p.id=r.paciente_id AND p.activo WHERE r.clinica_id=$1 AND r.estado='activo' AND r.proxima_fecha BETWEEN current_date AND current_date + 30"),
-    uno("SELECT count(*) n FROM controles_programados WHERE clinica_id=$1 AND estado='pendiente' AND fecha_programada < current_date"),
-    uno("SELECT count(*) n FROM controles_programados WHERE clinica_id=$1 AND estado='pendiente' AND fecha_programada BETWEEN current_date AND current_date + 7"),
-    uno("SELECT count(*) n FROM piezas_observacion WHERE clinica_id=$1 AND estado='en_observacion' AND fecha_reevaluacion <= current_date"),
+    uno(`SELECT count(*) n FROM paciente_recalls r JOIN pacientes p ON p.id=r.paciente_id AND p.activo WHERE r.clinica_id=$1 AND r.estado='activo' AND r.proxima_fecha < current_date ${pac('r.paciente_id')}`),
+    uno(`SELECT count(*) n FROM paciente_recalls r JOIN pacientes p ON p.id=r.paciente_id AND p.activo WHERE r.clinica_id=$1 AND r.estado='activo' AND r.proxima_fecha BETWEEN current_date AND current_date + 30 ${pac('r.paciente_id')}`),
+    uno(`SELECT count(*) n FROM controles_programados WHERE clinica_id=$1 AND estado='pendiente' AND fecha_programada < current_date ${pac('paciente_id')}`),
+    uno(`SELECT count(*) n FROM controles_programados WHERE clinica_id=$1 AND estado='pendiente' AND fecha_programada BETWEEN current_date AND current_date + 7 ${pac('paciente_id')}`),
+    uno(`SELECT count(*) n FROM piezas_observacion WHERE clinica_id=$1 AND estado='en_observacion' AND fecha_reevaluacion <= current_date ${pac('paciente_id')}`),
     uno(`SELECT count(*) n FROM planes_tratamiento pt JOIN pacientes p ON p.id=pt.paciente_id AND p.activo WHERE pt.clinica_id=$1 AND pt.estado IN ('pendiente','aprobado','en_proceso')
-          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))`),
-    porMinuto(`reactivar:${c}`, () => uno(`SELECT count(*) n FROM pacientes p WHERE p.clinica_id=$1 AND p.activo
+          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado')) ${pac('p.id')}`),
+    porMinuto(`reactivar:${c}:${donde}`, () => uno(`SELECT count(*) n FROM pacientes p WHERE p.clinica_id=$1 AND p.activo
           AND (SELECT max(t.fecha) FROM turnos t WHERE t.paciente_id=p.id AND t.estado='atendido') < current_date - 365
-          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado'))`)),
-    porMinuto(`cumple:${c}`, () => uno("SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD')")),
-    uno("SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha = current_date + 1 AND estado IN ('reservado','confirmado')"),
-    uno("SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN current_date AND current_date + 1 AND estado='reservado' AND confirmacion <> 'confirmado'"),
-    uno("SELECT count(*) n FROM laboratorio WHERE clinica_id=$1 AND estado NOT IN ('recibido','controlado','instalado','cancelado','entregado') AND fecha_estimada < current_date"),
-    uno("SELECT count(*) n FROM biopsias WHERE clinica_id=$1 AND estado IN ('tomada','enviada')"),
-    uno("SELECT count(*) n FROM tareas WHERE clinica_id=$1 AND estado IN ('pendiente','en_curso')"),
-    query("SELECT round(avg(nps),1) AS promedio, count(*) AS n, count(*) FILTER (WHERE nps>=9) AS promotores, count(*) FILTER (WHERE nps<=6) AS detractores FROM encuestas_satisfaccion WHERE clinica_id=$1 AND nps IS NOT NULL AND fecha >= current_date - 180", [c]).then((x) => x.rows[0]),
+          AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado')) ${pac('p.id')}`)),
+    porMinuto(`cumple:${c}:${donde}`, () => uno(`SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD') ${pac('id')}`)),
+    uno(`SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha = current_date + 1 AND estado IN ('reservado','confirmado') ${tur}`),
+    uno(`SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN current_date AND current_date + 1 AND estado='reservado' AND confirmacion <> 'confirmado' ${tur}`),
+    uno("SELECT count(*) n FROM laboratorio WHERE clinica_id=$1 AND estado NOT IN ('recibido','controlado','instalado','cancelado','entregado') AND fecha_estimada < current_date", [c]),
+    uno(`SELECT count(*) n FROM biopsias WHERE clinica_id=$1 AND estado IN ('tomada','enviada') ${pac('paciente_id')}`),
+    uno("SELECT count(*) n FROM tareas WHERE clinica_id=$1 AND estado IN ('pendiente','en_curso')", [c]),
+    query(`SELECT round(avg(nps),1) AS promedio, count(*) AS n, count(*) FILTER (WHERE nps>=9) AS promotores, count(*) FILTER (WHERE nps<=6) AS detractores FROM encuestas_satisfaccion WHERE clinica_id=$1 AND nps IS NOT NULL AND fecha >= current_date - 180`, [c]).then((x) => x.rows[0]),
   ]);
   const n = Number(nps.n);
   return {

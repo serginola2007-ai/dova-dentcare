@@ -131,8 +131,8 @@ async function reporteAntiguedad(clinicaId) {
         UNION ALL SELECT paciente_id, CASE WHEN tipo = ANY($2::text[]) THEN monto WHEN tipo = ANY($3::text[]) THEN -monto ELSE 0 END
           FROM ajustes_cuenta WHERE clinica_id=$1 AND NOT anulado),
       s AS (SELECT paciente_id FROM mov GROUP BY paciente_id HAVING sum(m) > 0)
-     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 ORDER BY p.id`,
-    [clinicaId, AJUSTES_DEBITO, AJUSTES_CREDITO]);
+     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 AND ($4::int[] IS NULL OR dova_sede_paciente(p.id) = ANY($4)) ORDER BY p.id`,
+    [clinicaId, AJUSTES_DEBITO, AJUSTES_CREDITO, require('../../utils/sede').filtro()]);
   const ids = pacs.rows.map((p) => p.id);
   const [pres, pagos, ajustes] = ids.length ? await Promise.all([
     query("SELECT id, paciente_id, fecha, total FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),

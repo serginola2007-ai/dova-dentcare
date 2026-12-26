@@ -13,15 +13,17 @@ const { ApiError } = require('../../middlewares/error.middleware');
 const auditoria = require('../../utils/auditoria');
 const { celdaCsv } = require('../../utils/texto');
 const clinicaRepo = require('../clinica/clinica.repository');
+const sede = require('../../utils/sede');
+const formas = require('../../utils/metodos');
 
 const FECHA_PAGO = "(p.fecha AT TIME ZONE 'America/Asuncion')::date";
-const METODOS = { efectivo: 'Efectivo', tarjeta: 'Tarjeta de crédito', tarjeta_debito: 'Tarjeta de débito', transferencia: 'Transferencia', qr: 'QR' };
 const EST_PLAN = { pendiente: 'Pendiente', aprobado: 'Aprobado', en_proceso: 'En proceso', finalizado: 'Finalizado', cancelado: 'Cancelado' };
 
 /* Cada reporte: grupo, titulo, descripcion, filtros (los que acepta),
    columnas [{k, t, tipo}] (tipo: texto | gs | num | fecha | pct),
    totalizar (claves a sumar) y datos(ctx) → filas. ctx.w(col, filtro) arma
-   las condiciones opcionales con parámetros. */
+   las condiciones opcionales con parámetros. Sucursal elegida arriba: ctx.s(col) para lo que tiene
+   sucursal propia (turnos, cobros) y ctx.pac(col) para lo que es del paciente (dova_sede_paciente). */
 const REPORTES = {
   // ------------------------------------------------------------- CLÍNICOS
   tratamientos_realizados: {
@@ -31,7 +33,7 @@ const REPORTES = {
     datos: (x) => x.q(`SELECT h.fecha, p.apellido || ', ' || p.nombre AS paciente, o.nombre AS odontologo, tr.nombre AS tratamiento, h.procedimiento,
         array_to_string(h.piezas, ', ') AS piezas, CASE WHEN h.firmada THEN 'Sí' ELSE 'No' END AS firmada
       FROM historia_clinica h JOIN pacientes p ON p.id=h.paciente_id LEFT JOIN odontologos o ON o.id=h.odontologo_id LEFT JOIN tratamientos tr ON tr.id=h.tratamiento_id
-      WHERE h.clinica_id=$1 AND h.fecha BETWEEN $2 AND $3 AND h.enmendada_de_id IS NULL ${x.w('h.odontologo_id', 'odontologoId')} ${x.w('h.tratamiento_id', 'tratamientoId')}
+      WHERE h.clinica_id=$1 AND h.fecha BETWEEN $2 AND $3 AND h.enmendada_de_id IS NULL ${x.pac('h.paciente_id')} ${x.w('h.odontologo_id', 'odontologoId')} ${x.w('h.tratamiento_id', 'tratamientoId')}
       ORDER BY h.fecha, h.id`),
   },
   tratamientos_pendientes: {
@@ -44,7 +46,7 @@ const REPORTES = {
         COALESCE(pt.precio,0) - COALESCE(pt.descuento,0) AS precio
       FROM planes_tratamiento pt JOIN pacientes p ON p.id=pt.paciente_id AND p.activo LEFT JOIN odontologos o ON o.id=pt.odontologo_id
       WHERE pt.clinica_id=$1 AND ${x.f.estadoPlan ? x.cond('pt.estado', 'estadoPlan') : "pt.estado IN ('pendiente','aprobado','en_proceso')"}
-        ${x.w('pt.odontologo_id', 'odontologoId')} ${x.w('pt.tratamiento_id', 'tratamientoId')}
+        ${x.pac('pt.paciente_id')} ${x.w('pt.odontologo_id', 'odontologoId')} ${x.w('pt.tratamiento_id', 'tratamientoId')}
       ORDER BY COALESCE(pt.fecha_inicio, pt.creado_en::date)`)).map((r) => ({ ...r, estado: EST_PLAN[r.estado] || r.estado })),
   },
   tratamientos_mas_realizados: {
@@ -54,7 +56,7 @@ const REPORTES = {
     datos: async (x) => {
       const r = await x.q(`SELECT COALESCE(tr.nombre, NULLIF(t.motivo,''), 'Sin tratamiento indicado') AS tratamiento, count(*)::int AS cantidad, count(DISTINCT t.paciente_id)::int AS pacientes
         FROM turnos t LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
-        WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.w('t.odontologo_id', 'odontologoId')}
+        WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.s('t.sede_id')} ${x.w('t.odontologo_id', 'odontologoId')}
         GROUP BY 1 ORDER BY 2 DESC, 1`);
       const tot = r.reduce((s, f) => s + f.cantidad, 0);
       return r.map((f) => ({ ...f, porcentaje: tot ? Math.round((f.cantidad / tot) * 1000) / 10 : 0 }));
@@ -65,7 +67,7 @@ const REPORTES = {
     filtros: ['odontologoId'], totalizar: ['cantidad'],
     columnas: [{ k: 'diagnostico', t: 'Diagnóstico' }, { k: 'cantidad', t: 'Consultas', tipo: 'num' }, { k: 'pacientes', t: 'Pacientes', tipo: 'num' }],
     datos: (x) => x.q(`SELECT min(trim(h.diagnostico)) AS diagnostico, count(*)::int AS cantidad, count(DISTINCT h.paciente_id)::int AS pacientes
-      FROM historia_clinica h WHERE h.clinica_id=$1 AND h.fecha BETWEEN $2 AND $3 AND COALESCE(trim(h.diagnostico),'') <> '' AND h.enmendada_de_id IS NULL ${x.w('h.odontologo_id', 'odontologoId')}
+      FROM historia_clinica h WHERE h.clinica_id=$1 AND h.fecha BETWEEN $2 AND $3 AND COALESCE(trim(h.diagnostico),'') <> '' AND h.enmendada_de_id IS NULL ${x.pac('h.paciente_id')} ${x.w('h.odontologo_id', 'odontologoId')}
       GROUP BY lower(trim(h.diagnostico)) ORDER BY 2 DESC, 1 LIMIT 300`),
   },
   pacientes_nuevos: {
@@ -74,14 +76,14 @@ const REPORTES = {
     columnas: [{ k: 'alta', t: 'Alta', tipo: 'fecha' }, { k: 'paciente', t: 'Paciente' }, { k: 'ci', t: 'C.I.' }, { k: 'telefono', t: 'Teléfono' }, { k: 'como_llego', t: 'Cómo llegó' }, { k: 'primera_visita', t: 'Primera visita', tipo: 'fecha' }],
     datos: (x) => x.q(`SELECT (p.creado_en AT TIME ZONE 'America/Asuncion')::date AS alta, p.apellido || ', ' || p.nombre AS paciente, p.ci, COALESCE(p.whatsapp, p.telefono) AS telefono,
         p.fuente_referencia AS como_llego, (SELECT min(t.fecha) FROM turnos t WHERE t.paciente_id=p.id AND t.estado='atendido') AS primera_visita
-      FROM pacientes p WHERE p.clinica_id=$1 AND p.activo AND (p.creado_en AT TIME ZONE 'America/Asuncion')::date BETWEEN $2 AND $3 ORDER BY p.creado_en`),
+      FROM pacientes p WHERE p.clinica_id=$1 AND p.activo AND (p.creado_en AT TIME ZONE 'America/Asuncion')::date BETWEEN $2 AND $3 ${x.pac('p.id')} ORDER BY p.creado_en`),
   },
   pacientes_recurrentes: {
     grupo: 'Clínicos', titulo: 'Pacientes recurrentes', descripcion: 'Pacientes atendidos dos o más veces en el período.',
     filtros: ['odontologoId'],
     columnas: [{ k: 'paciente', t: 'Paciente' }, { k: 'visitas', t: 'Visitas', tipo: 'num' }, { k: 'primera', t: 'Primera del período', tipo: 'fecha' }, { k: 'ultima', t: 'Última', tipo: 'fecha' }, { k: 'telefono', t: 'Teléfono' }],
     datos: (x) => x.q(`SELECT p.apellido || ', ' || p.nombre AS paciente, count(*)::int AS visitas, min(t.fecha) AS primera, max(t.fecha) AS ultima, COALESCE(p.whatsapp, p.telefono) AS telefono
-      FROM turnos t JOIN pacientes p ON p.id=t.paciente_id WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.w('t.odontologo_id', 'odontologoId')}
+      FROM turnos t JOIN pacientes p ON p.id=t.paciente_id WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.s('t.sede_id')} ${x.w('t.odontologo_id', 'odontologoId')}
       GROUP BY p.id HAVING count(*) >= 2 ORDER BY 2 DESC, 1`),
   },
   produccion_odontologo: {
@@ -89,12 +91,12 @@ const REPORTES = {
     filtros: ['odontologoId'], totalizar: ['atendidos', 'pacientes', 'consultas', 'presupuestado', 'cobrado'],
     columnas: [{ k: 'odontologo', t: 'Odontólogo' }, { k: 'atendidos', t: 'Turnos atendidos', tipo: 'num' }, { k: 'pacientes', t: 'Pacientes', tipo: 'num' }, { k: 'consultas', t: 'Consultas registradas', tipo: 'num' }, { k: 'horas', t: 'Horas en sillón', tipo: 'num' }, { k: 'presupuestado', t: 'Presupuestado', tipo: 'gs' }, { k: 'cobrado', t: 'Cobrado', tipo: 'gs' }],
     datos: (x) => x.q(`SELECT o.nombre AS odontologo,
-        (SELECT count(*)::int FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido') AS atendidos,
-        (SELECT count(DISTINCT t.paciente_id)::int FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido') AS pacientes,
-        (SELECT count(*)::int FROM historia_clinica h WHERE h.odontologo_id=o.id AND h.fecha BETWEEN $2 AND $3 AND h.enmendada_de_id IS NULL) AS consultas,
-        (SELECT round(COALESCE(sum(t.duracion_minutos),0)/60.0, 1) FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido') AS horas,
-        (SELECT COALESCE(sum(pr.total),0) FROM presupuestos pr WHERE pr.odontologo_id=o.id AND pr.estado='aceptado' AND pr.fecha BETWEEN $2 AND $3) AS presupuestado,
-        (SELECT COALESCE(sum(p.monto),0) FROM pagos p LEFT JOIN cuotas cu ON cu.id=p.cuota_id LEFT JOIN planes_pago pp ON pp.id=cu.plan_pago_id JOIN presupuestos pr ON pr.id=COALESCE(p.presupuesto_id, pp.presupuesto_id) WHERE pr.odontologo_id=o.id AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3) AS cobrado
+        (SELECT count(*)::int FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.s('t.sede_id')}) AS atendidos,
+        (SELECT count(DISTINCT t.paciente_id)::int FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.s('t.sede_id')}) AS pacientes,
+        (SELECT count(*)::int FROM historia_clinica h WHERE h.odontologo_id=o.id AND h.fecha BETWEEN $2 AND $3 AND h.enmendada_de_id IS NULL ${x.pac('h.paciente_id')}) AS consultas,
+        (SELECT round(COALESCE(sum(t.duracion_minutos),0)/60.0, 1) FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 AND t.estado='atendido' ${x.s('t.sede_id')}) AS horas,
+        (SELECT COALESCE(sum(pr.total),0) FROM presupuestos pr WHERE pr.odontologo_id=o.id AND pr.estado='aceptado' AND pr.fecha BETWEEN $2 AND $3 ${x.pac('pr.paciente_id')}) AS presupuestado,
+        (SELECT COALESCE(sum(p.monto),0) FROM pagos p LEFT JOIN cuotas cu ON cu.id=p.cuota_id LEFT JOIN planes_pago pp ON pp.id=cu.plan_pago_id JOIN presupuestos pr ON pr.id=COALESCE(p.presupuesto_id, pp.presupuesto_id) WHERE pr.odontologo_id=o.id AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')}) AS cobrado
       FROM odontologos o WHERE o.clinica_id=$1 AND (o.activo OR EXISTS (SELECT 1 FROM turnos t WHERE t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3)) ${x.w('o.id', 'odontologoId')} ORDER BY o.nombre`),
   },
   // ------------------------------------------------------------- FINANCIEROS
@@ -104,12 +106,12 @@ const REPORTES = {
     columnas: [{ k: 'indicador', t: 'Indicador' }, { k: 'valor', t: 'Valor', tipo: 'gs' }, { k: 'detalle', t: 'Detalle' }],
     datos: async (x) => {
       const [fac, cob, anu, pend, venc] = await Promise.all([
-        x.q("SELECT COALESCE(sum(total),0) AS t, count(*)::int AS n FROM facturas WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 AND estado<>'anulada'"),
-        x.q(`SELECT COALESCE(sum(p.monto),0) AS t, count(*)::int AS n, count(DISTINCT p.paciente_id)::int AS pac FROM pagos p WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3`),
-        x.q(`SELECT COALESCE(sum(p.monto),0) AS t, count(*)::int AS n FROM pagos p WHERE p.clinica_id=$1 AND p.estado='anulado' AND ${FECHA_PAGO} BETWEEN $2 AND $3`),
-        x.q(`SELECT COALESCE(sum(s.saldo),0) AS t, count(*)::int AS n FROM (${SQL_SALDOS}) s WHERE s.saldo > 0`),
+        x.q(`SELECT COALESCE(sum(total),0) AS t, count(*)::int AS n FROM facturas WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 AND estado<>'anulada' ${x.pac('paciente_id')}`),
+        x.q(`SELECT COALESCE(sum(p.monto),0) AS t, count(*)::int AS n, count(DISTINCT p.paciente_id)::int AS pac FROM pagos p WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')}`),
+        x.q(`SELECT COALESCE(sum(p.monto),0) AS t, count(*)::int AS n FROM pagos p WHERE p.clinica_id=$1 AND p.estado='anulado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')}`),
+        x.q(`SELECT COALESCE(sum(s.saldo),0) AS t, count(*)::int AS n FROM (${SQL_SALDOS} ${x.pac('pa.id')}) s WHERE s.saldo > 0`),
         x.q(`SELECT COALESCE(sum(c.monto),0) AS t, count(*)::int AS n FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id JOIN pacientes pa ON pa.id=pp.paciente_id AND pa.activo
-             WHERE pp.clinica_id=$1 AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $4::date`),
+             WHERE pp.clinica_id=$1 AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $4::date ${x.pac('pp.paciente_id')}`),
       ]);
       const n = (r) => Number(r[0].t);
       return [
@@ -129,8 +131,8 @@ const REPORTES = {
     columnas: [{ k: 'fecha', t: 'Fecha', tipo: 'fecha' }, { k: 'recibo', t: 'Recibo N.º' }, { k: 'paciente', t: 'Paciente' }, { k: 'concepto', t: 'Concepto' }, { k: 'metodo', t: 'Método' }, { k: 'usuario', t: 'Cobró' }, { k: 'estado', t: 'Estado' }, { k: 'monto', t: 'Monto', tipo: 'gs' }],
     datos: async (x) => (await x.q(`SELECT ${FECHA_PAGO} AS fecha, p.id AS recibo, pa.apellido || ', ' || pa.nombre AS paciente, p.concepto, p.metodo, u.nombre AS usuario, p.estado, p.monto
       FROM pagos p JOIN pacientes pa ON pa.id=p.paciente_id LEFT JOIN usuarios u ON u.id=p.usuario_id
-      WHERE p.clinica_id=$1 AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.f.estadoPago ? `AND ${x.cond('p.estado', 'estadoPago')}` : "AND p.estado='pagado'"} ${x.w('p.metodo', 'metodo')} ${x.w('p.usuario_id', 'usuarioId')}
-      ORDER BY p.fecha, p.id`)).map((r) => ({ ...r, metodo: METODOS[r.metodo] || r.metodo, estado: r.estado === 'pagado' ? 'Cobrado' : 'Anulado' })),
+      WHERE p.clinica_id=$1 AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.f.estadoPago ? `AND ${x.cond('p.estado', 'estadoPago')}` : "AND p.estado='pagado'"} ${x.s('p.sede_id')} ${x.w('p.metodo', 'metodo')} ${x.w('p.usuario_id', 'usuarioId')}
+      ORDER BY p.fecha, p.id`)).map((r) => ({ ...r, metodo: formas.nombre(x.metodos, r.metodo), estado: r.estado === 'pagado' ? 'Cobrado' : 'Anulado' })),
   },
   facturacion: {
     grupo: 'Financieros', titulo: 'Facturación', descripcion: 'Comprobantes emitidos en el período.',
@@ -138,13 +140,13 @@ const REPORTES = {
     columnas: [{ k: 'fecha', t: 'Fecha', tipo: 'fecha' }, { k: 'numero', t: 'Número' }, { k: 'cliente', t: 'Cliente' }, { k: 'documento', t: 'RUC / C.I.' }, { k: 'condicion', t: 'Condición' }, { k: 'estado', t: 'Estado' }, { k: 'iva', t: 'IVA', tipo: 'gs' }, { k: 'total', t: 'Total', tipo: 'gs' }],
     datos: (x) => x.q(`SELECT f.fecha, f.numero_completo AS numero, f.cliente_nombre AS cliente, COALESCE(f.cliente_ruc, f.cliente_documento) AS documento, f.condicion, f.estado,
         COALESCE(f.iva_5,0) + COALESCE(f.iva_10,0) AS iva, f.total
-      FROM facturas f WHERE f.clinica_id=$1 AND f.fecha BETWEEN $2 AND $3 ${x.f.estadoFactura ? `AND ${x.cond('f.estado', 'estadoFactura')}` : "AND f.estado<>'anulada'"} ORDER BY f.fecha, f.id`),
+      FROM facturas f WHERE f.clinica_id=$1 AND f.fecha BETWEEN $2 AND $3 ${x.f.estadoFactura ? `AND ${x.cond('f.estado', 'estadoFactura')}` : "AND f.estado<>'anulada'"} ${x.pac('f.paciente_id')} ORDER BY f.fecha, f.id`),
   },
   saldos_pendientes: {
     grupo: 'Financieros', titulo: 'Saldos pendientes', descripcion: 'Pacientes con saldo a la fecha (presupuestos aceptados − cobros − ajustes). El período no aplica.',
     filtros: [], sinPeriodo: true, totalizar: ['presupuestado', 'pagado', 'saldo'],
     columnas: [{ k: 'paciente', t: 'Paciente' }, { k: 'telefono', t: 'Teléfono' }, { k: 'presupuestado', t: 'Presupuestado', tipo: 'gs' }, { k: 'pagado', t: 'Pagado', tipo: 'gs' }, { k: 'saldo', t: 'Saldo', tipo: 'gs' }, { k: 'ultimo_pago', t: 'Último pago', tipo: 'fecha' }],
-    datos: (x) => x.q(`SELECT s.* FROM (${SQL_SALDOS}) s WHERE s.saldo > 0 ORDER BY s.saldo DESC`),
+    datos: (x) => x.q(`SELECT s.* FROM (${SQL_SALDOS} ${x.pac('pa.id')}) s WHERE s.saldo > 0 ORDER BY s.saldo DESC`),
   },
   cuotas_vencidas: {
     grupo: 'Financieros', titulo: 'Cuotas vencidas', descripcion: 'Cuotas sin pagar con vencimiento anterior a hoy. El período no aplica.',
@@ -153,17 +155,17 @@ const REPORTES = {
     datos: (x) => x.q(`SELECT pa.apellido || ', ' || pa.nombre AS paciente, COALESCE(pa.whatsapp, pa.telefono) AS telefono, c.numero || ' de ' || pp.cantidad_cuotas AS cuota, c.vencimiento,
         ($4::date - c.vencimiento)::int AS dias, c.monto
       FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id JOIN pacientes pa ON pa.id=pp.paciente_id AND pa.activo
-      WHERE pp.clinica_id=$1 AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $4::date ORDER BY c.vencimiento`),
+      WHERE pp.clinica_id=$1 AND pp.estado <> 'cancelado' AND c.estado='pendiente' AND c.vencimiento < $4::date ${x.pac('pp.paciente_id')} ORDER BY c.vencimiento`),
   },
   metodos_pago: {
     grupo: 'Financieros', titulo: 'Métodos de pago', descripcion: 'Cobros del período por método.',
     filtros: ['usuarioId'], totalizar: ['cantidad', 'total'],
     columnas: [{ k: 'metodo', t: 'Método' }, { k: 'cantidad', t: 'Cobros', tipo: 'num' }, { k: 'total', t: 'Total', tipo: 'gs' }, { k: 'porcentaje', t: '% del total', tipo: 'pct' }],
     datos: async (x) => {
-      const r = await x.q(`SELECT p.metodo, count(*)::int AS cantidad, sum(p.monto) AS total FROM pagos p
-        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.w('p.usuario_id', 'usuarioId')} GROUP BY 1 ORDER BY 3 DESC`);
+      const r = formas.agrupar(await x.q(`SELECT p.metodo, count(*)::int AS cantidad, sum(p.monto) AS total FROM pagos p
+        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')} ${x.w('p.usuario_id', 'usuarioId')} GROUP BY 1 ORDER BY 3 DESC`), x.metodos);
       const tot = r.reduce((s, f) => s + Number(f.total), 0);
-      return r.map((f) => ({ ...f, metodo: METODOS[f.metodo] || f.metodo, porcentaje: tot ? Math.round((Number(f.total) / tot) * 1000) / 10 : 0 }));
+      return r.map((f) => ({ ...f, porcentaje: tot ? Math.round((Number(f.total) / tot) * 1000) / 10 : 0 }));
     },
   },
   ingresos_odontologo: {
@@ -173,7 +175,7 @@ const REPORTES = {
     datos: async (x) => {
       const r = await x.q(`SELECT COALESCE(o.nombre, CASE WHEN p.presupuesto_id IS NULL THEN 'Sin presupuesto' ELSE 'Presupuesto sin profesional' END) AS odontologo, count(*)::int AS cantidad, sum(p.monto) AS total
         FROM pagos p LEFT JOIN presupuestos pr ON pr.id=p.presupuesto_id LEFT JOIN odontologos o ON o.id=pr.odontologo_id
-        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.w('p.metodo', 'metodo')} GROUP BY 1 ORDER BY 3 DESC`);
+        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')} ${x.w('p.metodo', 'metodo')} GROUP BY 1 ORDER BY 3 DESC`);
       const tot = r.reduce((s, f) => s + Number(f.total), 0);
       return r.map((f) => ({ ...f, porcentaje: tot ? Math.round((Number(f.total) / tot) * 1000) / 10 : 0 }));
     },
@@ -183,7 +185,7 @@ const REPORTES = {
     filtros: ['metodo', 'tratamientoId'], totalizar: ['total'],
     columnas: [{ k: 'tratamiento', t: 'Tratamiento / concepto' }, { k: 'total', t: 'Total', tipo: 'gs' }, { k: 'porcentaje', t: '% del total', tipo: 'pct' }],
     datos: async (x) => {
-      const r = await x.q(`WITH pg AS (SELECT p.id, p.monto, p.presupuesto_id, p.concepto FROM pagos p WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.w('p.metodo', 'metodo')}),
+      const r = await x.q(`WITH pg AS (SELECT p.id, p.monto, p.presupuesto_id, p.concepto FROM pagos p WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${x.s('p.sede_id')} ${x.w('p.metodo', 'metodo')}),
         it AS (SELECT i.presupuesto_id, i.tratamiento_id, COALESCE(tr.nombre, i.descripcion, 'Ítem') AS nombre, i.cantidad * i.precio_unitario AS importe,
                       sum(i.cantidad * i.precio_unitario) OVER (PARTITION BY i.presupuesto_id) AS total_pres
                FROM presupuesto_items i LEFT JOIN tratamientos tr ON tr.id=i.tratamiento_id WHERE i.presupuesto_id IN (SELECT presupuesto_id FROM pg))
@@ -199,7 +201,7 @@ const REPORTES = {
   },
   // ------------------------------------------------------------- AGENDA
   asistencia: {
-    grupo: 'Agenda', titulo: 'Asistencia, ausencias y ocupación', descripcion: 'Por odontólogo. Horas disponibles = horario de atención configurado (Configuración → página web → horarios) en los días del período, menos bloqueos de agenda.',
+    grupo: 'Agenda', titulo: 'Asistencia, ausencias y ocupación', descripcion: 'Por odontólogo. Horas disponibles = el horario de cada profesional (o el de la clínica, si no tiene uno propio) en los días del período, menos los bloqueos de agenda.',
     filtros: ['odontologoId'], totalizar: ['turnos', 'atendidos', 'ausentes', 'cancelados', 'horas_usadas', 'horas_disponibles'],
     columnas: [{ k: 'odontologo', t: 'Odontólogo' }, { k: 'turnos', t: 'Turnos', tipo: 'num' }, { k: 'atendidos', t: 'Atendidos', tipo: 'num' }, { k: 'ausentes', t: 'Ausencias', tipo: 'num' }, { k: 'cancelados', t: 'Cancelaciones', tipo: 'num' },
       { k: 'asistencia', t: '% asistencia', tipo: 'pct' }, { k: 'horas_usadas', t: 'Horas utilizadas', tipo: 'num' }, { k: 'horas_disponibles', t: 'Horas disponibles', tipo: 'num' }, { k: 'ocupacion', t: '% ocupación', tipo: 'pct' }],
@@ -207,10 +209,10 @@ const REPORTES = {
       const filas = await x.q(`SELECT o.id, o.nombre AS odontologo, count(t.id)::int AS turnos,
           count(*) FILTER (WHERE t.estado='atendido')::int AS atendidos, count(*) FILTER (WHERE t.estado='no_asistio')::int AS ausentes, count(*) FILTER (WHERE t.estado='cancelado')::int AS cancelados,
           round(COALESCE(sum(t.duracion_minutos) FILTER (WHERE t.estado IN ('atendido','reservado','confirmado')),0)/60.0, 1) AS horas_usadas
-        FROM odontologos o LEFT JOIN turnos t ON t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3
+        FROM odontologos o LEFT JOIN turnos t ON t.odontologo_id=o.id AND t.fecha BETWEEN $2 AND $3 ${x.s('t.sede_id')}
         WHERE o.clinica_id=$1 AND (o.activo OR t.id IS NOT NULL) ${x.w('o.id', 'odontologoId')} GROUP BY o.id ORDER BY o.nombre`);
       const disp = await horasDisponibles(x.clinicaId, x.desde, x.hasta);
-      return filas.map((f) => {
+      return filas.filter((f) => !sede.filtro() || f.turnos || disp.get(f.id)).map((f) => {
         const hd = disp.get(f.id);
         const efectivos = f.atendidos + f.ausentes;
         return { odontologo: f.odontologo, turnos: f.turnos, atendidos: f.atendidos, ausentes: f.ausentes, cancelados: f.cancelados,
@@ -226,7 +228,7 @@ const REPORTES = {
     datos: (x) => x.q(`SELECT t.fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, p.apellido || ', ' || p.nombre AS paciente, COALESCE(p.whatsapp, p.telefono) AS telefono, o.nombre AS odontologo,
         COALESCE(tr.nombre, t.motivo) AS motivo, CASE WHEN EXISTS (SELECT 1 FROM turnos t2 WHERE t2.paciente_id=t.paciente_id AND t2.fecha > t.fecha AND t2.estado IN ('reservado','confirmado','atendido')) THEN 'Sí' ELSE 'No' END AS reprogramo
       FROM turnos t JOIN pacientes p ON p.id=t.paciente_id LEFT JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
-      WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='no_asistio' ${x.w('t.odontologo_id', 'odontologoId')} ${x.w('t.tratamiento_id', 'tratamientoId')} ORDER BY t.fecha, t.hora_inicio`),
+      WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='no_asistio' ${x.s('t.sede_id')} ${x.w('t.odontologo_id', 'odontologoId')} ${x.w('t.tratamiento_id', 'tratamientoId')} ORDER BY t.fecha, t.hora_inicio`),
   },
   cancelaciones: {
     grupo: 'Agenda', titulo: 'Cancelaciones', descripcion: 'Turnos cancelados (fecha del turno dentro del período).',
@@ -235,7 +237,7 @@ const REPORTES = {
     datos: (x) => x.q(`SELECT t.fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, p.apellido || ', ' || p.nombre AS paciente, o.nombre AS odontologo, COALESCE(tr.nombre, t.motivo) AS motivo,
         CASE WHEN t.origen='web' THEN 'Página web' ELSE 'Clínica' END AS origen
       FROM turnos t JOIN pacientes p ON p.id=t.paciente_id LEFT JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
-      WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='cancelado' ${x.w('t.odontologo_id', 'odontologoId')} ${x.w('t.tratamiento_id', 'tratamientoId')} ORDER BY t.fecha, t.hora_inicio`),
+      WHERE t.clinica_id=$1 AND t.fecha BETWEEN $2 AND $3 AND t.estado='cancelado' ${x.s('t.sede_id')} ${x.w('t.odontologo_id', 'odontologoId')} ${x.w('t.tratamiento_id', 'tratamientoId')} ORDER BY t.fecha, t.hora_inicio`),
   },
 };
 
@@ -250,22 +252,25 @@ const SQL_SALDOS = `SELECT pa.apellido || ', ' || pa.nombre AS paciente, COALESC
 
 // Horas disponibles por odontólogo activo, según el horario de atención y los bloqueos.
 async function horasDisponibles(clinicaId, desde, hasta) {
-  const cfg = (await query('SELECT horarios FROM web_config WHERE clinica_id=$1 LIMIT 1', [clinicaId]).catch(() => ({ rows: [] }))).rows[0];
-  const out = new Map();
-  if (!cfg || !cfg.horarios) return out;
+  const cfg = await require('../web/web.service').obtenerConfig(clinicaId); const out = new Map();
   const mins = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
   const [odos, bloq] = await Promise.all([
-    query('SELECT id FROM odontologos WHERE clinica_id=$1 AND activo', [clinicaId]),
+    query('SELECT id, sede_id, sedes_dias, horarios FROM odontologos WHERE clinica_id=$1 AND activo', [clinicaId]),
     query(`SELECT odontologo_id, fecha::text AS fecha, COALESCE(fecha_hasta, fecha)::text AS fecha_hasta, to_char(hora_desde,'HH24:MI') AS hd, to_char(hora_hasta,'HH24:MI') AS hh
-           FROM agenda_bloqueos WHERE clinica_id=$1 AND fecha <= $3 AND COALESCE(fecha_hasta, fecha) >= $2`, [clinicaId, desde, hasta]),
+           FROM agenda_bloqueos WHERE clinica_id=$1 AND sillon_id IS NULL AND fecha <= $3 AND COALESCE(fecha_hasta, fecha) >= $2`, [clinicaId, desde, hasta]),
   ]);
+  // En una sucursal cuentan solo los días que cada uno atiende ahí (la misma regla que dova_sede_dia).
+  const solo = sede.filtro(); const { sedes } = await sede.deClinica(clinicaId); const activa = (id) => sedes.some((s) => s.id === id && s.activa); const principal = (sedes.find((s) => s.principal) || {}).id;
+  const ahi = (o, dow) => { if (!solo) return true; const s = Number((o.sedes_dias || {})[dow]) || o.sede_id; return solo.includes(activa(s) ? s : principal); };
   for (const o of odos.rows) out.set(o.id, 0);
   const d = new Date(`${desde}T12:00:00Z`); const fin = new Date(`${hasta}T12:00:00Z`);
   let guard = 0;
   while (d <= fin && guard++ < 800) {
     const iso = d.toISOString().slice(0, 10);
-    const franjas = cfg.horarios[String(d.getUTCDay())] || [];
     for (const o of odos.rows) {
+      if (!ahi(o, d.getUTCDay())) continue;
+      // El horario propio del profesional o, si no cargó uno, el de la clínica (igual que la agenda y el Panel del dueño).
+      const franjas = ((o.horarios && typeof o.horarios === 'object' ? o.horarios : cfg.horarios) || {})[String(d.getUTCDay())] || [];
       let total = 0;
       for (const [a, b] of franjas) {
         let libre = mins(b) - mins(a);
@@ -286,7 +291,7 @@ async function horasDisponibles(clinicaId, desde, hasta) {
 
 const FILTROS = {
   odontologoId: { tipo: 'id' }, tratamientoId: { tipo: 'id' }, usuarioId: { tipo: 'id' },
-  metodo: { tipo: 'enum', valores: Object.keys(METODOS) },
+  metodo: { tipo: 'metodo' },
   estadoPlan: { tipo: 'enum', valores: ['pendiente', 'aprobado', 'en_proceso', 'finalizado', 'cancelado'] },
   estadoPago: { tipo: 'enum', valores: ['pagado', 'anulado'] },
   estadoFactura: { tipo: 'enum', valores: ['pendiente', 'pagada', 'anulada'] },
@@ -300,17 +305,20 @@ async function ejecutar(clinicaId, clave, q) {
   const hasta = /^\d{4}-\d{2}-\d{2}$/.test(q.hasta || '') ? q.hasta : hoy;
   if (desde > hasta) throw new ApiError(400, 'La fecha "desde" es posterior a "hasta"');
   if ((new Date(hasta) - new Date(desde)) / 864e5 > 1830) throw new ApiError(400, 'El período no puede superar 5 años');
-  const f = {};
+  const f = {}; const metodos = await formas.nombres(clinicaId);
   for (const k of def.filtros) {
     const v = q[k]; if (v === undefined || v === '') continue;
     const spec = FILTROS[k];
     if (spec.tipo === 'id') { if (!/^\d+$/.test(String(v))) throw new ApiError(400, `Filtro inválido: ${k}`); f[k] = Number(v); }
+    else if (spec.tipo === 'metodo') { if (typeof v !== 'string' || !metodos[formas.codigo(v)]) throw new ApiError(400, `Filtro inválido: ${k}`); f[k] = formas.codigos(v); }
     else { if (!spec.valores.includes(v)) throw new ApiError(400, `Filtro inválido: ${k}`); f[k] = v; }
   }
   const x = {
-    clinicaId, desde, hasta, f,
+    clinicaId, desde, hasta, f, metodos,
     params: [clinicaId, desde, hasta, hoy],
-    cond(col, k) { this.params.push(f[k]); return `${col} = $${this.params.length}`; },
+    cond(col, k) { this.params.push(f[k]); if (Array.isArray(f[k])) return `${col} = ANY($${this.params.length}::text[])`; return `${col} = $${this.params.length}`; },
+    s(col) { const l = sede.filtro(); if (!l) return ''; this.params.push(l); return `AND ${col} = ANY($${this.params.length}::int[])`; },
+    pac(col) { return this.s(`dova_sede_paciente(${col})`); },
     w(col, k) { return f[k] !== undefined ? `AND ${this.cond(col, k)}` : ''; },
   };
   // $1 clínica, $2 desde, $3 hasta, $4 hoy; los filtros siguen desde $5.
@@ -323,7 +331,7 @@ async function ejecutar(clinicaId, clave, q) {
   };
   const filas = await def.datos(x);
   const totales = def.totalizar ? Object.fromEntries(def.totalizar.map((k) => [k, filas.reduce((s, r) => s + (Number(r[k]) || 0), 0)])) : null;
-  return { clave, grupo: def.grupo, titulo: def.titulo, descripcion: def.descripcion, sinPeriodo: !!def.sinPeriodo, desde, hasta, filtros: f, columnas: def.columnas, filas, totales };
+  return { clave, sucursal: await sede.alcance(clinicaId), grupo: def.grupo, titulo: def.titulo, descripcion: def.descripcion, sinPeriodo: !!def.sinPeriodo, desde, hasta, filtros: f, columnas: def.columnas, filas, totales };
 }
 
 // ---------------------------------------------------------------- exportación
@@ -341,12 +349,12 @@ async function nombresFiltros(clinicaId, f) {
   if (f.odontologoId) out.push(`Odontólogo: ${(await query('SELECT nombre FROM odontologos WHERE clinica_id=$1 AND id=$2', [clinicaId, f.odontologoId])).rows[0]?.nombre || f.odontologoId}`);
   if (f.tratamientoId) out.push(`Tratamiento: ${(await query('SELECT nombre FROM tratamientos WHERE clinica_id=$1 AND id=$2', [clinicaId, f.tratamientoId])).rows[0]?.nombre || f.tratamientoId}`);
   if (f.usuarioId) out.push(`Usuario: ${(await query('SELECT nombre FROM usuarios WHERE clinica_id=$1 AND id=$2', [clinicaId, f.usuarioId])).rows[0]?.nombre || f.usuarioId}`);
-  if (f.metodo) out.push(`Método: ${METODOS[f.metodo]}`);
+  if (f.metodo) out.push(`Método: ${formas.nombre(await formas.nombres(clinicaId), f.metodo[0])}`);
   for (const k of ['estadoPlan', 'estadoPago', 'estadoFactura']) if (f[k]) out.push(`Estado: ${f[k]}`);
   return out;
 }
 function encabezados(r, filtrosTxt) {
-  return [r.titulo, r.sinPeriodo ? `Situación al ${fmtFecha(hoyIso())}` : `Período: ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`, ...filtrosTxt];
+  return [r.titulo, r.sinPeriodo ? `Situación al ${fmtFecha(hoyIso())}` : `Período: ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`, ...(r.sucursal ? [`Sucursal: ${r.sucursal}`] : []), ...filtrosTxt];
 }
 
 function csv(res, r, filtrosTxt) {
@@ -450,7 +458,7 @@ router.get('/centro-opciones', requirePermiso('reportes.view'), async (req, res,
       query('SELECT id, nombre FROM tratamientos WHERE clinica_id=$1 ORDER BY activo DESC, nombre', [c]),
       query('SELECT id, nombre FROM usuarios WHERE clinica_id=$1 ORDER BY activo DESC, nombre', [c]),
     ]);
-    res.json({ odontologos: o.rows, tratamientos: t.rows, usuarios: u.rows, metodos: METODOS, puedeExportar: (req.usuario.permisos || []).includes('reportes.export') });
+    res.json({ odontologos: o.rows, tratamientos: t.rows, usuarios: u.rows, metodos: await formas.nombres(c), puedeExportar: (req.usuario.permisos || []).includes('reportes.export') });
   } catch (e) { next(e); }
 });
 router.get('/centro/:clave', requirePermiso('reportes.view'), async (req, res, next) => {

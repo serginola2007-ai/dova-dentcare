@@ -66,5 +66,5 @@ async function panel(clinicaId) {
   };
 }
 const router = express.Router();
-router.get('/propietario', requirePermiso('rentabilidad.view'), async (req, res, next) => { try { res.json(await panel(req.clinicaId)); } catch (e) { next(e); } });
+router.get('/propietario', requirePermiso('rentabilidad.view'), async (req, res, next) => { try { res.json(await require('../../utils/sede').enToda(() => panel(req.clinicaId))); } catch (e) { next(e); } });
 module.exports = { router, panel, ocupacion };

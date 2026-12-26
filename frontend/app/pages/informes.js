@@ -61,13 +61,13 @@ const DovaInformes = (() => {
         ${kpi(fmtGs(a.cobrado), 'Cobrado', `${a.cobros} cobro(s) ${variacion(a.cobrado, p.cobrado)}`)}
         ${kpi(fmtGs(a.facturado), 'Facturado', `${a.facturas} comprobante(s) ${variacion(a.facturado, p.facturado)}`)}
         ${kpi(a.atendidos, 'Pacientes atendidos', `de ${a.turnos} turno(s) ${variacion(a.atendidos, p.atendidos)}`)}
-        ${kpi(a.ausencias, 'Ausencias', `${a.asistencia === null ? 'sin datos de asistencia' : `${a.asistencia}% de asistencia`} ${variacion(a.ausencias, p.ausencias, { menosEsMejor: true })}`)}
+        ${kpi(a.ausencias, 'Ausencias', `${a.asistencia === null ? 'sin datos de asistencia' : `${String(a.asistencia).replace('.', ',')} % de asistencia`} ${variacion(a.ausencias, p.ausencias, { menosEsMejor: true })}`)}
         ${kpi(a.pacientesNuevos, 'Pacientes nuevos', variacion(a.pacientesNuevos, p.pacientesNuevos))}
         ${kpi(fmtGs(a.aceptado), 'Presupuestos aceptados', `${a.aceptados} de ${a.presupuestos} ${variacion(a.aceptado, p.aceptado)}`)}
         ${kpi(fmtGs(a.egresos), 'Egresos de caja', variacion(a.egresos, p.egresos, { menosEsMejor: true }))}
         ${kpi(a.cancelados, 'Turnos cancelados', variacion(a.cancelados, p.cancelados, { menosEsMejor: true }))}
       </div>
-      <p class="dova-nota">Los porcentajes comparan con ${r.enCurso && tipo !== 'dia' ? `el mismo tramo de ${esc(def.ant)}` : esc(def.ant)} (${X.fmtFecha(r.anterior.desde)}${r.anterior.desde !== r.anterior.hasta ? ` al ${X.fmtFecha(r.anterior.hasta)}` : ''}).</p>
+      <p class="dova-nota">Los porcentajes comparan con ${r.enCurso && tipo !== 'dia' ? `el mismo tramo ${esc(`de ${def.ant}`.replace('de el ', 'del '))}` : esc(def.ant)} (${X.fmtFecha(r.anterior.desde)}${r.anterior.desde !== r.anterior.hasta ? ` al ${X.fmtFecha(r.anterior.hasta)}` : ''}).</p>
       ${r.serie.length ? `<div class="dova-inf-graficos">${series.map((g) => `<div>${X.grafico(g)}</div>`).join('')}</div>` : ''}
       <div class="dova-inf-tablas">
         <section><h4>Cobros por método</h4>${r.metodos.length ? `<table class="dova-tabla"><thead><tr><th>Método</th><th class="num">Cobros</th><th class="num">Total</th></tr></thead><tbody>${r.metodos.map((m) => `<tr><td>${esc(m.metodo)}</td><td class="num">${m.cantidad}</td><td class="num">${fmtGs(m.total)}</td></tr>`).join('')}</tbody></table>` : '<p class="dova-nota">Sin cobros.</p>'}</section>
@@ -86,9 +86,9 @@ const DovaInformes = (() => {
   async function seccion(root, navegar, subInicial) {
     root.innerHTML = '<h2 class="dova-view-title">Informes</h2><div data-subs></div>';
     X.subPestanas(root.querySelector('[data-subs]'), [
-      { id: 'dueno', texto: 'Panel del dueño', visible: X.puede('rentabilidad.view'), render: (c) => DovaPanelDueno.panel(c, navegar) },
-      ...TIPOS.map((t) => ({ id: t.id, texto: t.texto, render: (c) => periodo(c, t.id) })),
-      { id: 'calidad', texto: 'Calidad clínica', visible: X.puede('kpis.view'), render: (c) => DovaPanelDueno.calidad(c, navegar) },
+      { id: 'dueno', texto: 'Panel del dueño', visible: X.puede('rentabilidad.view'), render: DovaSedes.conAlcance('clinica', (c) => DovaPanelDueno.panel(c, navegar)) },
+      ...TIPOS.map((t) => ({ id: t.id, texto: t.texto, render: DovaSedes.conAlcance('informe', (c) => periodo(c, t.id)) })),
+      { id: 'calidad', texto: 'Calidad clínica', visible: X.puede('kpis.view'), render: DovaSedes.conAlcance('clinica', (c) => DovaPanelDueno.calidad(c, navegar)) },
       { id: 'detalle', texto: 'Reportes detallados', render: (c) => DovaReportes.reportes(c, navegar, undefined, { sinTitulo: true }) },
     ], { inicial: subInicial || undefined });
   }

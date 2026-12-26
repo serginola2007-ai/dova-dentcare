@@ -142,7 +142,9 @@ async function panel(clinicaId, q) {
     const abierto = !por.get(sid).cerradoEn; const sinMandar = abierto && !x.enviadoEn && !x.respondidoEn;
     por.get(sid).controles.push({ ...x, respuestas: respuestas.map((r) => ({ ...r, texto: resumenTexto(r) })), estado: x.respondidoEn ? 'respondido' : x.enviadoEn ? 'sin_respuesta' : (x.fecha > hoy ? 'previsto' : (x.fecha < sumar(hoy, -VENCE) ? 'no_enviado' : 'para_enviar')), enviable: sinMandar && x.fecha <= hoy && x.fecha >= sumar(hoy, -VENCE) });
   }
-  const items = [...por.values()]; const orden = (x) => Math.min(...x.controles.map((k) => (k.vistoEn ? 9 : { urgente: 0, atencion: 1 }[k.nivel] ?? (k.enviable ? 2 : 5)))); items.sort((a, b) => orden(a) - orden(b));
+  // De la sucursal elegida, más los urgentes sin ver de cualquiera: una molestia no puede quedar escondida por mirar otro local.
+  const urgente = (x) => x.controles.some((k) => k.nivel === 'urgente' && !k.vistoEn); const suyos = pid ? null : new Set(await require('../../utils/sede').soloPacientes([...por.values()], (x) => x.pacienteId));
+  const items = [...por.values()].filter((x) => !suyos || suyos.has(x) || urgente(x)); const orden = (x) => Math.min(...x.controles.map((k) => (k.vistoEn ? 9 : { urgente: 0, atencion: 1 }[k.nivel] ?? (k.enviable ? 2 : 5)))); items.sort((a, b) => orden(a) - orden(b));
   const todos = items.filter((x) => !x.cerradoEn).flatMap((x) => x.controles);
   const conf = (await query("SELECT postratamiento_auto AS auto, (SELECT count(*)::int FROM tratamientos WHERE clinica_id=$1 AND activo AND seguimiento_dias<>'{}') AS n FROM clinicas WHERE id=$1", [clinicaId])).rows[0];
   return { items, reglas: REGLAS, tratamientos: conf.n, automatico: conf.auto && require('../../utils/whatsapp').configurado(clinicaId), resumen: { paraMirar: todos.filter((x) => ['urgente', 'atencion'].includes(x.nivel) && !x.vistoEn).length, urgentes: todos.filter((x) => x.nivel === 'urgente' && !x.vistoEn).length, paraEnviar: todos.filter((x) => x.enviable).length, abiertos: items.filter((x) => !x.cerradoEn).length } };

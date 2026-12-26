@@ -63,11 +63,11 @@ async function guardarConfiguracion(clinicaId, d, actor) {
 /* ------------------------------------------------------------ contenido */
 async function datos(clinicaId, fechaTxt) {
   const fecha = fechaTxt || hoyIso();
-  const r = await informes.periodo(clinicaId, 'dia', fecha);
+  const r = await require('../../utils/sede').enToda(() => informes.periodo(clinicaId, 'dia', fecha));
   const [clin, faltaron, caja, manana] = await Promise.all([
     query('SELECT nombre FROM clinicas WHERE id=$1', [clinicaId]),
     query(`SELECT p.nombre, p.apellido FROM turnos t JOIN pacientes p ON p.id=t.paciente_id WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado='no_asistio' ORDER BY t.hora_inicio LIMIT 6`, [clinicaId, fecha]),
-    query("SELECT estado FROM caja_aperturas WHERE clinica_id=$1 ORDER BY id DESC LIMIT 1", [clinicaId]),
+    query("SELECT estado FROM caja_aperturas WHERE clinica_id=$1 ORDER BY (estado='abierta') DESC, id DESC LIMIT 1", [clinicaId]),
     query("SELECT count(*)::int n FROM turnos WHERE clinica_id=$1 AND fecha=$2 AND estado IN ('reservado','confirmado')", [clinicaId, sumarDias(fecha, 1)]),
   ]);
   return {

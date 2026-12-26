@@ -96,8 +96,8 @@ async function listar(clinicaId, fecha, actor = null, { soloMios = false } = {})
   const r = await query(`${SELECT_TURNO.replace(' FROM turnos t', ', e.envio_estado, e.envio_error, e.envio_canal, e.envio_respuesta, e.envio_en, e.envio_remitente FROM turnos t')}
       LEFT JOIN LATERAL (SELECT e.estado AS envio_estado, e.error AS envio_error, e.canal AS envio_canal, e.respuesta AS envio_respuesta, e.actualizado_en AS envio_en, e.remitente AS envio_remitente
                            FROM recordatorios_envios e WHERE e.turno_id=t.id AND e.tipo='turno') e ON true
-     WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado IN ('reservado','confirmado') AND ($3::int IS NULL OR t.odontologo_id=$3::int)
-     ORDER BY t.hora_inicio`, [clinicaId, f, filtroOdo]);
+     WHERE t.clinica_id=$1 AND t.fecha=$2 AND t.estado IN ('reservado','confirmado') AND ($3::int IS NULL OR t.odontologo_id=$3::int) AND ($4::int[] IS NULL OR t.sede_id = ANY($4))
+     ORDER BY t.hora_inicio`, [clinicaId, f, filtroOdo, require('../../utils/sede').filtro()]);
   return { fecha: f, whatsappConectado: whatsapp.configurado(clinicaId), turnos: r.rows.map((t) => ({
     id: t.id, fecha: t.fecha, hora: t.hora, estado: t.estado, confirmacion: t.confirmacion, paciente_id: t.paciente_id, nombre: t.nombre, apellido: t.apellido,
     odontologo_nombre: t.odontologo_nombre, envio: t.envio_estado ? { estado: t.envio_estado, error: t.envio_error, canal: t.envio_canal, respuesta: t.envio_respuesta, en: t.envio_en } : null,

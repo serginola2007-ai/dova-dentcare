@@ -12,14 +12,14 @@ const DovaFinanzas = (() => {
     montar(root, nav);
     root.innerHTML = `<h2 class="dova-view-title">Finanzas</h2><div data-subs></div>`;
     X.subPestanas(root.querySelector('[data-subs]'), [
-      { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: (c) => subDeuda(c) },
-      { id: 'compromisos', texto: 'Compromisos de pago', visible: puede('cobranza.manage', 'cuenta_corriente.view', 'pagos.create'), render: (c) => DovaCompromisos.seccion(c) },
-      { id: 'cobro', texto: 'Avisos de cobro', visible: puede('cobranza.manage'), render: subCobro },
-      { id: 'banco', texto: 'Conciliación bancaria', visible: puede('conciliacion.manage'), render: (c) => DovaConciliacion.seccion(c) },
+      { id: 'deuda', texto: 'Quién debe y desde cuándo', visible: puede('cuenta_corriente.view', 'reportes.view'), render: DovaSedes.conAlcance('pacientes', (c) => subDeuda(c)) },
+      { id: 'compromisos', texto: 'Compromisos de pago', visible: puede('cobranza.manage', 'cuenta_corriente.view', 'pagos.create'), render: DovaSedes.conAlcance('pacientes', (c) => DovaCompromisos.seccion(c)) },
+      { id: 'cobro', texto: 'Avisos de cobro', visible: puede('cobranza.manage'), render: DovaSedes.conAlcance('pacientes', subCobro) },
+      { id: 'banco', texto: 'Conciliación bancaria', visible: puede('conciliacion.manage'), render: DovaSedes.conAlcance('clinica', (c) => DovaConciliacion.seccion(c)) },
       { id: 'online', texto: 'Cobro online', visible: puede('cobro_online.manage'), render: (c) => DovaPlataforma.cobroOnline(c) },
-      { id: 'comisiones', texto: 'Comisiones', visible: puede('comisiones.view', 'comisiones.manage'), render: subComisiones },
-      { id: 'rentabilidad', texto: 'Rentabilidad', visible: puede('rentabilidad.view'), render: subRentabilidad },
-      { id: 'metas', texto: 'Metas', visible: puede('metas.manage', 'kpis.view', 'comisiones.view'), render: subMetas },
+      { id: 'comisiones', texto: 'Comisiones', visible: puede('comisiones.view', 'comisiones.manage'), render: DovaSedes.conAlcance('clinica', subComisiones) },
+      { id: 'rentabilidad', texto: 'Rentabilidad', visible: puede('rentabilidad.view'), render: DovaSedes.conAlcance('clinica', subRentabilidad) },
+      { id: 'metas', texto: 'Metas', visible: puede('metas.manage', 'kpis.view', 'comisiones.view'), render: DovaSedes.conAlcance('clinica', subMetas) },
       { id: 'seguros', texto: 'Seguros y convenios', visible: puede('aseguradoras.manage'), render: subSeguros },
       { id: 'listas', texto: 'Listas de precios', visible: puede('listas_precios.manage'), render: subListas },
       { id: 'cierre', texto: 'Cerrar meses', visible: puede('clinica.config.manage'), render: subCierre },

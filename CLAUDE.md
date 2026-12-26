@@ -31,7 +31,7 @@ backend/            Node 22 + Express 5 + PostgreSQL (node-pg-migrate)
   src/config/       env.js, db.js, seguridad.js (sesiones, cookies, límites: todo por env)
   src/modules/*     un módulo por área: *.routes.js / *.service.js / *.repository.js
   src/utils/        auditoria, sesiones, cookies, montos, recurso (CRUD genérico con lista blanca y `soloPropio(req)` para limitar filas al usuario), tiempoReal (SSE)
-  src/db/migrations 0001…0091 — SOLO se agregan nuevas, nunca se editan las viejas
+  src/db/migrations 0001…0092 — SOLO se agregan nuevas, nunca se editan las viejas
   src/db/seed.js    roles, permisos, admin (nunca deja admin/admin en producción)
   scripts/          migrar.js, verificar-sintaxis.js, crear-usuario-app.sql
   tests/seguridad/  pruebas de seguridad (ver SECURITY-TESTS.md)
@@ -397,3 +397,9 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Volumen y accesibilidad (25/12/2026)
 - Buscar por nombre de paciente en otra tabla: una sola consulta de ids (`busqueda.idsPorNombre`) y `= ANY(ids)`, nunca repetir el LIKE sobre turnos o cobros. Lo que recorre todas las fichas y se pide en Inicio va con `porMinuto` (seguimiento).
 - `tests/ui-accesibilidad.js` (necesita `AXE`=ruta de axe-core) tiene que dar 0. Un enlace dentro de un texto va subrayado.
+
+## Informes y seguimiento por sucursal (0092, 26/12/2026)
+- Un listado o informe nuevo respeta la sucursal: columna propia (`sede_id`) si el hecho ocurrió en una; si es del paciente, `dova_sede_paciente(paciente_id)` en SQL o `sede.soloPacientes(filas)` sobre una lista ya calculada. En `centro.js`: `x.s(col)` y `x.pac(col)`. Las sucursales tienen que sumar el total: lo controla `tests/sucursales-informes.test.js`.
+- Lo que es siempre de toda la clínica se calcula con `sede.enToda(fn)` y la pestaña lo dice con `DovaSedes.conAlcance('clinica', render)` (`pacientes` e `informe` para lo demás).
+- Lo que alguien tiene que atender ya (urgencias) no se esconde por sucursal.
+- Nombres de formas de pago: siempre `utils/metodos.js`, nunca una lista suelta. `tarjeta` es el código viejo de `tarjeta_credito`.

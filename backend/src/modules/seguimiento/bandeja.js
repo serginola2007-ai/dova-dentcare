@@ -115,7 +115,7 @@ router.get('/bandeja', requirePermiso(...VER), h(async (req) => {
   const pm = new Map(pacs.map((p) => [p.id, p]));
   const clinica = await clinicaRepo.findById(c);
   const nomClin = (clinica && clinica.nombre) || 'la clínica';
-  let out = filas.filter((f) => pm.has(f.paciente_id));
+  let out = await require('../../utils/sede').soloPacientes(filas.filter((f) => pm.has(f.paciente_id)));
   // El mensaje y el enlace de WhatsApp se arman solo para la página que se muestra.
   const completar = (f) => {
     const p = pm.get(f.paciente_id);

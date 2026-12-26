@@ -14,6 +14,17 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Informes, Seguimiento y Finanzas por sucursal (0092, 26/12/2026)
+- Con una sucursal elegida arriba, **Informes, los reportes detallados (y sus PDF, Excel y CSV), Seguimiento, Quién debe, Avisos de cobro, Compromisos y los avisos de Inicio** muestran solo lo de esa sucursal, y la pantalla dice de cuál. Las sucursales suman siempre el total de la clínica.
+- Turnos, cobros y caja cuentan donde ocurrieron. Lo que es del paciente (deuda, controles, presupuestos, facturas, paciente nuevo) va a la sucursal de su último turno; quien todavía no tuvo turno, a la principal.
+- **Siguen siendo de toda la clínica**, y lo aclaran: Panel del dueño, Calidad clínica, Comisiones, Rentabilidad, Metas y Conciliación bancaria. También el resumen del día y todos los envíos automáticos.
+- Una molestia urgente después de un tratamiento se ve desde cualquier sucursal hasta que alguien la atienda.
+- **Corregido:** en los informes, «Tarjeta de crédito» salía como `tarjeta_credito`, y el filtro por tarjeta de crédito del reporte de cobros traía solo los registros viejos. Ahora se usan los nombres que puso la clínica.
+- **Corregido:** «Asistencia, ausencias y ocupación» dejaba vacías las horas disponibles si el horario estaba cargado en cada profesional y no en la clínica.
+- **Corregido:** el resumen del día podía decir que la caja estaba cerrada con otra sucursal abierta.
+- La migración 0092 agrega una función y no toca datos.
+- Pruebas: `sucursales-informes.test.js` (33), `ui-sucursales-informes.js` (19). Con 50.000 pacientes, ninguna de estas pantallas pasa de un segundo.
+
 ## Volumen, accesibilidad y manuales (25/12/2026)
 
 - **Medido con una clínica de 50.068 pacientes, 133.723 turnos, 116.647 cobros y 5.030 insumos:** 185 consultas, mediana 3 ms, una sola pasa de 1 segundo (Panel del dueño, 1,4 s).

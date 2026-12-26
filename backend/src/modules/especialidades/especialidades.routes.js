@@ -363,7 +363,7 @@ router.use('/evaluaciones', crearRecurso({
 
 // ================================ BIOPSIAS ================================
 router.use('/biopsias', crearRecurso({
-  tabla: 'biopsias', modulo: 'biopsias', porPaciente: true, permisos: P, actualizadoEn: true, borrado: 'fisico', joinPaciente: true,
+  tabla: 'biopsias', modulo: 'biopsias', porPaciente: true, sedePaciente: true, permisos: P, actualizadoEn: true, borrado: 'fisico', joinPaciente: true,
   orden: "(t.estado='cerrada'), t.fecha_toma DESC", selectExtra: 'o.nombre AS odontologo_nombre', joins: 'LEFT JOIN odontologos o ON o.id = t.odontologo_id',
   filtros: { estado: { col: 'estado' } },
   campos: {
@@ -439,7 +439,7 @@ extra.get('/anestesia-dosis-maxima', requirePermiso(...VER), (req, res, next) =>
 
 // ============================ PIEZAS EN OBSERVACIÓN ============================
 router.use('/observaciones', crearRecurso({
-  tabla: 'piezas_observacion', modulo: 'seguimiento', porPaciente: true,
+  tabla: 'piezas_observacion', modulo: 'seguimiento', porPaciente: true, sedePaciente: true,
   permisos: { ver: [...VER, 'seguimiento.view'], editar: ['especialidades.edit', 'pacientes.clinical.edit', 'odontograma.edit'] },
   actualizadoEn: true, borrado: 'fisico', joinPaciente: true, orden: "(t.estado <> 'en_observacion'), t.fecha_reevaluacion NULLS LAST",
   selectExtra: 'o.nombre AS odontologo_nombre', joins: 'LEFT JOIN odontologos o ON o.id = t.odontologo_id',
@@ -459,7 +459,7 @@ router.use('/observaciones', crearRecurso({
 
 // ============================ CONTROLES PROGRAMADOS ============================
 router.use('/controles', crearRecurso({
-  tabla: 'controles_programados', modulo: 'seguimiento', porPaciente: true,
+  tabla: 'controles_programados', modulo: 'seguimiento', porPaciente: true, sedePaciente: true,
   permisos: { ver: [...VER, 'seguimiento.view', 'recalls.view'], editar: ['especialidades.edit', 'seguimiento.manage'] },
   actualizadoEn: true, borrado: 'fisico', joinPaciente: true, orden: "(t.estado <> 'pendiente'), t.fecha_programada",
   selectExtra: 'o.nombre AS odontologo_nombre', joins: 'LEFT JOIN odontologos o ON o.id = t.odontologo_id',

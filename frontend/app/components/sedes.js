@@ -15,6 +15,21 @@ const DovaSedes = (() => {
     lugar.querySelector('[data-sede]').addEventListener('change', (e) => cambiar(Number(e.target.value) || null));
   }
 
+  // Dice de qué es lo que se está viendo cuando hay una sucursal elegida. En «Todas», o sin sucursales, no agrega nada.
+  let mias = null; const cuales = () => { if (!mias) { mias = DOVA.get('/sedes/mias').catch(() => ({ sedes: [] })); setTimeout(() => { mias = null; }, 60000); } return mias; };
+  const TEXTO = {
+    pacientes: (n) => `Estás viendo ${n}: sus turnos y los pacientes que se atendieron ahí la última vez.`,
+    informe: (n) => `Solo ${n}. Turnos, cobros y caja son los de la sucursal; facturas, presupuestos y pacientes nuevos, los de los pacientes que se atienden ahí.`,
+    clinica: (n) => `Estos datos son de toda la clínica, no solo de ${n}.`,
+  };
+  const aviso = (tipo) => `<p class="dova-nota" data-alcance="${tipo}" hidden></p>`;
+  async function nombrar(root) {
+    const l = [...root.querySelectorAll('[data-alcance]')]; if (!l.length) return; const r = await cuales(); if (!r.sedes.length) return;
+    const n = r.actual ? r.sedes.filter((s) => s.id === r.actual) : r.limitada ? r.sedes : []; if (n.length) l.forEach((p) => { p.textContent = TEXTO[p.dataset.alcance](n.map((s) => s.nombre).join(' y ')); p.hidden = false; });
+  }
+  // Envuelve una pestaña: la aclaración queda arriba aunque la pestaña se vuelva a dibujar.
+  const conAlcance = (tipo, fn) => (c, ...a) => { c.innerHTML = `${aviso(tipo)}<div></div>`; nombrar(c); return fn(c.lastElementChild, ...a); };
+
   // ---------- Pantalla
   const campos = [{ k: 'nombre', label: 'Nombre', req: true, max: 80 }, { k: 'direccion', label: 'Dirección', max: 200, ancho: 'completo' }, { k: 'telefono', label: 'Teléfono', max: 40 }];
   async function sucursales(c) {
@@ -58,7 +73,7 @@ const DovaSedes = (() => {
     root.innerHTML = '<h2 class="dova-view-title">Sucursales</h2><div data-subs></div>';
     X.subPestanas(root.querySelector('[data-subs]'), [{ id: 'lista', texto: 'Sucursales', render: sucursales }, { id: 'profesionales', texto: 'Dónde atiende cada uno', render: profesionales }, { id: 'personas', texto: 'Quién trabaja en cada una', render: personas }, { id: 'comparar', texto: 'Comparar', render: (c) => comparar(c) }]);
   }
-  return { iniciar, cambiar, cajas, seccion, puedeAdministrar: () => puede('sedes.manage') };
+  return { iniciar, conAlcance, aviso, nombrar, cambiar, cajas, seccion, puedeAdministrar: () => puede('sedes.manage') };
 })();
 window.DovaSedes = DovaSedes;
 DovaPantallas.registrar('sucursales', { permiso: 'sedes.manage', dibujar: (c) => DovaSedes.seccion(c) });

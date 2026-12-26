@@ -24,6 +24,15 @@ async function resolver(req) {
   const pedida = Number(req.get('X-DOVA-Sede')) || null; if (pedida && lista.some((s) => s.id === pedida)) c.sedeId = pedida; else if (lista.length === 1) c.sedeId = lista[0].id;
 }
 const filtro = () => { const c = contexto.actual(); return c.sedeId ? [c.sedeId] : c.sedes || null; };
+// De una lista ya calculada, solo lo de los pacientes de esta sucursal (la de su último turno: dova_sede_paciente). Sin filtro la devuelve igual.
+async function soloPacientes(filas, id = (f) => f.paciente_id) {
+  const f = filtro(); if (!f || !filas.length) return filas; const ids = [...new Set(filas.map(id).filter(Boolean))];
+  const suyos = new Set((await query('SELECT x AS id FROM unnest($1::int[]) x WHERE dova_sede_paciente(x) = ANY($2::int[])', [ids, f])).rows.map((r) => r.id)); return filas.filter((r) => !id(r) || suyos.has(id(r)));
+}
+// El nombre de lo que se está mirando, para los títulos («Norte»); null = toda la clínica.
+async function alcance(cid) { const f = filtro(); if (!f) return null; const { sedes } = await deClinica(cid); return sedes.filter((s) => f.includes(s.id)).map((s) => s.nombre).join(', ') || null; }
+// Lo que siempre es de toda la clínica (Panel del dueño, resumen del día), aunque la persona esté parada en una sucursal.
+const enToda = (fn) => contexto.correr({ ...contexto.actual(), sedeId: null, sedes: null }, fn);
 const actual = () => contexto.actual().sedeId || null;
 async function elegida(cid) {
   const { sedes } = await deClinica(cid); if (!sedes.length) return null; const c = contexto.actual(); if (c.sedeId) return c.sedeId;
@@ -33,4 +42,4 @@ async function elegida(cid) {
 function exigir(sedeId, que = 'Ese turno') { const { sedes } = contexto.actual(); if (sedes && sedeId && !sedes.includes(sedeId)) throw new ApiError(403, `${que} es de otra sucursal`, { codigo: 'OTRA_SEDE' }); }
 // Hace fn() como si se estuviera en esa sucursal (los insumos de un turno salen de donde se atendió, no de donde está quien lo marca).
 const en = (sedeId, fn) => (sedeId ? contexto.correr({ ...contexto.actual(), sedeId: Number(sedeId) }, fn) : fn());
-module.exports = { resolver, filtro, actual, elegida, exigir, en, deClinica, permitidas, cambio };
+module.exports = { resolver, filtro, actual, elegida, exigir, en, enToda, soloPacientes, alcance, deClinica, permitidas, cambio };

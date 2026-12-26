@@ -14,6 +14,7 @@ const DovaSeguimiento = (() => {
     const p = await DOVA.get('/seguimiento/panel');
     root.innerHTML = `<h2 class="dova-view-title">Seguimiento de pacientes</h2>
       <p class="dova-subtitulo">Todo lo que hay que hacer para que ningún paciente se pierda: controles vencidos, tratamientos sin turno, pacientes para reactivar y recordatorios.</p>
+      ${DovaSedes.aviso('pacientes')}
       <div class="dova-ext-kpis">
         ${kpi(p.recallsVencidos, 'Controles periódicos atrasados', { alerta: p.recallsVencidos > 0, ir: 'recalls', sub: `${p.recallsProximos} en los próximos 30 días` })}
         ${kpi(p.controlesVencidos, 'Controles vencidos', { alerta: p.controlesVencidos > 0, ir: 'controles', sub: `${p.controlesSemana} esta semana` })}
@@ -28,6 +29,7 @@ const DovaSeguimiento = (() => {
         ${p.nps ? kpi(p.nps.puntaje, 'Satisfacción de pacientes (últimos 6 meses)', { sub: `${p.nps.encuestas} encuestas` }) : ''}
       </div>
       <div data-subs></div>`;
+    DovaSedes.nombrar(root);
     const subs = root.querySelector('[data-subs]');
     const pest = [
       { id: 'bandeja', texto: 'Para contactar', render: subBandeja },

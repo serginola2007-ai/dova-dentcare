@@ -197,12 +197,14 @@ async function listar(clinicaId, { soloHoy } = {}) {
   const c = await cfgClinica(clinicaId);
   const hoy = hoyIso();
   const hasta = sumarDias(hoy, Math.max(c.cobranza_dias_antes, 7));
-  const [vig, comp, cuotas, press, ats] = await Promise.all([
+  let [vig, comp, cuotas, press, ats] = await Promise.all([
     compromisos.vigentes(clinicaId), compromisosDe(clinicaId),
     query(`${SELECT_CUOTAS} AND c.vencimiento <= $2 ORDER BY c.vencimiento, p.apellido LIMIT 5000`, [clinicaId, hasta]),
     query(`${SELECT_PRESUPUESTOS} ORDER BY pr.fecha LIMIT 5000`, [clinicaId]),
     atencionesDe(clinicaId),
   ]);
+  // De la sucursal elegida arriba. Los envíos automáticos no tienen sucursal: recorren todos.
+  const solo = (l) => require('../../utils/sede').soloPacientes(l); [cuotas.rows, press.rows, ats, comp] = await Promise.all([solo(cuotas.rows), solo(press.rows), solo(ats), solo(comp)]);
   const fmt = (x, e, tipo) => ({
     tipo, id: x.id, pacienteId: x.paciente_id, paciente: `${x.nombre} ${x.apellido}`, telefono: x.whatsapp || x.telefono || null,
     noEnviable: motivoNoEnviable(x), etapa: e.etapa, toca: e.toca && !motivoNoEnviable(x) && (tipo === 'compromiso' || tipo === 'presupuesto' || !vig.has(x.paciente_id)),

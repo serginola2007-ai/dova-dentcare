@@ -143,7 +143,7 @@ async function lista(clinicaId, { vista = 'vencidos', dias = 30, tipoId, odontol
       LIMIT 10000`,
     params
   );
-  let filas = r.rows;
+  let filas = await require('../../utils/sede').soloPacientes(r.rows);
   if (vista === 'sin_turno') filas = filas.filter((f) => !f.proximo_turno);
   const clinica = await nombreClinica(clinicaId);
   return filas.map((f) => ({

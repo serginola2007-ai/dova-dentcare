@@ -57,7 +57,7 @@ const DovaReportes = (() => {
         const res = cuerpo.querySelector('[data-res]'); res.innerHTML = X.cargando;
         try {
           const r = await DOVA.get(`/reportes/centro/${actual.clave}?${qs()}`);
-          res.innerHTML = `<p class="dova-nota">${r.filas.length} fila(s)${r.sinPeriodo ? '' : ` · ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`}</p>
+          res.innerHTML = `<p class="dova-nota">${r.sucursal ? `Sucursal: ${esc(r.sucursal)} · ` : ''}${r.filas.length} fila(s)${r.sinPeriodo ? '' : ` · ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`}</p>
             <div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-rep-tabla"><thead><tr>${r.columnas.map((c) => `<th class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>
             ${r.filas.slice(0, 1000).map((fl) => `<tr>${r.columnas.map((c) => `<td class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${celda(fl[c.k], c.tipo)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${r.columnas.length}">No hay datos con estos filtros.</td></tr>`}
             </tbody>${r.totales && r.filas.length ? `<tfoot><tr>${r.columnas.map((c, i) => `<td class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${i === 0 ? '<strong>Total</strong>' : r.totales[c.k] !== undefined ? `<strong>${celda(r.totales[c.k], c.tipo)}</strong>` : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>

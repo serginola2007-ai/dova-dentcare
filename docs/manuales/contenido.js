@@ -234,6 +234,7 @@ const gestion = (r) => [
     'Si la clínica abre otro local, agregalo en **Sucursales**. Todo lo cargado hasta ese día queda en el que ya funcionaba.',
     'Indicá **Dónde atiende cada uno** y **Quién trabaja en cada una**, y cargá los sillones de la nueva.',
     'Arriba se elige en cuál se está trabajando. La agenda, la caja y el stock son de cada una; los pacientes, de toda la clínica.',
+    'También cambian **Informes**, **Seguimiento** y **Quién debe**: muestran lo de esa sucursal, y para lo que es del paciente, a quienes se atendieron ahí la última vez. Con **Todas las sucursales** se ve el total. El Panel del dueño siempre es de toda la clínica.',
     'Con **Trasladar insumos** se pasa stock de una a otra. **Comparar** muestra los números de cada una y el total.',
   ] },
   { t: 'Pedidos sobre datos personales', p: 'Un paciente puede pedir una copia de sus datos, corregirlos, que se eliminen o no recibir mensajes. Los pedidos llegan a **Privacidad → Pedidos**, con la fecha límite para responder. En **Quién abrió cada ficha** se ve qué usuario la consultó y cuándo.', nota: 'DOVA no elimina a quien tiene historia clínica o cobros: hay que conservarlos.' },

@@ -1,4 +1,7 @@
 const { query } = require('../../config/db');
+const sede = require('../../utils/sede');
+// Condición de la sucursal elegida arriba (parámetro n); sin sucursal no filtra.
+const en = (col, n) => `AND ($${n}::int[] IS NULL OR ${col} = ANY($${n}))`;
 
 /* Todas las consultas acá son agregaciones (SUM/COUNT/GROUP BY) hechas en
    una sola query por indicador -- nunca traer filas crudas al Node para
@@ -8,8 +11,8 @@ const { query } = require('../../config/db');
 async function ingresosPorPeriodo(clinicaId, { desde, hasta }) {
   const res = await query(
     `SELECT COALESCE(SUM(monto), 0) AS total, COUNT(*) AS cantidad
-     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3`,
-    [clinicaId, desde, hasta]
+     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3 ${en('sede_id', 4)}`,
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return { total: Number(res.rows[0].total), cantidad: Number(res.rows[0].cantidad) };
 }
@@ -17,9 +20,9 @@ async function ingresosPorPeriodo(clinicaId, { desde, hasta }) {
 async function ingresosPorDia(clinicaId, { desde, hasta }) {
   const res = await query(
     `SELECT fecha::date AS fecha, COALESCE(SUM(monto),0) AS total
-     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3
+     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3 ${en('sede_id', 4)}
      GROUP BY fecha::date ORDER BY fecha::date`,
-    [clinicaId, desde, hasta]
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return res.rows.map((r) => ({ fecha: r.fecha, total: Number(r.total) }));
 }
@@ -27,9 +30,9 @@ async function ingresosPorDia(clinicaId, { desde, hasta }) {
 async function ingresosPorMetodo(clinicaId, { desde, hasta }) {
   const res = await query(
     `SELECT metodo, COALESCE(SUM(monto),0) AS total, COUNT(*) AS cantidad
-     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3
+     FROM pagos WHERE clinica_id=$1 AND estado='pagado' AND fecha BETWEEN $2 AND $3 ${en('sede_id', 4)}
      GROUP BY metodo ORDER BY total DESC`,
-    [clinicaId, desde, hasta]
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return res.rows.map((r) => ({ metodo: r.metodo, total: Number(r.total), cantidad: Number(r.cantidad) }));
 }
@@ -37,8 +40,8 @@ async function ingresosPorMetodo(clinicaId, { desde, hasta }) {
 async function turnosPorEstado(clinicaId, { desde, hasta }) {
   const res = await query(
     `SELECT estado, COUNT(*) AS cantidad FROM turnos
-     WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 GROUP BY estado`,
-    [clinicaId, desde, hasta]
+     WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 ${en('sede_id', 4)} GROUP BY estado`,
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return res.rows.map((r) => ({ estado: r.estado, cantidad: Number(r.cantidad) }));
 }
@@ -48,8 +51,8 @@ async function tasaInasistencia(clinicaId, { desde, hasta }) {
     `SELECT
        COUNT(*) FILTER (WHERE estado = 'no_asistio') AS ausentes,
        COUNT(*) AS total
-     FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3`,
-    [clinicaId, desde, hasta]
+     FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN $2 AND $3 ${en('sede_id', 4)}`,
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   const ausentes = Number(res.rows[0].ausentes);
   const total = Number(res.rows[0].total);
@@ -62,9 +65,9 @@ async function topTratamientos(clinicaId, { desde, hasta, limite = 10 }) {
      FROM presupuesto_items pi
      JOIN presupuestos p ON p.id = pi.presupuesto_id
      JOIN tratamientos t ON t.id = pi.tratamiento_id
-     WHERE p.clinica_id=$1 AND p.creado_en::date BETWEEN $2 AND $3
+     WHERE p.clinica_id=$1 AND p.creado_en::date BETWEEN $2 AND $3 ${en('dova_sede_paciente(p.paciente_id)', 5)}
      GROUP BY t.nombre ORDER BY cantidad DESC LIMIT $4`,
-    [clinicaId, desde, hasta, limite]
+    [clinicaId, desde, hasta, limite, sede.filtro()]
   );
   return res.rows.map((r) => ({ nombre: r.nombre, cantidad: Number(r.cantidad), total: Number(r.total) }));
 }
@@ -73,17 +76,17 @@ async function productividadOdontologos(clinicaId, { desde, hasta }) {
   const res = await query(
     `SELECT o.nombre, COUNT(t.id) AS turnos_atendidos
      FROM turnos t JOIN odontologos o ON o.id = t.odontologo_id
-     WHERE t.clinica_id=$1 AND t.estado IN ('atendido','confirmado') AND t.fecha BETWEEN $2 AND $3
+     WHERE t.clinica_id=$1 AND t.estado IN ('atendido','confirmado') AND t.fecha BETWEEN $2 AND $3 ${en('t.sede_id', 4)}
      GROUP BY o.nombre ORDER BY turnos_atendidos DESC`,
-    [clinicaId, desde, hasta]
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return res.rows.map((r) => ({ nombre: r.nombre, turnosAtendidos: Number(r.turnos_atendidos) }));
 }
 
 async function pacientesNuevos(clinicaId, { desde, hasta }) {
   const res = await query(
-    `SELECT COUNT(*) AS cantidad FROM pacientes WHERE clinica_id=$1 AND creado_en::date BETWEEN $2 AND $3`,
-    [clinicaId, desde, hasta]
+    `SELECT COUNT(*) AS cantidad FROM pacientes WHERE clinica_id=$1 AND creado_en::date BETWEEN $2 AND $3 ${en('dova_sede_paciente(id)', 4)}`,
+    [clinicaId, desde, hasta, sede.filtro()]
   );
   return Number(res.rows[0].cantidad);
 }
@@ -101,10 +104,10 @@ async function consumoInsumosPorPeriodo(clinicaId, { desde, hasta, limite = 10 }
      FROM movimientos_inventario m
      JOIN insumos i ON i.id = m.insumo_id
      WHERE i.clinica_id=$1 AND m.tipo IN ('salida','perdida','vencimiento')
-       AND m.creado_en::date BETWEEN $2 AND $3
+       AND m.creado_en::date BETWEEN $2 AND $3 ${en('m.sede_id', 5)}
      GROUP BY i.id, i.nombre, i.categoria
      ORDER BY cantidad_consumida DESC LIMIT $4`,
-    [clinicaId, desde, hasta, limite]
+    [clinicaId, desde, hasta, limite, sede.filtro()]
   );
   return res.rows.map((r) => ({
     nombre: r.nombre, categoria: r.categoria,
@@ -115,8 +118,8 @@ async function consumoInsumosPorPeriodo(clinicaId, { desde, hasta, limite = 10 }
 // ---- Alertas para el dashboard (deben ser reales, nunca simuladas) ----
 async function alertaStockBajo(clinicaId) {
   const res = await query(
-    `SELECT COUNT(*) AS cantidad FROM insumos WHERE clinica_id=$1 AND activo=true AND stock_actual <= stock_minimo`,
-    [clinicaId]
+    `SELECT COUNT(*) AS cantidad FROM insumos WHERE clinica_id=$1 AND activo=true AND dova_stock(id, stock_actual, $2::int) <= stock_minimo`,
+    [clinicaId, sede.actual()]
   );
   return Number(res.rows[0].cantidad);
 }
@@ -124,16 +127,16 @@ async function alertaStockBajo(clinicaId) {
 async function alertaCuotasVencidas(clinicaId) {
   const res = await query(
     `SELECT COUNT(*) AS cantidad FROM cuotas c JOIN planes_pago pp ON pp.id = c.plan_pago_id
-     WHERE pp.clinica_id=$1 AND c.estado='pendiente' AND c.vencimiento < CURRENT_DATE`,
-    [clinicaId]
+     WHERE pp.clinica_id=$1 AND c.estado='pendiente' AND c.vencimiento < CURRENT_DATE ${en('dova_sede_paciente(pp.paciente_id)', 2)}`,
+    [clinicaId, sede.filtro()]
   );
   return Number(res.rows[0].cantidad);
 }
 
 async function alertaTurnosHoy(clinicaId) {
   const res = await query(
-    `SELECT COUNT(*) AS cantidad FROM turnos WHERE clinica_id=$1 AND fecha = CURRENT_DATE AND estado NOT IN ('cancelado')`,
-    [clinicaId]
+    `SELECT COUNT(*) AS cantidad FROM turnos WHERE clinica_id=$1 AND fecha = CURRENT_DATE AND estado NOT IN ('cancelado','reprogramado') ${en('sede_id', 2)}`,
+    [clinicaId, sede.filtro()]
   );
   return Number(res.rows[0].cantidad);
 }
@@ -158,8 +161,8 @@ async function alertaInsumosPorVencer(clinicaId, diasAdelante = 30) {
 
 async function alertaCajaAbierta(clinicaId) {
   const res = await query(
-    `SELECT id, abierta_en, fecha FROM caja_aperturas WHERE clinica_id=$1 AND estado='abierta' LIMIT 1`,
-    [clinicaId]
+    `SELECT id, abierta_en, fecha FROM caja_aperturas WHERE clinica_id=$1 AND estado='abierta' ${en('sede_id', 2)} LIMIT 1`,
+    [clinicaId, sede.filtro()]
   );
   return res.rows[0] || null;
 }

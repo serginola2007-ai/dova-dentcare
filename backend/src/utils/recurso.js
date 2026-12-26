@@ -174,6 +174,9 @@ function crearRecurso(cfg) {
       if (cfg.borrado && cfg.borrado.startsWith('logico:') && req.query.incluirInactivos !== 'true') {
         cond.push(`t.${cfg.borrado.split(':')[1]} = true`);
       }
+      // Con una sucursal elegida, el listado general es de sus pacientes (la ficha de uno siempre muestra todo).
+      const sedes = cfg.sedePaciente && !req.query.pacienteId ? require('./sede').filtro() : null;
+      if (sedes) { params.push(sedes); cond.push(`dova_sede_paciente(t.paciente_id) = ANY($${params.length}::int[])`); }
       const propio = limite(req);
       if (propio) {
         if (propio.valor === null || propio.valor === undefined) cond.push('false');

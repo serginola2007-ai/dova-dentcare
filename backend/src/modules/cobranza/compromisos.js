@@ -25,6 +25,8 @@ const BASE = `WITH c AS (
 const COLS = `e.id, e.paciente_id AS "pacienteId", e.monto::float AS monto, e.fecha::text AS fecha, e.nota, e.estado, e.cobrado::float AS cobrado, e.creado_en AS "creadoEn", e.cancelado_motivo AS motivo,
   p.nombre || ' ' || p.apellido AS paciente, p.telefono, p.whatsapp, p.acepta_whatsapp, u.nombre AS responsable, e.responsable_id AS "responsableId", cu.nombre AS "creadoPor"`;
 const DESDE = 'FROM e JOIN pacientes p ON p.id=e.paciente_id LEFT JOIN usuarios u ON u.id=e.responsable_id LEFT JOIN usuarios cu ON cu.id=e.creado_por';
+// Con una sucursal elegida ($4), los de sus pacientes. Lo automático (vigentes, avisarVencidos) no pasa por acá.
+const DE_SEDE = '($4::int[] IS NULL OR dova_sede_paciente(e.paciente_id) = ANY($4))';
 const params = (cid) => [cid, hoyIso(), TZ()];
 const ESTADOS = ['vigente', 'cumplido', 'tarde', 'parcial', 'incumplido', 'cancelado'];
 
@@ -35,14 +37,14 @@ const salida = (f) => {
   return { ...x, falta, whatsapp: tel && ['vigente', 'parcial', 'incumplido'].includes(x.estado) ? enlaceWhatsapp(whatsapp || telefono, `Hola ${x.paciente.split(' ')[0]}, te recordamos que quedamos en el pago de ${gs(falta)} para el ${fmtDia(x.fecha)}. Cualquier cosa, avisanos.`) : null };
 };
 async function listar(clinicaId, q = {}) {
-  const p = params(clinicaId); const cond = [];
+  const s = require('../../utils/sede').filtro(); const p = [...params(clinicaId), q.pacienteId ? null : s]; const cond = [DE_SEDE];
   if (q.estado) { if (!ESTADOS.includes(q.estado) && q.estado !== 'abiertos') throw new ApiError(400, 'Estado inválido'); if (q.estado === 'abiertos') cond.push("e.estado IN ('vigente','parcial','incumplido') AND e.siguiente IS NULL"); else { p.push(q.estado); cond.push(`e.estado=$${p.length}`); } }
   if (q.pacienteId) { const n = Number(q.pacienteId); if (!Number.isInteger(n)) throw new ApiError(400, 'Paciente inválido'); p.push(n); cond.push(`e.paciente_id=$${p.length}`); }
-  const r = await query(`${BASE} SELECT ${COLS} ${DESDE} ${cond.length ? `WHERE ${cond.join(' AND ')}` : ''} ORDER BY (e.estado IN ('incumplido','parcial')) DESC, e.fecha ${q.estado === 'abiertos' ? 'ASC' : 'DESC'}, e.id DESC LIMIT 500`, p);
+  const r = await query(`${BASE} SELECT ${COLS} ${DESDE} WHERE ${cond.join(' AND ')} ORDER BY (e.estado IN ('incumplido','parcial')) DESC, e.fecha ${q.estado === 'abiertos' ? 'ASC' : 'DESC'}, e.id DESC LIMIT 500`, p);
   // Cumplimiento de los que ya vencieron en los últimos 90 días (sin los cancelados).
   const t = (await query(`${BASE} SELECT count(*) FILTER (WHERE estado='vigente')::int AS vigentes, COALESCE(sum(monto-cobrado) FILTER (WHERE estado='vigente'),0)::float AS esperado,
       count(*) FILTER (WHERE estado IN ('parcial','incumplido') AND siguiente IS NULL)::int AS vencidos, count(*) FILTER (WHERE estado='cumplido' AND fecha >= $2::date-90)::int AS cumplidos,
-      count(*) FILTER (WHERE estado IN ('cumplido','tarde','parcial','incumplido') AND fecha >= $2::date-90)::int AS cerrados FROM e`, params(clinicaId))).rows[0];
+      count(*) FILTER (WHERE estado IN ('cumplido','tarde','parcial','incumplido') AND fecha >= $2::date-90)::int AS cerrados FROM e WHERE ${DE_SEDE}`, [...params(clinicaId), s])).rows[0];
   return { items: r.rows.map(salida), resumen: { ...t, cumplimiento: t.cerrados ? Math.round((t.cumplidos / t.cerrados) * 100) : null } };
 }
 
