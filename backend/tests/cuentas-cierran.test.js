@@ -54,7 +54,7 @@ const filas = async (s, p) => (await db.query(s, p)).rows;
       unirFichas: async () => { const l = await filas('SELECT id FROM pacientes WHERE id = ANY($1) AND activo ORDER BY id', [pacs]); if (l.length < 6) return null; const a = uno(l).id; const b = uno(l.filter((x) => x.id !== a)).id; return req('POST', `/pacientes/${a}/unir`, { otroId: b, cedulasDistintas: true }); },
       separarFichas: async () => { const x = await cual('SELECT id FROM pacientes_uniones WHERE unida_id = ANY($1) AND deshecha_en IS NULL ORDER BY id'); return x && req('POST', `/pacientes/uniones/${x.id}/deshacer`, {}); },
     };
-    const peso = { unirFichas: 1, caja: 1, cancelarPresupuesto: 1, anularPlan: 1, movimientoCaja: 1 };
+    const peso = { unirFichas: 1, caja: 1, cancelarPresupuesto: 1, anularPlan: 2, movimientoCaja: 1 };
     const bolsa = Object.keys(ops).flatMap((k) => Array(peso[k] || 3).fill(k));
     for (let i = 0; i < PASOS; i += 5) {
       const tanda = Array.from({ length: 5 }, () => uno(bolsa));
