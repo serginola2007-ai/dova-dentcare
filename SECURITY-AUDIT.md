@@ -63,7 +63,7 @@ Riesgo residual:
 
 ## 1. Inventario de rutas
 
-`backend/tests/seguridad/rutas.json` se genera con `enumerar-rutas.py` leyendo `app.js` y cada `*.routes.js`. Hay **524 rutas** (516 de la 2.ª ronda + 8 de la 3.ª), más `GET /api/eventos` (tiempo real), que se declara en `app.js`.
+`backend/tests/seguridad/rutas.json` se genera con `enumerar-rutas.js`, que se lo pregunta a la aplicación armada (desde el 26/12/2026: 785 rutas; antes leía archivos y se le escapaban 26). Hay **524 rutas** (516 de la 2.ª ronda + 8 de la 3.ª), más `GET /api/eventos` (tiempo real), que se declara en `app.js`.
 
 | Módulo | Rutas | Con permiso (`requirePermiso`) | Solo sesión o pública |
 |---|---|---|---|

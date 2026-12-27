@@ -17,7 +17,7 @@ NODE_ENV=production APP_DATABASE_URL=postgres://dova_app:clave-de-prueba@localho
   JWT_SECRET=$JWT_SECRET JWT_REFRESH_SECRET=<otro de 32+> API_LIMITE_POR_MINUTO=100000 PORT=4500 node src/server.js &
 
 node tests/seguridad/preparar.js            # usuario sin permisos y "Clínica B"
-python3 tests/seguridad/enumerar-rutas.py   # inventario de rutas → rutas.json
+node tests/seguridad/enumerar-rutas.js   # inventario de rutas → rutas.json
 
 node tests/seguridad/barrido-rutas.js
 node tests/seguridad/idor-clinicas.js <idPacienteDeLaClínicaA>

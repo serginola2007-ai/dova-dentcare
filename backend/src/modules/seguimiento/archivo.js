@@ -37,7 +37,7 @@ router.get('/archivar', requirePermiso(...VER), h(async (req) => {
   const meses = mesesDe(req.query.meses);
   const out = { meses };
   for (const [k, t] of Object.entries(TIPOS)) {
-    out[k] = Number((await query(`SELECT count(*) n FROM ${t.tabla} t WHERE t.clinica_id=$1 AND t.estado=$2 AND t.${t.fecha} < (current_date - ($3::int * interval '1 month'))`, [req.clinicaId, t.activo, meses])).rows[0].n);
+    out[k] = Number((await query(`SELECT count(*) n FROM ${t.tabla} t WHERE t.clinica_id=$1 AND t.estado=$2 AND t.${t.fecha} < (current_date - ($3::int * interval '1 month')) AND EXISTS (SELECT 1 FROM pacientes p WHERE p.id=t.paciente_id AND p.activo)`, [req.clinicaId, t.activo, meses])).rows[0].n);
     out[`${k}Archivados`] = Number((await query(`SELECT count(*) n FROM ${t.tabla} WHERE clinica_id=$1 AND estado='archivado'`, [req.clinicaId])).rows[0].n);
   }
   return out;
@@ -48,7 +48,7 @@ router.post('/archivar', requirePermiso('seguimiento.manage', 'recalls.manage'),
   const t = tipoDe(b.tipo); const meses = mesesDe(b.meses);
   if (!puede(req, t.permiso)) throw new ApiError(403, 'No tenés permiso para archivar estos controles');
   const ids = await conCandado(`archivo:${req.clinicaId}:${b.tipo}`, async () => (await query(`UPDATE ${t.tabla} t SET estado='archivado', actualizado_en=now()
-      WHERE t.clinica_id=$1 AND t.estado=$2 AND t.${t.fecha} < (current_date - ($3::int * interval '1 month')) RETURNING t.id`, [req.clinicaId, t.activo, meses])).rows.map((x) => x.id));
+      WHERE t.clinica_id=$1 AND t.estado=$2 AND t.${t.fecha} < (current_date - ($3::int * interval '1 month')) AND EXISTS (SELECT 1 FROM pacientes p WHERE p.id=t.paciente_id AND p.activo) RETURNING t.id`, [req.clinicaId, t.activo, meses])).rows.map((x) => x.id));
   if (ids.length) {
     await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'archivar_pendientes', modulo: 'seguimiento',
       detalle: { tipo: b.tipo, meses, cantidad: ids.length, ids: ids.slice(0, 2000) } });

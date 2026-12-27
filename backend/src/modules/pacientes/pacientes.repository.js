@@ -7,14 +7,14 @@ const COLUMNAS = `
   odontologo_principal_id, activo, creado_en, actualizado_en,
   fuente_referencia, referido_por_paciente_id, responsable_paciente_id, responsable_nombre,
   responsable_parentesco, responsable_telefono, responsable_ci, grupo_familiar,
-  acepta_whatsapp, acepta_recordatorios, grupo_sanguineo, lista_precio_id
+  acepta_whatsapp, acepta_recordatorios, grupo_sanguineo, lista_precio_id, unida_a
 `;
 
 async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos = false, soloEliminados = false }) {
   const condiciones = ['clinica_id = $1'];
   const params = [clinicaId];
 
-  if (soloEliminados) condiciones.push('activo = false');
+  if (soloEliminados) condiciones.push('activo = false AND unida_a IS NULL');
   else if (!incluirInactivos) condiciones.push('activo = true');
   if (q) {
     // Sin acentos y sin mayúsculas, nombre y apellido juntos ("juan perez" encuentra "Juan Pérez"),
@@ -69,7 +69,7 @@ async function obtenerPorCi(clinicaId, ci) {
   if (!ci) return null;
   const res = await query(
     `SELECT id, activo FROM pacientes WHERE clinica_id = $1 AND ci = $2 ORDER BY activo DESC LIMIT 1`,
-    [clinicaId, ci]
+    [clinicaId, require('../../utils/cedula').limpiarCi(ci)]
   );
   return res.rows[0] || null;
 }

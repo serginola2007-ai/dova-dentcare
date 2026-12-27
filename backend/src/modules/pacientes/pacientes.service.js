@@ -1,3 +1,4 @@
+const { limpiarCi } = require('../../utils/cedula');
 const { ApiError } = require('../../middlewares/error.middleware');
 const repo = require('./pacientes.repository');
 const auditoria = require('../../utils/auditoria');
@@ -42,7 +43,8 @@ async function validarExtras(clinicaId, datos, pacienteId) {
   }
 }
 
-async function crear(clinicaId, datos, usuario) {
+async function crear(clinicaId, datosRecibidos, usuario) {
+  const datos = datosRecibidos.ci ? { ...datosRecibidos, ci: limpiarCi(datosRecibidos.ci) } : datosRecibidos;
   await validarExtras(clinicaId, datos);
   // Bajo candado por cédula: dos altas simultáneas del mismo paciente no se duplican.
   const { conCandado } = require('../../config/db');
@@ -63,9 +65,12 @@ async function crear(clinicaId, datos, usuario) {
   return paciente;
 }
 
-async function actualizar(clinicaId, id, datos, usuario) {
+async function actualizar(clinicaId, id, datosRecibidos, usuario) {
   const actual = await repo.obtenerPorId(clinicaId, id);
   if (!actual) throw new ApiError(404, 'Paciente no encontrado');
+  // Misma cédula escrita de otra forma: no es un cambio (una ficha repetida de antes se tiene que poder editar igual).
+  const datos = { ...datosRecibidos };
+  if (datos.ci) { if (limpiarCi(datos.ci) === limpiarCi(actual.ci)) delete datos.ci; else datos.ci = limpiarCi(datos.ci); }
   await validarExtras(clinicaId, datos, id);
 
   if (datos.ci && datos.ci !== actual.ci) {
@@ -117,9 +122,10 @@ async function eliminar(clinicaId, id, usuario) {
 }
 
 async function restaurar(clinicaId, id, usuario) {
-  const p = (await query('SELECT id, ci, activo FROM pacientes WHERE clinica_id=$1 AND id=$2', [clinicaId, Number(id)])).rows[0];
+  const p = (await query('SELECT id, ci, activo, unida_a FROM pacientes WHERE clinica_id=$1 AND id=$2', [clinicaId, Number(id)])).rows[0];
   if (!p) throw new ApiError(404, 'Paciente no encontrado');
   if (p.activo) return { ok: true };
+  if (p.unida_a) throw new ApiError(409, 'Esta ficha se unió a otra. Para recuperarla, deshacé la unión desde Pacientes → «Fichas repetidas».');
   if (p.ci) {
     const otro = (await query('SELECT 1 FROM pacientes WHERE clinica_id=$1 AND ci=$2 AND activo AND id<>$3', [clinicaId, p.ci, p.id])).rowCount;
     if (otro) throw new ApiError(409, 'Ya hay otro paciente activo con esa cédula. Revisá cuál es el correcto antes de restaurar.');

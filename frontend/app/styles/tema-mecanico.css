@@ -828,11 +828,11 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
   .dova-main .dova-toolbar #pacientes-buscar { flex: 1 1 100%; order: -2; }
   #btn-nuevo-paciente { order: -3; position: absolute; top: 14px; right: 16px; min-height: 34px !important; padding: 0 14px; border-radius: 17px !important; font-size: 14px !important; }
   #btn-importar-pacientes { display: none; }
-  #btn-ver-eliminados { min-height: 32px !important; padding: 0 12px; border-radius: 16px !important; font-size: 13px !important; background: var(--ios-card) !important; color: var(--ink) !important; }
+  #btn-ver-eliminados, #btn-fichas-repetidas { flex: 1 1 0; min-height: 32px !important; padding: 0 12px; border-radius: 16px !important; font-size: 13px !important; background: var(--ios-card) !important; color: var(--ink) !important; }
   .dova-main:has(#pacientes-buscar) { position: relative; }
   .dova-pac-tabla tr { position: relative; display: grid !important; grid-template-columns: 40px minmax(0, 1fr) 14px; grid-template-areas: "av nom ch" "av sub ch"; column-gap: 12px; row-gap: 0; align-items: center; padding: 10px 16px !important; }
   .dova-pac-tabla tr::after { content: '›'; grid-area: ch; align-self: center; font-size: 22px; color: var(--ios-chev); }
-  .dova-pac-tabla td { padding: 0 !important; display: block !important; }
+  .dova-pac-tabla td { padding: 0 !important; display: block !important; text-align: left !important; border: 0 !important; }
   .dova-pac-tabla td::before { content: none !important; }
   .dova-pac-tabla td.dova-pac-nombre { grid-area: nom; display: contents !important; }
   .dova-pac-av { display: grid; grid-area: av; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ios-verde-suave); color: var(--mec-primario); font-size: 14px; font-weight: 700; }

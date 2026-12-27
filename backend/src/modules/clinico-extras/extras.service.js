@@ -205,7 +205,8 @@ async function crearConsentimiento(clinicaId, datos, actor) {
    modificar ni borrar (disparador en la base), solo anular. */
 const crypto = require('crypto');
 function huellaConsentimiento(c) {
-  const datos = [c.id, c.paciente_id, c.procedimiento, c.texto, c.firma_paciente || '', c.firma_odontologo || '', c.firmante_nombre || '', c.firmante_documento || '',
+  const datos = [c.id, c.paciente_firma_id || c.paciente_id, // al unir fichas, vale la ficha con la que se firmó
+     c.procedimiento, c.texto, c.firma_paciente || '', c.firma_odontologo || '', c.firmante_nombre || '', c.firmante_documento || '',
     c.firmante_relacion || '', c.firmado_en ? new Date(c.firmado_en).toISOString() : ''];
   return crypto.createHash('sha256').update(JSON.stringify(datos)).digest('hex');
 }

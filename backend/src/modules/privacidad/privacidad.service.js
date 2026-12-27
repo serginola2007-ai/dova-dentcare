@@ -113,6 +113,7 @@ async function borrar(cid, pid, d, u) {
     // Donde al borrar la ficha quedaría su nombre o su teléfono suelto, se borra antes.
     for (const t of ['interesados', 'wa_conversaciones', 'web_solicitudes']) await query(`DELETE FROM ${t} WHERE clinica_id=$1 AND paciente_id=$2`, [cid, id]);
     await query("UPDATE privacidad_solicitudes SET nombre='Persona eliminada', contacto=NULL, detalle=NULL WHERE clinica_id=$1 AND paciente_id=$2", [cid, id]);
+    await query('DELETE FROM pacientes WHERE clinica_id=$1 AND unida_a=$2', [cid, id]); // las fichas repetidas que se le unieron
     await query('DELETE FROM pacientes WHERE clinica_id=$1 AND id=$2', [cid, id]);
     await auditoria.registrar({ clinicaId: cid, usuarioId: u.id, usuarioNombre: u.nombre, accion: 'eliminar_datos_paciente', modulo: 'privacidad', entidadId: id, detalle: { definitivo: true } }); return { ok: true };
   });

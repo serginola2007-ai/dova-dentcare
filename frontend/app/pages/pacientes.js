@@ -12,6 +12,7 @@ const DovaPacientes = (() => {
       <div class="dova-toolbar">
         <input id="pacientes-buscar" type="search" placeholder="Buscar por nombre, C.I. o teléfono…" class="dova-input-buscar" autocomplete="off" />
         ${puedeBorrar ? '<button id="btn-ver-eliminados" class="dova-btn-secundario" aria-pressed="false">Ver eliminados</button>' : ''}
+        ${window.DovaUnir && DovaUnir.puede() ? '<button id="btn-fichas-repetidas" class="dova-btn-secundario" type="button">Fichas repetidas</button>' : ''}
         ${DOVA.tienePermiso('pacientes.create') && window.DovaImportar ? '<button id="btn-importar-pacientes" class="dova-btn-secundario" type="button">Importar desde Excel</button>' : ''}
         ${DOVA.tienePermiso('pacientes.create') ? '<button id="btn-nuevo-paciente" class="dova-btn-primary">+ Nuevo paciente</button>' : ''}
       </div>
@@ -113,6 +114,8 @@ const DovaPacientes = (() => {
         try { await DOVA.post(`/pacientes/${res.dataset.restaurarPaciente}/restaurar`, {}); toast('Paciente restaurado', 'ok'); cargar(); } catch (e) { toast(e.message, 'error'); res.disabled = false; }
       }
     });
+    const btnRep = document.getElementById('btn-fichas-repetidas');
+    if (btnRep) btnRep.addEventListener('click', () => DovaUnir.abrir({ alCambiar: cargar, verFicha: navegarAFicha }));
     const btnImp = document.getElementById('btn-importar-pacientes');
     if (btnImp) btnImp.addEventListener('click', () => DovaImportar.abrir(cargar));
     const btnNuevo = document.getElementById('btn-nuevo-paciente');

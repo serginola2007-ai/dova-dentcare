@@ -13,7 +13,7 @@ export JWT_SECRET=<el mismo del servidor>      # para auditoria2.test.js
 NODE_ENV=production JWT_SECRET=<32+ caracteres> JWT_REFRESH_SECRET=<otro> \
   API_LIMITE_POR_MINUTO=100000 PORT=4500 node src/server.js
 node tests/seguridad/preparar.js               # usuario sin permisos y "Clínica B"
-python3 tests/seguridad/enumerar-rutas.py      # inventario de rutas → rutas.json
+node tests/seguridad/enumerar-rutas.js      # inventario de rutas → rutas.json
 ```
 
 `API_LIMITE_POR_MINUTO` solo sube el tope general de pedidos para que el barrido pueda hacer miles de pedidos seguidos. Los límites de login, de la página pública y de exportación siguen activos.

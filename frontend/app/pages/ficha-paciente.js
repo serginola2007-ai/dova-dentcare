@@ -214,10 +214,11 @@ const DovaFichaPaciente = (() => {
         </div>
         <div class="dova-ficha-acciones">
           ${DOVA.tienePermiso('historia_clinica.edit') && paciente.activo !== false ? `<button class="dova-btn-primary" data-iniciar-consulta="${id}">Iniciar consulta</button>` : ''}
+          ${window.DovaUnir && DovaUnir.puede() && paciente.activo !== false ? `<button class="dova-btn-secundario dova-no-movil" data-unir-ficha="${id}">Unir con otra ficha</button>` : ''}
           ${DOVA.tienePermiso('pacientes.delete') && paciente.activo !== false ? `<button class="dova-btn-secundario dova-btn-peligro" data-eliminar-ficha="${id}" data-nombre="${esc(paciente.nombre)} ${esc(paciente.apellido)}">Eliminar paciente</button>` : ''}
         </div>
       </div>
-      ${paciente.activo === false ? `<div class="dova-alerta-eliminado">Este paciente está <strong>eliminado</strong>. ${DOVA.tienePermiso('pacientes.delete') ? `<button class="dova-btn-link" data-restaurar-ficha="${id}">Restaurar</button>` : ''}</div>` : ''}
+      ${paciente.unida_a ? `<div class="dova-alerta-eliminado">Esta ficha se <strong>unió a otra</strong> del mismo paciente. Todo lo suyo está ahí. <button class="dova-btn-link" data-ir-ficha-unida="${paciente.unida_a}">Abrir la ficha actual</button></div>` : paciente.activo === false ? `<div class="dova-alerta-eliminado">Este paciente está <strong>eliminado</strong>. ${DOVA.tienePermiso('pacientes.delete') ? `<button class="dova-btn-link" data-restaurar-ficha="${id}">Restaurar</button>` : ''}</div>` : ''}
 
       ${alertasClinicasHtml(paciente)}
 
@@ -329,6 +330,10 @@ const DovaFichaPaciente = (() => {
 
     const btnConsulta = document.querySelector('[data-iniciar-consulta]');
     if (btnConsulta) btnConsulta.addEventListener('click', () => navegarAConsulta(btnConsulta.dataset.iniciarConsulta));
+    const btnUnir = document.querySelector('[data-unir-ficha]');
+    if (btnUnir) btnUnir.addEventListener('click', () => DovaUnir.elegir(btnUnir.dataset.unirFicha, (r) => DovaApp.navegar('paciente', String(r.pacienteId))));
+    const btnUnida = document.querySelector('[data-ir-ficha-unida]');
+    if (btnUnida) btnUnida.addEventListener('click', () => DovaApp.navegar('paciente', btnUnida.dataset.irFichaUnida));
     const btnEliminar = document.querySelector('[data-eliminar-ficha]');
     if (btnEliminar) btnEliminar.addEventListener('click', () => confirmarEliminarPaciente(btnEliminar.dataset.eliminarFicha, btnEliminar.dataset.nombre, volver));
     const btnRestaurar = document.querySelector('[data-restaurar-ficha]');

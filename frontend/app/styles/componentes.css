@@ -985,3 +985,29 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-monto-leido { display: block; margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .dova-monto-leido:empty { display: none; }
 .dova-ext-campo .dova-monto-leido { margin: -6px 0 10px; }
+
+/* Fichas repetidas (components/unir-fichas.js). */
+.dova-unir-lista { list-style: none; margin: 12px 0; padding: 0; }
+.dova-unir-lista > li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); }
+.dova-unir-lista > li > div:first-child { flex: 1; min-width: 0; }
+.dova-unir-lista p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.dova-unir-acc { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.dova-unir-lista > .dova-unir-vacio { display: block; color: var(--ink-soft); }
+.dova-unir-hechas ul { list-style: none; margin: 8px 0; padding: 0; }
+.dova-unir-hechas li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; }
+.dova-unir-par { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 12px 0; }
+.dova-unir-ficha { border-top: 3px solid var(--border); padding-top: 10px; min-width: 0; }
+.dova-unir-queda { border-top-color: var(--terracotta); }
+.dova-unir-rol { margin: 0; font-size: 12px; color: var(--ink-soft); }
+.dova-unir-queda .dova-unir-rol { color: var(--terracotta); font-weight: 600; }
+.dova-unir-ficha h4 { margin: 2px 0 8px; font-size: 16px; overflow-wrap: anywhere; }
+.dova-unir-ficha dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+.dova-unir-ficha dt { color: var(--ink-soft); }
+.dova-unir-ficha dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .dova-unir-lista > li { flex-direction: column; align-items: stretch; }
+  .dova-unir-acc { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .dova-unir-par { gap: 14px; }
+  .dova-unir-ficha dl { grid-template-columns: 1fr; gap: 0; }
+  .dova-unir-ficha dd { text-align: left; margin-bottom: 6px; }
+}

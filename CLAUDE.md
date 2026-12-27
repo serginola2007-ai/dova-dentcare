@@ -422,3 +422,8 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Campos de plata (26/12/2026)
 - Todo `<input type="number">` con un importe lleva `data-monto` (`components/montos.js`); `data-monto="mixto"` si puede ser monto o porcentaje (`mixto: true` en `modalForm`). Nunca `step="1000"`. `tests/ui-montos.js` falla si queda uno suelto.
 - El Chrome sin pantalla se cae al imprimir un PDF: una prueba que factura con «Imprimir al terminar» corta `/facturacion/<id>/pdf`.
+
+## Fichas repetidas (0094, 0095, 26/12/2026)
+- Cédula: siempre `utils/cedula.limpiarCi` antes de comparar; el disparador `dova_pacientes_ci` la limpia al guardar.
+- `modules/pacientes/pacientes.unir.js`: mueve toda tabla con columna `paciente_id` (una nueva entra sola). Si la tabla nueva admite UNA fila por paciente, va en `APARTE` con su propia regla, y también en `deshacer`. La ficha unida queda `activo=false, unida_a=<id>`: no se restaura, se deshace la unión.
+- Un consentimiento firmado cambia de ficha solo con `dova.uniendo_fichas='on'`; su huella usa `paciente_firma_id`. En un disparador, `current_setting(x, true)` puede dar NULL: siempre con `COALESCE`.

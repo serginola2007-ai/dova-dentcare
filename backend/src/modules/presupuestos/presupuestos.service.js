@@ -42,7 +42,8 @@ async function listar(clinicaId, q) {
   }
   if (typeof q.q === 'string' && q.q.trim()) {
     params.push(`%${q.q.trim().slice(0, 80).replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    cond.push(`(pac.nombre ILIKE $${params.length} OR pac.apellido ILIKE $${params.length} OR (pac.nombre || ' ' || pac.apellido) ILIKE $${params.length} OR pac.ci ILIKE $${params.length} OR p.id::text = btrim($${params.length}, '%'))`);
+    const ci = params.push(/^[\d.\s]{4,}$/.test(q.q.trim()) ? `%${q.q.replace(/\D/g, '')}%` : params.at(-1)); const t = ci - 1;
+    cond.push(`(pac.nombre ILIKE $${t} OR pac.apellido ILIKE $${t} OR (pac.nombre || ' ' || pac.apellido) ILIKE $${t} OR pac.ci ILIKE $${ci} OR p.id::text = btrim($${t}, '%'))`);
   }
   const limite = Math.min(200, Math.max(1, Number(q.limite) || 100));
   const r = await query(`SELECT p.id, p.fecha, p.vencimiento, p.estado, p.total, p.descuento, p.odontologo_id, p.paciente_id,
@@ -122,7 +123,7 @@ async function crear(clinicaId, datos, usuario) {
   // La C.I. del paciente es obligatoria para presupuestar. Si todavía no la
   // tiene, se puede cargar en el mismo paso (no puede ser la de otro paciente).
   if (!paciente.ci || !String(paciente.ci).trim()) {
-    const ci = typeof datos.pacienteCi === 'string' ? datos.pacienteCi.replace(/\s+/g, '') : '';
+    const ci = typeof datos.pacienteCi === 'string' ? require('../../utils/cedula').limpiarCi(datos.pacienteCi) : '';
     if (!ci) { const e = new ApiError(400, 'Falta la C.I. del paciente. Cargala para poder guardar el presupuesto.'); e.details = { campo: 'pacienteCi' }; throw e; }
     if (!CI_VALIDA.test(ci)) throw new ApiError(400, 'La C.I. tiene un formato inválido (solo números, letras, puntos o guiones).');
     const { conCandado } = require('../../config/db');
