@@ -21,6 +21,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 - Cantidades bien escritas («1 turno», «3 turnos» en lugar de «turno(s)»), fechas siempre dd/mm/aaaa, importes y encabezados alineados, tablas como tarjetas con título en el celular.
 - Pruebas: `pacientes-lista` 23/23 (nueva), `ui-ficha-acciones` 22/22 (nueva), `busqueda-pacientes` 17/17, `cuentas-cierran` 20/20, barrido sin fallas.
 
+## Cierre del 27/12/2026: pruebas de todo junto
+- Batería completa (unas 130 pruebas). Encontró dos cosas, ya corregidas: un desborde en Configuración en el celular y, los domingos, un turno cargado para hoy que quedaba en la semana de al lado.
+- Marcar «Atendido» un turno de otro día pide confirmación (carga el tratamiento a la cuenta y descuenta insumos).
+- Tablet: la agenda arranca en el día de hoy; el nombre de la sección no se repite.
+- Seguridad: 785 rutas sin anomalías, ninguna relación cruzada entre clínicas (273 revisadas).
+
 ## Página de la clínica: horarios que no se contradicen (27/12/2026)
 - La página podía ofrecer turnos a las 12:00 y decir que la clínica cierra de 12 a 14: pasa cuando un profesional tiene cargado un horario más amplio que el publicado. Ahora Página web → Configurar la página lo avisa, con nombre, día y hora (no lo cambia solo: puede ser a propósito).
 - Las clínicas de ejemplo y ficticias nuevas usan el mismo horario en la clínica, los profesionales y los turnos.
