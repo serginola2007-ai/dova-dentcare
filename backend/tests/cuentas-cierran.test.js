@@ -51,8 +51,10 @@ const filas = async (s, p) => (await db.query(s, p)).rows;
       stock: () => req('POST', `/inventario/insumos/${insumo}/movimiento`, uno([{ tipo: 'entrada', cantidad: ent(1, 20) }, { tipo: 'salida', cantidad: ent(1, 40) }, { tipo: 'ajuste', cantidad: ent(0, 90), motivo: 'Conteo' }, { tipo: 'perdida', cantidad: ent(1, 10), motivo: 'Rotura' }])),
       movimientoCaja: () => req('POST', '/caja/movimiento', { tipo: uno(['ingreso', 'egreso', 'devolucion']), concepto: 'Simulación', monto: ent(1, 5) * 5000, metodo: 'efectivo' }),
       caja: async () => { const c = (await filas("SELECT id FROM caja_aperturas WHERE clinica_id=$1 AND estado='abierta'", [cid]))[0]; return c ? req('POST', `/caja/${c.id}/cerrar`, { montoContado: ent(0, 500) * 1000, motivoDiferencia: 'Simulación' }) : req('POST', '/caja/abrir', { montoInicial: 50000 }); },
+      unirFichas: async () => { const l = await filas('SELECT id FROM pacientes WHERE id = ANY($1) AND activo ORDER BY id', [pacs]); if (l.length < 6) return null; const a = uno(l).id; const b = uno(l.filter((x) => x.id !== a)).id; return req('POST', `/pacientes/${a}/unir`, { otroId: b, cedulasDistintas: true }); },
+      separarFichas: async () => { const x = await cual('SELECT id FROM pacientes_uniones WHERE unida_id = ANY($1) AND deshecha_en IS NULL ORDER BY id'); return x && req('POST', `/pacientes/uniones/${x.id}/deshacer`, {}); },
     };
-    const peso = { caja: 1, cancelarPresupuesto: 1, anularPlan: 1, movimientoCaja: 1 };
+    const peso = { unirFichas: 1, caja: 1, cancelarPresupuesto: 1, anularPlan: 1, movimientoCaja: 1 };
     const bolsa = Object.keys(ops).flatMap((k) => Array(peso[k] || 3).fill(k));
     for (let i = 0; i < PASOS; i += 5) {
       const tanda = Array.from({ length: 5 }, () => uno(bolsa));
@@ -64,6 +66,14 @@ const filas = async (s, p) => (await db.query(s, p)).rows;
     P('Ninguna operación dio error interno', !errores5.length, errores5.slice(0, 3));
 
     const vacio = async (n, sql, p = [pacs]) => { const l = await filas(sql, p); P(n, !l.length, l.slice(0, 3)); };
+    // Se separa todo lo unido (de la última a la primera): cada cobro tiene que quedar con lo que pagó.
+    for (const u of await filas('SELECT id FROM pacientes_uniones WHERE unida_id = ANY($1) AND deshecha_en IS NULL ORDER BY id DESC', [pacs])) await req('POST', `/pacientes/uniones/${u.id}/deshacer`, {});
+    await vacio('Después de unir y separar fichas no queda ninguna unida', 'SELECT id FROM pacientes WHERE id = ANY($1) AND (NOT activo OR unida_a IS NOT NULL)');
+    await vacio('Cada cobro, cuota, cargo y factura es del mismo paciente que aquello a lo que corresponde', `SELECT 'cobro-presupuesto' q, p.id FROM pagos p JOIN presupuestos r ON r.id=p.presupuesto_id WHERE p.paciente_id = ANY($1) AND r.paciente_id<>p.paciente_id
+      UNION ALL SELECT 'cobro-cuota', p.id FROM pagos p JOIN cuotas c ON c.id=p.cuota_id JOIN planes_pago pp ON pp.id=c.plan_pago_id WHERE p.paciente_id = ANY($1) AND pp.paciente_id<>p.paciente_id
+      UNION ALL SELECT 'plan-presupuesto', pp.id FROM planes_pago pp JOIN presupuestos r ON r.id=pp.presupuesto_id WHERE pp.paciente_id = ANY($1) AND r.paciente_id<>pp.paciente_id
+      UNION ALL SELECT 'cargo-turno', a.id FROM ajustes_cuenta a JOIN turnos t ON t.id=a.turno_id WHERE a.paciente_id = ANY($1) AND t.paciente_id<>a.paciente_id
+      UNION ALL SELECT 'tratamiento-presupuesto', x.id FROM planes_tratamiento x JOIN presupuestos r ON r.id=x.presupuesto_id WHERE x.paciente_id = ANY($1) AND r.paciente_id<>x.paciente_id`);
     await vacio('Cuota pagada = un cobro vigente, y al revés', `SELECT c.id, c.estado, (SELECT count(*) FROM pagos p WHERE p.cuota_id=c.id AND p.estado='pagado') n FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id
       WHERE pp.paciente_id = ANY($1) AND (c.estado='pagada') <> ((SELECT count(*) FROM pagos p WHERE p.cuota_id=c.id AND p.estado='pagado') = 1)`);
     await vacio('Plan finalizado = sin cuotas pendientes; plan anulado = sin cuotas pendientes', `SELECT pp.id, pp.estado, array_agg(c.estado) FROM planes_pago pp JOIN cuotas c ON c.plan_pago_id=pp.id WHERE pp.paciente_id = ANY($1) GROUP BY pp.id

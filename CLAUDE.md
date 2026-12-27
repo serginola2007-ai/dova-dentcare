@@ -430,3 +430,4 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 
 ## Teléfonos (26/12/2026)
 - Número para WhatsApp: `utils/mensajes.normalizarTelefonoPy` en el servidor y `DovaAyudantes.telWhatsapp` en pantalla; son la misma función y `tests/telefonos.test.js` falla si se separan o si una pantalla lo arma por su cuenta.
+- Unir y separar bloquean primero los registros (`FOR NO KEY UPDATE`) y después los pacientes: ese orden evita que se crucen las esperas. El disparador `dova_ficha_vigente` (0096) redirige las altas a la ficha vigente; una tabla nueva importante se suma ahí.

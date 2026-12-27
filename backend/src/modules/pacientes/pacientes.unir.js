@@ -36,8 +36,32 @@ async function tablasDePaciente() {
   }
   return tablas;
 }
+// Qué registro del paciente depende de cuál (el cobro de un presupuesto, el cargo de un turno…), según las claves de la base.
+async function vinculos() {
+  const ts = await tablasDePaciente();
+  const r = await query(`SELECT k.conrelid::regclass::text AS hija, a.attname AS columna, k.confrelid::regclass::text AS madre
+    FROM pg_constraint k JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=k.conkey[1] WHERE k.contype='f' AND array_length(k.conkey,1)=1`);
+  const sql = r.rows.filter((v) => ts.includes(v.hija) && ts.includes(v.madre)).map((v) => [v.hija, `h.${v.columna} IN (SELECT m.id FROM ${v.madre} m WHERE m.paciente_id=$1)`]);
+  const cuotas = r.rows.filter((v) => ts.includes(v.hija) && v.madre === 'cuotas').map((v) => [v.hija, `h.${v.columna} IN (SELECT c.id FROM cuotas c JOIN planes_pago pp ON pp.id=c.plan_pago_id WHERE pp.paciente_id=$1)`]);
+  // Una factura sigue a sus cobros solo si todos son de esa ficha.
+  const facturas = ['facturas', `EXISTS (SELECT 1 FROM factura_pagos fp WHERE fp.factura_id=h.id) AND NOT EXISTS (SELECT 1 FROM factura_pagos fp JOIN pagos g ON g.id=fp.pago_id WHERE fp.factura_id=h.id AND g.paciente_id<>$1)`];
+  return [...sql, ...cuotas, facturas];
+}
 const vacio = (v) => v === null || v === undefined || String(v).trim() === '';
 const saldo = async (ids) => Number((await query('SELECT COALESCE(sum(debe-haber),0)::float8 AS s FROM dova_cuenta WHERE paciente_id = ANY($1::int[])', [ids])).rows[0].s);
+
+// Todo lo de las dos fichas queda quieto mientras se mueve, antes de tocar los pacientes: nadie anula un cobro ni suma una sesión en el medio.
+// NO KEY: un cobro que se está guardando para ese presupuesto no queda trabado con esto (se cruzarían las esperas).
+async function frenar(ids) {
+  for (const t of await tablasDePaciente()) await query(`SELECT id FROM ${t} WHERE paciente_id = ANY($1::int[]) ORDER BY id FOR NO KEY UPDATE`, [ids]);
+}
+// Si en el mismo instante cambió algo de la cuenta (o dos personas se cruzaron), se vuelve a intentar desde cero.
+async function conReintento(fn) {
+  for (let i = 1; ; i += 1) {
+    try { return await fn(); } catch (e) { if (i >= 5 || !(e.cruce || ['40P01', '40001'].includes(e.code))) throw e; await new Promise((ok) => setTimeout(ok, 60 * i)); }
+  }
+}
+const cruce = (texto) => Object.assign(new ApiError(409, texto), { cruce: true });
 
 async function dos(clinicaId, id, otroId, bloquear) {
   const a = entero(id); const b = entero(otroId);
@@ -90,7 +114,8 @@ async function vistaPrevia(clinicaId, id, otroId) {
 }
 
 async function unir(clinicaId, id, d, usuario) {
-  const r = await conCandado([`paciente:unir:${clinicaId}`], async () => {
+  const r = await conReintento(() => conCandado([`paciente:unir:${clinicaId}`], async () => {
+    await frenar([entero(id), entero(d.otroId)]);
     const { p, o } = await dos(clinicaId, id, d.otroId, true);
     if (cedulasDistintas(p, o) && d.cedulasDistintas !== true) throw new ApiError(409, 'Las dos fichas tienen cédulas distintas. Confirmá que son la misma persona.');
     const antes = await saldo([p.id, o.id]);
@@ -136,28 +161,35 @@ async function unir(clinicaId, id, d, usuario) {
     // Quien se había unido antes a la ficha que ahora se une, pasa a apuntar a la definitiva.
     const cadena = (await query('UPDATE pacientes SET unida_a=$1 WHERE unida_a=$2 RETURNING id', [p.id, o.id])).rows.map((x) => x.id);
 
-    if (Math.abs(await saldo([p.id]) - antes) > 0.001 || Math.abs(await saldo([o.id])) > 0.001) throw new ApiError(500, 'La cuenta no cerró al unir las fichas. No se cambió nada.');
+    if (Math.abs(await saldo([p.id]) - antes) > 0.001 || Math.abs(await saldo([o.id])) > 0.001) throw cruce('Alguien está cambiando la cuenta de este paciente. No se unió nada: probá de nuevo.');
     const datos = { movidos, odo, odoCambios, rec, recCambios: recCambios.map(({ u: _u, px: _p, e: _e, ...x }) => x), cuenta, cerrada, familia, cadena, cambios, previo, otro: { ci: o.ci, activo: o.activo } };
     const u = (await query('INSERT INTO pacientes_uniones (clinica_id, principal_id, unida_id, datos, usuario_id, usuario_nombre) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [clinicaId, p.id, o.id, JSON.stringify(datos), usuario.id, usuario.nombre])).rows[0];
     return { unionId: u.id, pacienteId: p.id, unidaId: o.id, registros: Object.values(movidos).reduce((s, l) => s + l.length, 0) + odo.length + rec.length };
-  });
+  }));
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'unir_fichas', modulo: 'pacientes', entidadId: r.pacienteId, detalle: { fichaUnida: r.unidaId, registros: r.registros } });
   return r;
 }
 
-// Vuelve cada registro a su ficha. Lo que se cargó después de unir queda en la principal.
+// Vuelve cada registro a su ficha. Lo que se cargó después de unir queda en la principal, salvo lo que depende de algo
+// que vuelve: el cobro de una cuota de la otra ficha se va con su cuota.
 async function deshacer(clinicaId, unionId, usuario) {
-  const r = await conCandado([`paciente:unir:${clinicaId}`], async () => {
+  const r = await conReintento(() => conCandado([`paciente:unir:${clinicaId}`], async () => {
     const u = (await query('SELECT * FROM pacientes_uniones WHERE clinica_id=$1 AND id=$2 FOR UPDATE', [clinicaId, entero(unionId)])).rows[0];
     if (!u) throw new ApiError(404, 'No se encontró esa unión');
     if (u.deshecha_en) throw new ApiError(409, 'Esa unión ya se deshizo');
-    const p = (await query('SELECT * FROM pacientes WHERE id=$1 FOR UPDATE', [u.principal_id])).rows[0];
+    await frenar([u.principal_id, u.unida_id]);
+    const p = (await query('SELECT * FROM pacientes WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [[u.principal_id, u.unida_id]])).rows.find((x) => x.id === u.principal_id);
     if (p.unida_a) throw new ApiError(409, 'Esta ficha después se unió a otra. Deshacé primero esa unión.');
     const { datos: d, unida_id: o } = u; const total = await saldo([p.id, o]);
     await query("SELECT set_config('dova.uniendo_fichas','on',true)");
     for (const [t, ids] of Object.entries(d.movidos)) {
       if (!(await tablasDePaciente()).includes(t)) continue;
       await query(`UPDATE ${t} SET paciente_id=$1${t === 'consentimientos' ? ', paciente_firma_id=COALESCE(paciente_firma_id, paciente_id)' : ''} WHERE paciente_id=$2 AND id = ANY($3::int[])`, [o, p.id, ids]);
+    }
+    const lazos = await vinculos();
+    for (let vuelta = 0, hubo = true; hubo && vuelta < 10; vuelta += 1) {
+      hubo = false;
+      for (const [t, cond] of lazos) if ((await query(`UPDATE ${t} h SET paciente_id=$1${t === 'consentimientos' ? ', paciente_firma_id=COALESCE(paciente_firma_id, paciente_id)' : ''} WHERE h.paciente_id=$2 AND ${cond}`, [o, p.id])).rowCount) hubo = true;
     }
     await query("SELECT set_config('dova.uniendo_fichas','off',true)");
     for (const c of d.odoCambios) await query('UPDATE odontograma_piezas SET estado=$2, tratamiento=$3, observacion=$4, odontologo_id=$5, actualizado_en=$6 WHERE id=$1 AND actualizado_en=(SELECT actualizado_en FROM odontograma_piezas WHERE id=$7)', [c.id, c.estado, c.tratamiento, c.observacion, c.odontologo_id, c.actualizado_en, c.de]);
@@ -173,10 +205,10 @@ async function deshacer(clinicaId, unionId, usuario) {
     const ocupada = d.otro.ci && (await query('SELECT 1 FROM pacientes WHERE clinica_id=$1 AND ci=$2 AND id<>$3', [clinicaId, d.otro.ci, o])).rowCount;
     await query('UPDATE pacientes SET activo=$2, unida_a=NULL, ci=$3, actualizado_en=now() WHERE id=$1', [o, d.otro.activo, ocupada ? null : d.otro.ci]);
     await query('UPDATE pacientes SET unida_a=$1 WHERE unida_a=$2 AND id = ANY($3::int[])', [o, p.id, d.cadena]);
-    if (Math.abs(await saldo([p.id, o]) - total) > 0.001) throw new ApiError(500, 'La cuenta no cerró al separar las fichas. No se cambió nada.');
+    if (Math.abs(await saldo([p.id, o]) - total) > 0.001) throw cruce('Alguien está cambiando la cuenta de este paciente. No se separó nada: probá de nuevo.');
     await query('UPDATE pacientes_uniones SET deshecha_en=now(), deshecha_por=$2 WHERE id=$1', [u.id, usuario.nombre]);
     return { pacienteId: p.id, separadaId: o };
-  });
+  }));
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'separar_fichas', modulo: 'pacientes', entidadId: r.pacienteId, detalle: { fichaSeparada: r.separadaId } });
   return r;
 }

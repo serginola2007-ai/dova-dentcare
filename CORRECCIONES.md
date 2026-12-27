@@ -21,15 +21,17 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 - La bandeja de WhatsApp reconoce al paciente aunque tenga dos números en el mismo campo.
 - Prueba: `telefonos.test.js` (24 formas de escribirlo; también controla que la pantalla y el servidor hagan la misma cuenta).
 
-## Fichas repetidas y cédula sin puntos (0094 y 0095, 26/12/2026)
+## Fichas repetidas y cédula sin puntos (0094 a 0096, 26/12/2026)
 - **Nuevo: unir fichas.** Pacientes → «Fichas repetidas» propone las que podrían ser la misma persona, las muestra lado a lado con su cuenta y se elige cuál queda. Pasan turnos, cobros, historia, odontograma, fotos, consentimientos y la cuenta web. También desde la ficha («Unir con otra ficha»).
 - No se borra nada y **se puede deshacer**. Las alergias y los medicamentos de las dos se suman. La deuda final tiene que ser la suma exacta; si no, no se hace nada. Los consentimientos firmados conservan su firma válida.
 - **Corregido:** «4.567.890» y «4567890» podían ser dos fichas del mismo paciente. Si recepción cargaba la cédula con puntos, al reservar por la web se le abría otra ficha. Ahora se guarda siempre sin puntos y se encuentra escrita de cualquier forma.
 - **Corregido:** en el celular, el nombre del paciente quedaba a la derecha en la lista.
 - La 0094 quita los puntos a las cédulas ya cargadas; si dos fichas chocan, las deja como están y aparecen en «Fichas repetidas».
+- Si al separar hay un cobro hecho después sobre una cuota de la otra ficha, el cobro se va con su cuota.
+- Lo que se estaba guardando justo en el momento de unir va a la ficha vigente (0096), aunque otra computadora tuviera abierta la anterior.
 - Permisos: hace falta poder editar y eliminar pacientes (administrador y gerente).
 - El inventario de rutas de las pruebas de seguridad ahora sale de la aplicación misma: había 26 que ninguna corrida miraba (todas estaban bien protegidas). 785 rutas, 0 anomalías.
-- Pruebas: `unir-fichas.test.js` (44), `ui-unir-fichas.js` (34).
+- Pruebas: `unir-fichas.test.js` (44), `ui-unir-fichas.js` (34) y dentro de la simulación `cuentas-cierran.test.js` (20.000 operaciones de a cinco a la vez, uniendo y separando fichas en el medio: todas las cuentas cierran).
 
 ## Montos escritos con puntos (26/12/2026)
 - **Grave, corregido:** escribir «150.000» en un cobro, un gasto, un presupuesto o cualquier importe guardaba **Gs. 150**, sin avisar. Ahora los puntos de miles se aceptan, escritos o pegados («Gs. 1.500.000» también), en todos los campos de plata.
