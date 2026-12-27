@@ -979,7 +979,7 @@ span.win-sede { display: inline-flex; align-items: center; padding: 0 10px; whit
 /* Filtros en el celular: dos columnas parejas; los botones y lo largo, a lo ancho. */
 @media (max-width: 640px) {
   .dova-main .dova-ext-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
-  .dova-main .dova-ext-filtros > div { min-width: 0; }
+  .dova-main .dova-ext-filtros > div { min-width: 0 !important; }
   .dova-main .dova-ext-filtros > div:first-child:has(input[type="search"], input[type="text"], input:not([type])), .dova-main .dova-ext-filtros > .dova-btn-primary, .dova-main .dova-ext-filtros > :is(p, label, span) { grid-column: 1 / -1; }
   .dova-main .dova-ext-filtros :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-width: 0; box-sizing: border-box; }
   .dova-main .dova-tabla td[colspan] { justify-content: flex-start; text-align: left; }
@@ -1012,7 +1012,7 @@ span.win-sede { display: inline-flex; align-items: center; padding: 0 10px; whit
 }
 @media (max-width: 768px) {
   .dova-main .dova-ext-toolbar:has(> div > label) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
-  .dova-main .dova-ext-toolbar:has(> div > label) > div { min-width: 0; margin: 0; }
+  .dova-main .dova-ext-toolbar:has(> div > label) > div { min-width: 0 !important; margin: 0; }
   .dova-main .dova-ext-toolbar:has(> div > label) > :is(.dova-ext-toolbar-botones, button, div:has(input[type="search"])) { grid-column: 1 / -1; }
   .dova-main .dova-ext-toolbar:has(> div > label) > div > :is(input, select) { width: 100%; max-width: none; margin: 0; }
 }
@@ -1025,3 +1025,11 @@ span.win-sede { display: inline-flex; align-items: center; padding: 0 10px; whit
   .dova-ficha-acciones > [data-iniciar-consulta], .dova-ficha-acciones:not(:has([data-ficha-cobro])) > .dova-mas, .dova-ficha-acciones:not(:has(.dova-mas)) > [data-ficha-cobro] { grid-column: 1 / -1; }
   .dova-ficha-acciones > .dova-mas .dova-mas-lista { left: auto; right: 0; }
 }
+
+/* En una ventana, el nombre de la sección ya está en la barra: no se repite adentro. */
+@media (min-width: 769px) {
+  html.dova-modo-ventana .dova-main .wab-cab > .dova-view-title, html.dova-modo-ventana .dova-main .dova-pres-cab:has([data-pres-nuevo], [data-pres-cuotas]) > .dova-view-title { display: none; }
+  html.dova-modo-ventana .dova-main :is(.wab-cab, .dova-pres-cab:has([data-pres-nuevo], [data-pres-cuotas])) { justify-content: flex-end; }
+}
+.dova-col-ancha { min-width: 130px; }
+.dova-op-items td, .dova-pres-items td { vertical-align: middle; }

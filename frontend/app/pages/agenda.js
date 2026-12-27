@@ -82,13 +82,14 @@ const DovaAgenda = (() => {
     const todos = await DOVA.get(`/agenda?${q}`);
     // Domingo sin turnos: lo que interesa es la semana que empieza, no la que ya pasó.
     if (alDia && e.vista === 'semana' && diaSemana(hoy()) === 6 && !todos.some((t) => String(t.fecha).slice(0, 10) === hoy() && !OCULTOS.includes(t.estado))) {
-      agendaVista(c, navegar, { ...e, fecha: sumarDias(hoy(), 1) }); return;
+      agendaVista(c, navegar, { ...e, fecha: sumarDias(hoy(), 1), salto: true }); return;
     }
     const turnos = todos.filter((t) => (e.estadoFiltro ? (e.estadoFiltro === 'todos' || t.estado === e.estadoFiltro) : !OCULTOS.includes(t.estado)));
     const odoPorId = Object.fromEntries(odos.map((o) => [o.id, o]));
     const activos = turnos.filter((t) => !OCULTOS.includes(t.estado)).length;
     const puedeCrear = puede('agenda.create');
-    const recargar = (cambios = {}) => agendaVista(c, navegar, { ...e, ...cambios });
+    // Si se adelantó sola a la semana que viene, cambiar de vista o cargar un turno vuelve a partir de hoy.
+    const recargar = (cambios = {}) => agendaVista(c, navegar, { ...e, ...(e.salto && !cambios.fecha ? { fecha: hoy(), alDia: true } : {}), salto: false, ...cambios });
     X.vivo(c, ['turnos', 'pacientes', 'odontologos'], () => recargar());
 
     c.innerHTML = `
@@ -119,6 +120,9 @@ const DovaAgenda = (() => {
     else if (e.vista === 'dia' && enCelular()) cal.innerHTML = htmlDiaCelular(e, turnos, odoPorId, puedeCrear);
     else cal.innerHTML = htmlGrilla(e, desde, turnos, odos, odoPorId);
 
+    // Si la semana no entra a lo ancho (tablet), arranca mostrando el día de hoy.
+    const rueda = cal.querySelector('.dova-cal-scroll'); const colHoy = cal.querySelector('.dova-cal-col-titulo.hoy');
+    if (rueda && colHoy && rueda.scrollWidth > rueda.clientWidth) rueda.scrollLeft = Math.max(0, colHoy.offsetLeft - rueda.clientWidth + colHoy.offsetWidth + 60);
     c.querySelectorAll('[data-mover]').forEach((b) => b.addEventListener('click', () => recargar({ fecha: moverFecha(e, Number(b.dataset.mover)) })));
     c.querySelector('[data-hoy]').addEventListener('click', () => recargar({ fecha: hoy(), alDia: true }));
     c.querySelector('[data-fecha]').addEventListener('change', (ev) => ev.target.value && recargar({ fecha: ev.target.value }));
@@ -244,6 +248,10 @@ const DovaAgenda = (() => {
   async function cambiarEstadoTurno(t, nuevo, alTerminar) {
     if (['cancelado', 'no_asistio'].includes(nuevo)) {
       const ok = await confirmar(nuevo === 'cancelado' ? '¿Cancelar el turno?' : '¿Marcar que no asistió?', `${esc(t.paciente_nombre)} ${esc(t.paciente_apellido || '')} — ${fmtFecha(t.fecha)} ${hora5(t.hora_inicio)}`, nuevo === 'cancelado' ? 'Cancelar turno' : 'No asistió');
+      if (!ok) return;
+    } else if (nuevo === 'atendido' && String(t.fecha).slice(0, 10) > hoy()) {
+      // Un turno de otro día marcado sin querer carga el tratamiento a la cuenta y descuenta insumos.
+      const ok = await confirmar('Este turno todavía no llegó', `Es del ${fmtFecha(t.fecha)} a las ${hora5(t.hora_inicio)}. ¿Marcarlo como atendido igual?`, 'Marcar atendido');
       if (!ok) return;
     }
     try {
