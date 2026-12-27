@@ -230,7 +230,8 @@ body.dova-bloqueada #shell-root, body.dova-bloqueada #modal-root, body.dova-bloq
 /* Pestañas en el celular: se deslizan de costado. Un leve desvanecido a la
    derecha avisa que hay más pestañas fuera de la pantalla. */
 @media (max-width: 768px) {
-  .dova-tabs, .dova-ext-subtabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  /* Se desvanece solo cuando queda algo a la derecha (lo marca core/router.js). */
+  :is(.dova-tabs, .dova-ext-subtabs).dova-hay-mas { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 }
 
 /* Contador de la campanita: mismo rojo en claro y en oscuro (en oscuro el

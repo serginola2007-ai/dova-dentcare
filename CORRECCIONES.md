@@ -21,6 +21,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 - Cantidades bien escritas («1 turno», «3 turnos» en lugar de «turno(s)»), fechas siempre dd/mm/aaaa, importes y encabezados alineados, tablas como tarjetas con título en el celular.
 - Pruebas: `pacientes-lista` 23/23 (nueva), `ui-ficha-acciones` 22/22 (nueva), `busqueda-pacientes` 17/17, `cuentas-cierran` 20/20, barrido sin fallas.
 
+## Revisión pantalla por pantalla (27/12/2026)
+- **Agenda:** los domingos sin turnos abre en la semana que empieza, no en la que ya pasó.
+- **Historial de cambios:** cada acción con nombre claro («Contraseña equivocada», «Reserva desde la página») en lugar del nombre interno, y la lista de acciones por orden alfabético.
+- **Celular:** botones y campos del mismo alto y ancho, filtros en dos columnas, gráficos con números legibles, pestañas de Usuarios iguales a las demás, y las pestañas se desvanecen solo si queda algo por ver.
+- **Computadora:** franja de Seguimiento sin hueco, menús de dos renglones con aire, aviso de WhatsApp sin conectar en ámbar (no es un error), importes alineados en Caja e Inventario.
+- **Menú:** escribir muy rápido después de abrirlo ya no borra lo escrito.
+- Pruebas: barrido y accesibilidad sin fallas, `ui-ventanas` 50/50, `ui-visual` 20/20, `ui-mecanico` 40/40, `ui-unir-fichas` 34/34.
+
 ## Carga rápida (27/12/2026)
 - Con internet flojo, el ingreso aparece en **1 segundo** (antes casi 4): se dibuja primero y el resto baja mientras se escribe la contraseña. Si se toca «Ingresar» antes de que termine, espera y entra solo.
 - La segunda vez abre en **0,3 segundos** y las ventanas ya no vuelven a preguntar por 80 archivos cada cinco minutos: cada archivo se baja una sola vez, hasta que cambie.

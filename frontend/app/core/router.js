@@ -363,6 +363,10 @@ const DovaApp = (() => {
   // tocar cada vista para agregar data-th a mano, se completa automáticamente
   // acá a partir del <thead> de cada tabla, cada vez que se renderiza una vista.
   const TITULO_TARJETA = /^(paciente|nombre|insumo|tratamiento|concepto|odontólogo|profesional|usuario|proveedor|cliente|título|recorrido|rol|quién|trabajo|equipo|regla|sistema|producto|control|sucursal|clínica|kit|lista)$/i;
+  // Tiras de pestañas que se deslizan: se marca cuando queda algo por ver a la derecha.
+  function marcarTiras(raiz) {
+    raiz.querySelectorAll('.dova-tabs, .dova-ext-subtabs').forEach((t) => t.classList.toggle('dova-hay-mas', t.scrollWidth - t.clientWidth - t.scrollLeft > 4));
+  }
   function aplicarDataThATablas() {
     elMain.querySelectorAll('.dova-tabla').forEach((tabla) => {
       // Toda tabla ancha se desplaza dentro de su caja en vez de empujar la
@@ -380,6 +384,7 @@ const DovaApp = (() => {
       tabla.querySelectorAll('tbody tr').forEach((fila) => {
         fila.querySelectorAll('td').forEach((celda, i) => {
           if (!encabezados[i]) return;
+          if (celda.colSpan > 1) return; // «Todavía no hay…»: no es un dato de esa columna
           celda.setAttribute('data-th', encabezados[i]);
           celda.classList.toggle('dova-td-titulo', i === titulo);
           celda.classList.toggle('dova-td-vacio', i !== titulo && /^[-–—]?$/.test(celda.textContent.trim()) && !celda.querySelector('input, select, button, img, svg'));
@@ -552,7 +557,8 @@ const DovaApp = (() => {
     // plan, admin de usuarios, contexto de agenda, etc.) sin pasar por
     // navegar(). Este observer detecta esas tablas nuevas también.
     if (elMain && window.MutationObserver) {
-      const observer = new MutationObserver(() => aplicarDataThATablas());
+      const observer = new MutationObserver(() => { aplicarDataThATablas(); requestAnimationFrame(() => marcarTiras(elMain)); });
+      elMain.addEventListener('scroll', (e) => { if (e.target !== elMain) marcarTiras(e.target.parentElement || elMain); }, true);
       observer.observe(elMain, { childList: true, subtree: true });
     }
 

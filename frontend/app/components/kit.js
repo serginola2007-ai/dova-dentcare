@@ -29,7 +29,11 @@ const DovaExt = (() => {
     diagnostico: 'Diagnóstico', estetica: 'Estética', periodoncia: 'Periodoncia', ortodoncia: 'Ortodoncia', endodoncia: 'Endodoncia', implantologia: 'Implantología',
     odontopediatria: 'Odontopediatría', radiologia: 'Radiología', panoramica: 'Panorámica', tomografia: 'Tomografía', electronico: 'Electrónico',
   };
-  const etiqueta = (s) => ETIQ[s] || String(s ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  // Un código sin nombre propio se muestra igual con sus tildes y siglas bien puestas.
+  const PALABRAS = { ci: 'C.I.', pdf: 'PDF', qr: 'QR', sifen: 'SIFEN', api: 'API', whatsapp: 'WhatsApp', dova: 'DOVA', odontologo: 'odontólogo', clinica: 'clínica', clinicas: 'clínicas', credito: 'crédito', electronica: 'electrónica', financiacion: 'financiación',
+    politica: 'política', pagina: 'página', dias: 'días', atencion: 'atención', telefono: 'teléfono', catalogo: 'catálogo', medico: 'médico', clinico: 'clínico', mas: 'más' };
+  const conTildes = (s) => s.split(' ').map((w) => PALABRAS[w] || w.replace(/cion$/, 'ción').replace(/^sesion$/, 'sesión')).join(' ');
+  const etiqueta = (s) => ETIQ[s] || conTildes(String(s ?? '').replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase());
   const fmtFechaHora = (f) => (f ? new Date(f).toLocaleString('es-PY', { timeZone: 'America/Asuncion', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : '-');
   const cargando = '<div class="dova-cargando">Cargando…</div>';
 
@@ -295,7 +299,8 @@ const DovaExt = (() => {
   // ancho: unidades del dibujo. Un gráfico que ocupa todo el ancho de la página
   // usa un ancho mayor para que los textos no se agranden al escalar.
   function grafico({ titulo, etiquetas, valores, tipo = 'barras', formato, alto = 210, subtitulo, ancho = 400 }) {
-    const W = ancho; const H = alto; const m = { t: 18, r: 14, b: 26, l: 58 };
+    // En el celular se dibuja a su tamaño real: si se achica, los números no se leen.
+    const W = window.innerWidth <= 768 ? Math.min(ancho, 360) : ancho; const H = alto; const m = { t: 18, r: 14, b: 26, l: 58 };
     const iw = W - m.l - m.r; const ih = H - m.t - m.b;
     const max = niceMax(Math.max(...valores.filter((v) => v !== null), 0));
     const y = (v) => m.t + ih - (v / max) * ih;
@@ -363,7 +368,7 @@ const DovaExt = (() => {
   function descargarCsv(nombre, filas, columnas) {
     // Un texto que Excel tomaría como fórmula (=, +, -, @) sale con un apóstrofo; números y teléfonos quedan igual.
     const escCsv = (v) => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) && !/^[+-]?[\d\s.,()-]+$/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
-    const txt = [columnas.map((c) => escCsv(c.t)).join(';'), ...filas.map((f) => columnas.map((c) => escCsv(c.csv ? c.csv(f) : '')).join(';'))].join('\r\n');
+    const txt = [columnas.map((c) => escCsv(String(c.t).replace(/\u2060/g, ''))).join(';'), ...filas.map((f) => columnas.map((c) => escCsv(c.csv ? c.csv(f) : '')).join(';'))].join('\r\n');
     const blob = new Blob(['﻿' + txt], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);

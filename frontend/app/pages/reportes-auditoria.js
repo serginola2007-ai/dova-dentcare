@@ -4,6 +4,25 @@ const DovaReportes = (() => {
   const X = DovaExt;
   const { esc, fmtFecha, fmtGs, etiqueta, badge } = X;
   const { montar } = DovaSeccionBase;
+  // Cómo se llama cada acción del historial para quien no conoce el sistema por dentro.
+  const ACCIONES = {
+    login: 'Ingreso', login_fallido: 'Contraseña equivocada', login_bloqueado: 'Ingreso bloqueado por intentos', logout: 'Salida', logout_todas: 'Cerró todas sus sesiones', cerrar_sesion_dispositivo: 'Cerró una sesión',
+    desbloqueo_fallido: 'Desbloqueo con contraseña equivocada', refresh_reutilizado: 'Sesión cerrada por seguridad', acceso_denegado: 'Quiso entrar sin permiso', politica_seguridad: 'Cambió el bloqueo de pantalla',
+    cambiar_password: 'Nueva contraseña a un usuario', cambiar_clave_propia: 'Cambió su contraseña', actualizar_permisos_rol: 'Cambió permisos de un rol', actualizar_usuario: 'Editó un usuario',
+    cargo_atencion: 'Cargo por atención', anular_cargo_atencion: 'Anuló el cargo de una atención', cargo_atenciones_anteriores: 'Cargó atenciones anteriores', cargo_al_atender: 'Cambió el cargo automático',
+    consumo_material_procedimiento: 'Insumos usados', corregir_insumos_turno: 'Corrigió los insumos de un turno', devolver_insumos_turno: 'Devolvió los insumos de un turno', asignar_recall: 'Programó un control', programar_controles_anteriores: 'Programó controles anteriores',
+    crear_planes_desde_presupuesto: 'Armó el plan desde un presupuesto', nota_credito_interna: 'Nota de crédito', nota_credito_electronica: 'Nota de crédito electrónica', nota_credito_pdf: 'Descargó una nota de crédito',
+    factura_pdf_ver: 'Abrió una factura', factura_pdf_imprimir: 'Imprimió una factura', asociar_pago_factura: 'Unió un cobro a una factura', caja_ingreso: 'Ingreso de caja', caja_egreso: 'Egreso de caja', caja_devolucion: 'Devolución de caja',
+    inventario_entrada: 'Entrada de stock', inventario_salida: 'Salida de stock', inventario_ajuste: 'Ajuste de stock', inventario_perdida: 'Pérdida de stock', reservar_turno_web: 'Reserva desde la página', cancelar_turno_web: 'Cancelación desde la página', reservar_control_web: 'Reservó un control desde la página',
+    informar_pago_web: 'El paciente informó un pago', aceptar_presupuesto_web: 'El paciente aceptó un presupuesto', responder_presupuesto_web: 'El paciente respondió un presupuesto', rechazar_presupuesto_web: 'El paciente rechazó un presupuesto', configurar_pagina_web: 'Configuró la página web',
+    turnos_pasados: 'Pasó turnos a otro odontólogo', tomar_turno_liberado: 'Tomaron un turno liberado', horario_odontologo: 'Cambió un horario', comision_general: 'Cambió una comisión', mi_whatsapp: 'Cambió su WhatsApp', whatsapp_odontologo: 'Cambió el WhatsApp de un odontólogo',
+    config_mensajes: 'Configuró los mensajes', config_recordatorios: 'Configuró los recordatorios', config_resumen_diario: 'Configuró el resumen del día', config_cobranza: 'Configuró los avisos de cobro', config_agenda_inteligente: 'Configuró la agenda', config_privacidad: 'Configuró la privacidad', config_financiacion: 'Configuró las cuotas', config_lista_espera: 'Configuró la lista de espera', config_bandeja_whatsapp: 'Configuró WhatsApp',
+    clinica_creada: 'Clínica creada', clinica_editada: 'Editó una clínica', clinica_suspendida: 'Suspendió una clínica', clinica_reactivada: 'Reactivó una clínica', clinica_pago_registrado: 'Registró una mensualidad', clinica_pago_eliminado: 'Borró una mensualidad', clinica_clave_admin: 'Nueva contraseña al administrador', clinica_sesiones_cerradas: 'Cerró las sesiones de una clínica',
+    soporte_ingreso: 'Entró el soporte de DOVA', soporte_salida: 'Salió el soporte de DOVA', soporte_habilitado: 'Permitió el acceso de soporte', soporte_quitado: 'Quitó el acceso de soporte', soporte_ingreso_rechazado: 'Soporte sin permiso', demo_cargada: 'Cargó datos de ejemplo',
+    exportar_todo: 'Descargó todos los datos', copia_datos_paciente: 'Copia de datos de un paciente', eliminar_datos_paciente: 'Eliminó los datos de un paciente', cargar_ci: 'Cargó la C.I.', crear_ticket: 'Pidió ayuda técnica', asignar_ticket: 'Asignó un pedido de ayuda', cambiar_estado_ticket: 'Cambió un pedido de ayuda',
+    importar: 'Importó una lista', cierre_contable: 'Cerró un mes', precios_actualizados: 'Actualizó precios', precios_programados: 'Programó precios', precios_deshechos: 'Deshizo un cambio de precios', precios_programados_cancelados: 'Canceló precios programados', movimiento_aparte: 'Apartó un movimiento del banco', odontograma_denticion: 'Cambió la dentición',
+  };
+  const nombreAccion = (a) => ACCIONES[a] || X.etiqueta(a);
   const OPC = (lista) => lista.map((valor) => [valor, etiqueta(valor)]);
 
   // ================================ AUDITORÍA ================================
@@ -94,7 +113,7 @@ const DovaReportes = (() => {
       <div><label>Módulo</label><select name="modulo"><option value="">Todos</option></select></div>
       <div><label>Acción</label><select name="accion"><option value="">Todas</option></select></div>
       <div><label>Resultado</label><select name="resultado"><option value="">Todos</option><option value="ok">Correcto</option><option value="denegado">Denegado</option><option value="fallido">Fallido</option></select></div>
-      <div><label>ID de paciente</label><input type="number" name="pacienteId"/></div><div><label>Buscar</label><input name="q"/></div>
+      <div><label>N.º de paciente</label><input type="number" name="pacienteId"/></div><div><label>Buscar</label><input name="q"/></div>
       <button class="dova-btn-primary">Buscar</button><button type="button" class="dova-btn-secundario" data-csv>Descargar (CSV)</button></form><div data-l></div>`;
     const f = root.querySelector('[data-f]');
     let primera = true;
@@ -115,12 +134,12 @@ const DovaReportes = (() => {
       const r = await DOVA.get(`/kpis/auditoria?${qs()}`);
       if (primera) {
         f.modulo.innerHTML += r.modulos.map((m) => `<option value="${esc(m)}">${esc(etiqueta(m))}</option>`).join('');
-        f.accion.innerHTML += (r.acciones || []).map((m) => `<option value="${esc(m)}">${esc(etiqueta(m))}</option>`).join('');
+        f.accion.innerHTML += (r.acciones || []).map((m) => [m, nombreAccion(m)]).sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([m, t]) => `<option value="${esc(m)}">${esc(t)}</option>`).join('');
         primera = false;
       }
       l.innerHTML = `<p class="dova-nota">${DovaAyudantes.cant(r.registros.length, 'registro(s)')}${r.registros.length >= 200 ? ' (se muestran los 200 más recientes; la descarga incluye todos)' : ''}.</p>
         <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Registro</th><th>Resultado</th><th>IP</th><th>Detalle</th></tr></thead><tbody>
-        ${r.registros.map((a, i) => { const rs = RES[a.resultado || 'ok'] || RES.ok; return `<tr class="${a.resultado && a.resultado !== 'ok' ? 'dova-ext-fila-alerta' : ''}"><td>${X.fmtFechaHora(a.creado_en)}</td><td>${esc(a.usuario_nombre || 'sistema')}</td><td>${esc(etiqueta(a.accion))}</td><td>${esc(etiqueta(a.modulo))}</td><td>${esc(a.entidad_id || '-')}</td><td>${badge(rs[0], rs[1])}</td><td><span class="dova-nota">${esc(a.ip || '-')}</span></td><td>${a.detalle ? `<button class="dova-btn-link" data-det="${i}">Ver</button>` : '-'}</td></tr>`; }).join('') || '<tr><td colspan="8">Sin registros.</td></tr>'}</tbody></table></div>`;
+        ${r.registros.map((a, i) => { const rs = RES[a.resultado || 'ok'] || RES.ok; return `<tr class="${a.resultado && a.resultado !== 'ok' ? 'dova-ext-fila-alerta' : ''}"><td>${X.fmtFechaHora(a.creado_en)}</td><td>${esc(a.usuario_nombre || 'sistema')}</td><td>${esc(nombreAccion(a.accion))}</td><td>${esc(etiqueta(a.modulo))}</td><td>${esc(a.entidad_id || '-')}</td><td>${badge(rs[0], rs[1])}</td><td><span class="dova-nota">${esc(a.ip || '-')}</span></td><td>${a.detalle ? `<button class="dova-btn-link" data-det="${i}">Ver</button>` : '-'}</td></tr>`; }).join('') || '<tr><td colspan="8">Sin registros.</td></tr>'}</tbody></table></div>`;
       l.querySelectorAll('[data-det]').forEach((b) => b.addEventListener('click', () => X.modal('Detalle del registro', `${detalleHtml(r.registros[Number(b.dataset.det)].detalle)}<div class="dova-modal-actions"><button class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`, { ancho: 'ancho' })));
     };
     f.addEventListener('submit', (e) => { e.preventDefault(); cargar(); });

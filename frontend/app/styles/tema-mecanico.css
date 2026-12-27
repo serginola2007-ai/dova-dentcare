@@ -773,10 +773,10 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
   .dova-main .dova-ext-kpis:has(> :nth-child(7)) > * { flex: 0 0 42%; scroll-snap-align: start; }
   .dova-main .dova-tabla td::before { color: var(--ios-suave) !important; font-weight: 400 !important; font-size: 13px !important; }
   /* Pestañas de sección: segmentado que se desliza */
-  .dova-ext-subtabs { border: 0 !important; gap: 0 !important; padding: 2px !important; margin: 4px 0 12px !important; background: var(--ios-relleno); border-radius: 9px; width: fit-content; max-width: 100%; }
-  .dova-ext-subtabs .dova-ext-subtab { border: 0 !important; border-radius: 7px !important; background: none !important; color: var(--ink) !important; padding: 6px 14px !important; font-size: 13px !important; box-shadow: none !important; }
-  .dova-ext-subtabs .dova-ext-subtab.activo { background: var(--ios-card) !important; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
-  .dova-ext-subtabs .dova-ext-subtab.activo::after, .dova-ext-subtabs .dova-ext-subtab.activo::before { display: none !important; }
+  :is(.dova-ext-subtabs, #admin-tabs) { border: 0 !important; gap: 0 !important; padding: 2px !important; margin: 4px 0 12px !important; background: var(--ios-relleno); border-radius: 9px; width: fit-content; max-width: 100%; }
+  :is(.dova-ext-subtabs, #admin-tabs) :is(.dova-ext-subtab, .dova-tab) { border: 0 !important; border-radius: 7px !important; background: none !important; color: var(--ink) !important; padding: 6px 14px !important; font-size: 13px !important; box-shadow: none !important; }
+  :is(.dova-ext-subtabs, #admin-tabs) :is(.dova-ext-subtab, .dova-tab).activo { background: var(--ios-card) !important; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
+  :is(.dova-ext-subtabs, #admin-tabs) :is(.dova-ext-subtab, .dova-tab).activo::after, :is(.dova-ext-subtabs, #admin-tabs) :is(.dova-ext-subtab, .dova-tab).activo::before { display: none !important; }
   .dova-cal-vistas, .odo-grupo { background: var(--ios-relleno) !important; border: 0 !important; border-radius: 9px !important; padding: 2px !important; }
   .dova-cal-vistas button, .odo-grupo button { border-radius: 7px !important; }
   .dova-cal-vistas button.activo, .odo-grupo button.activo { background: var(--ios-card) !important; color: var(--ink) !important; box-shadow: 0 1px 3px rgba(0,0,0,.12) !important; }
@@ -983,4 +983,45 @@ span.win-sede { display: inline-flex; align-items: center; padding: 0 10px; whit
   .dova-main .dova-ext-filtros > div:first-child:has(input[type="search"], input[type="text"], input:not([type])), .dova-main .dova-ext-filtros > .dova-btn-primary, .dova-main .dova-ext-filtros > :is(p, label, span) { grid-column: 1 / -1; }
   .dova-main .dova-ext-filtros :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-width: 0; box-sizing: border-box; }
   .dova-main .dova-tabla td[colspan] { justify-content: flex-start; text-align: left; }
+}
+
+/* Avisos que informan (no son un error). */
+.dova-nota-aviso { padding: 8px 12px; border-left: 3px solid var(--ios-ambar); background: var(--win-sup-2); color: var(--ink); }
+/* Franja de indicadores: filas completas, sin un hueco gris al final. */
+@container contenido (min-width: 820px) {
+  html .dova-ext-kpis:has(> :nth-child(10):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html .dova-ext-kpis:has(> :nth-child(8):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Menú de la izquierda: los nombres de dos renglones respiran igual que los demás. */
+  .dova-ext-subtabs .dova-ext-subtab, #ficha-tabs .dova-tab { padding-top: 7px !important; padding-bottom: 7px !important; }
+}
+/* Enlaces entre botones y campos: a la misma altura que el resto. */
+.dova-ext-filtros > .dova-btn-link, .dova-toolbar > .dova-btn-link { align-self: flex-end; min-height: 34px; display: inline-flex; align-items: center; }
+.dova-ext-tabla-wrap .dova-tabla thead th { overflow-wrap: normal; }
+.dova-ext-kpi-sub > .dova-inf-var:first-child { margin-left: 0; }
+
+/* Celular: campos y botones parejos. */
+@media (max-width: 768px) {
+  .dova-main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) { min-height: 44px !important; box-sizing: border-box; }
+  .dova-main .dova-toolbar:not(.dova-op-toolbar) > input[type="search"] { max-width: none !important; width: 100%; flex: 1 1 100%; }
+  .dova-main .dova-ext-toolbar-botones, .dova-main :is(.dova-toolbar:not(.dova-op-toolbar), .dova-pres-cab) > .dova-ext-acciones, .dova-main .dova-caja-mov { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; margin: 0; }
+  .dova-main .dova-ext-toolbar-botones > button:not(.dova-btn-link), .dova-main :is(.dova-toolbar:not(.dova-op-toolbar), .dova-pres-cab) > .dova-ext-acciones > button:not(.dova-btn-link) { flex: 1 1 calc(50% - 4px); min-width: 0; margin: 0; padding-left: 8px; padding-right: 8px; font-size: 14px; }
+  .dova-main .dova-ext-toolbar-botones > .dova-btn-primary, .dova-main :is(.dova-toolbar:not(.dova-op-toolbar), .dova-pres-cab) > .dova-ext-acciones > .dova-btn-primary { flex-basis: 100% !important; order: -1; }
+  .dova-main .dova-caja-mov > button { flex: 1 1 28%; margin: 0; padding-left: 6px; padding-right: 6px; font-size: 14px; }
+  .dova-main .dova-caja-mov > .dova-btn-primary { flex-basis: 100%; }
+  .dova-main .dova-atender-fila { align-items: center; }
+}
+@media (max-width: 768px) {
+  .dova-main .dova-ext-toolbar:has(> div > label) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .dova-main .dova-ext-toolbar:has(> div > label) > div { min-width: 0; margin: 0; }
+  .dova-main .dova-ext-toolbar:has(> div > label) > :is(.dova-ext-toolbar-botones, button, div:has(input[type="search"])) { grid-column: 1 / -1; }
+  .dova-main .dova-ext-toolbar:has(> div > label) > div > :is(input, select) { width: 100%; max-width: none; margin: 0; }
+}
+@media (max-width: 768px) {
+  .dova-main .dova-ext-filtros > .dova-btn-secundario:last-child { grid-column: 1 / -1; }
+  .dova-modo-opcion input[type="radio"] { flex: 0 0 18px; }
+}
+@media (max-width: 768px) {
+  .dova-ficha-acciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dova-ficha-acciones > [data-iniciar-consulta], .dova-ficha-acciones:not(:has([data-ficha-cobro])) > .dova-mas, .dova-ficha-acciones:not(:has(.dova-mas)) > [data-ficha-cobro] { grid-column: 1 / -1; }
+  .dova-ficha-acciones > .dova-mas .dova-mas-lista { left: auto; right: 0; }
 }

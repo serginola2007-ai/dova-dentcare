@@ -180,14 +180,14 @@
   const LOGO = '<svg class="win-logo" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true"><defs><mask id="win-logo-o" maskUnits="userSpaceOnUse" x="0" y="0" width="140" height="80"><rect width="140" height="80" fill="#fff"/><path d="M46.4 27H55.6L51 38.5Z" fill="#000"/></mask></defs><rect width="64" height="64" rx="14" fill="currentColor"/><g transform="translate(32 32) scale(1.5) translate(-51 -45)"><circle cx="51" cy="45" r="11.5" fill="none" stroke="#F2F3F1" stroke-width="7" mask="url(#win-logo-o)"/></g></svg>';
   const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase() || '?';
 
-  function abrirInicio(abrir) {
+  function abrirInicio(abrir, conTexto) {
     const quiere = typeof abrir === 'boolean' ? abrir : !document.body.classList.contains('dova-menu-abierto');
     document.body.classList.toggle('dova-menu-abierto', quiere);
     const t = document.getElementById('dova-menu-toggle'); if (t) t.setAttribute('aria-expanded', String(quiere));
     if (quiere) {
       cerrarReloj();
       const f = document.getElementById('win-filtro');
-      if (f) { f.value = ''; filtrar(''); if (window.matchMedia('(hover: hover)').matches) setTimeout(() => f.focus(), 30); }
+      if (f) { if (!conTexto) f.value = ''; filtrar(f.value); if (window.matchMedia('(hover: hover)').matches) setTimeout(() => f.focus(), 30); }
     }
   }
   function filtrar(texto) {
@@ -271,10 +271,11 @@
       t.setAttribute('aria-controls', 'win-inicio');
       // El router ya alterna el menú con este botón: solo se sincroniza el resto.
       t.addEventListener('click', () => {
+        const f = document.getElementById('win-filtro'); if (f) f.value = ''; // se limpia acá y no después: ya puede estar escribiendo
         setTimeout(() => {
           const abierto = document.body.classList.contains('dova-menu-abierto');
           t.setAttribute('aria-expanded', String(abierto));
-          if (abierto) abrirInicio(true);
+          if (abierto) abrirInicio(true, true);
         }, 0);
       });
     }

@@ -104,12 +104,12 @@ const DovaInventario = (() => {
     const vis = lista.filter((i) => !f || `${i.nombre} ${i.categoria || ''}`.toLowerCase().includes(f));
     c.innerHTML = `
       <div class="dova-toolbar"><input type="search" data-filtro placeholder="Buscar insumo…" value="${esc(filtro)}" style="max-width:280px"/>${maneja ? '<button class="dova-btn-primary" data-nuevo>+ Nuevo insumo</button>' : ''}</div>
-      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Insumo</th><th>Categoría</th><th>Stock</th><th>Mínimo</th><th>Vence</th><th>Proveedor</th><th></th></tr></thead><tbody>
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Insumo</th><th>Categoría</th><th class="dova-num">Stock</th><th class="dova-num">Mínimo</th><th>Vence</th><th>Proveedor</th><th></th></tr></thead><tbody>
       ${vis.map((i) => {
         const bajo = num(i.stock_actual) <= num(i.stock_minimo);
         const vencido = i.fecha_vencimiento && String(i.fecha_vencimiento).slice(0, 10) < h;
         return `<tr class="${bajo ? 'dova-fila-alerta' : ''}"><td>${esc(i.nombre)}${i.lote ? ` <span class="dova-nota">lote ${esc(i.lote)}</span>` : ''}</td><td>${esc(i.categoria || '-')}</td>
-          <td><strong>${num(i.stock_actual)}</strong> ${bajo ? badge('bajo', 'critica') : ''}</td><td>${num(i.stock_minimo)}</td>
+          <td class="dova-num">${bajo ? `${badge('bajo', 'critica')} ` : ''}<strong>${num(i.stock_actual)}</strong></td><td class="dova-num">${num(i.stock_minimo)}</td>
           <td>${i.fecha_vencimiento ? `${fmtFecha(i.fecha_vencimiento)} ${vencido ? badge('vencido', 'critica') : ''}` : '-'}</td><td>${esc(i.proveedor_nombre || '-')}</td>
           <td class="dova-ext-acciones">${maneja ? `<button class="dova-btn-link" data-mov="${i.id}">Entrada / salida</button><button class="dova-btn-link" data-editar="${i.id}">Editar</button>` : ''}<button class="dova-btn-link" data-lotes="${i.id}">Lotes</button><button class="dova-btn-link" data-hist="${i.id}">Historial</button></td></tr>`;
       }).join('') || '<tr><td colspan="7">Sin insumos.</td></tr>'}

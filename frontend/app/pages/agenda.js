@@ -16,7 +16,7 @@ const DovaAgenda = (() => {
     let vista = window.innerWidth < 700 ? 'dia' : 'semana';
     try { vista = localStorage.getItem('dova-agenda-vista') || vista; } catch (_e) { /* sin almacenamiento */ }
     X.subPestanas(root.querySelector('[data-subs]'), [
-      { id: 'dia', texto: 'Turnos', visible: true, render: (c) => agendaVista(c, navegar, { fecha: hoy(), vista }) },
+      { id: 'dia', texto: 'Turnos', visible: true, render: (c) => agendaVista(c, navegar, { fecha: hoy(), vista, alDia: true }) },
       { id: 'huecos', texto: 'Llenar y confirmar', visible: puede('agenda.edit'), render: (c) => DovaAgendaInteligente.seccion(c, navegar) },
       { id: 'espera', texto: 'Lista de espera', visible: puede('lista_espera.manage'), render: (c) => listaEspera(c, navegar) },
     ]);
@@ -72,7 +72,7 @@ const DovaAgenda = (() => {
     </button>`;
   }
 
-  async function agendaVista(c, navegar, estado) {
+  async function agendaVista(c, navegar, { alDia, ...estado }) {
     const { odos } = await catalogosTurno();
     const e = { vista: 'semana', ...estado };
     try { localStorage.setItem('dova-agenda-vista', e.vista); } catch (_e) { /* sin almacenamiento */ }
@@ -80,6 +80,10 @@ const DovaAgenda = (() => {
     const q = new URLSearchParams({ desde, hasta });
     if (e.odontologoId) q.set('odontologoId', e.odontologoId);
     const todos = await DOVA.get(`/agenda?${q}`);
+    // Domingo sin turnos: lo que interesa es la semana que empieza, no la que ya pasó.
+    if (alDia && e.vista === 'semana' && diaSemana(hoy()) === 6 && !todos.some((t) => String(t.fecha).slice(0, 10) === hoy() && !OCULTOS.includes(t.estado))) {
+      agendaVista(c, navegar, { ...e, fecha: sumarDias(hoy(), 1) }); return;
+    }
     const turnos = todos.filter((t) => (e.estadoFiltro ? (e.estadoFiltro === 'todos' || t.estado === e.estadoFiltro) : !OCULTOS.includes(t.estado)));
     const odoPorId = Object.fromEntries(odos.map((o) => [o.id, o]));
     const activos = turnos.filter((t) => !OCULTOS.includes(t.estado)).length;
@@ -116,7 +120,7 @@ const DovaAgenda = (() => {
     else cal.innerHTML = htmlGrilla(e, desde, turnos, odos, odoPorId);
 
     c.querySelectorAll('[data-mover]').forEach((b) => b.addEventListener('click', () => recargar({ fecha: moverFecha(e, Number(b.dataset.mover)) })));
-    c.querySelector('[data-hoy]').addEventListener('click', () => recargar({ fecha: hoy() }));
+    c.querySelector('[data-hoy]').addEventListener('click', () => recargar({ fecha: hoy(), alDia: true }));
     c.querySelector('[data-fecha]').addEventListener('change', (ev) => ev.target.value && recargar({ fecha: ev.target.value }));
     c.querySelectorAll('[data-vista]').forEach((b) => b.addEventListener('click', () => recargar({ vista: b.dataset.vista })));
     const rango = c.querySelector('[data-rango]');
@@ -193,7 +197,7 @@ const DovaAgenda = (() => {
       if (!columnas.length) columnas = [{ fecha: e.fecha, titulo: 'Turnos' }];
     } else {
       const dias = Array.from({ length: 7 }, (_, i) => sumarDias(desde, i));
-      const hayDomingo = turnos.some((t) => String(t.fecha).slice(0, 10) === dias[6]);
+      const hayDomingo = dias[6] === hoy() || turnos.some((t) => String(t.fecha).slice(0, 10) === dias[6]);
       columnas = (hayDomingo ? dias : dias.slice(0, 6)).map((d) => ({ fecha: d, titulo: `<button type="button" class="dova-cal-dia-btn" data-ir-dia="${d}">${DIAS_CORTOS[diaSemana(d)]} <b>${Number(d.slice(8))}</b></button>` }));
     }
     const enCol = (col) => turnos.filter((t) => String(t.fecha).slice(0, 10) === col.fecha && (!col.odo || t.odontologo_id === col.odo.id));
