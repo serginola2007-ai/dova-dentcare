@@ -204,6 +204,8 @@
   }
 
   // =================================================================== horarios libres (portada)
+  // Seis por día: si hay lugar a la mañana y a la tarde, tres de cada uno (no solo las primeras horas).
+  const muestra = (l) => { const am = l.filter((h) => h < '12:00'); const pm = l.filter((h) => h >= '12:00'); return am.length && pm.length ? [...am.slice(0, Math.max(3, 6 - pm.length)), ...pm.slice(0, Math.max(3, 6 - am.length))] : l.slice(0, 6); };
   async function cargarLibres() {
     const cont = $('[data-libres]');
     try {
@@ -213,7 +215,7 @@
       const dias = await Promise.all(fechas.map((f) => api(`/disponibilidad?fecha=${f}`)));
       const hoy = hoyIso();
       cont.innerHTML = dias.map((x) => `<div class="libres-dia"><h3>${x.fecha === hoy ? 'Hoy' : mayus(fechaLarga(x.fecha))}</h3>
-        <div class="libres-horas">${x.horarios.slice(0, 6).map((h) => `<button type="button" class="hora-chip" data-f="${x.fecha}" data-h="${h}" aria-label="Reservar ${esc(fechaLarga(x.fecha))} a las ${h}">${h}</button>`).join('')}</div></div>`).join('');
+        <div class="libres-horas">${muestra(x.horarios).map((h) => `<button type="button" class="hora-chip" data-f="${x.fecha}" data-h="${h}" aria-label="Reservar ${esc(fechaLarga(x.fecha))} a las ${h}">${h}</button>`).join('')}</div></div>`).join('');
       $$('.hora-chip', cont).forEach((b) => b.addEventListener('click', () => { location.href = `reservar.html?f=${b.dataset.f}&h=${b.dataset.h}`; }));
     } catch (e) { cont.innerHTML = `<p class="libres-vacio">${esc(e.message)}</p>`; }
   }

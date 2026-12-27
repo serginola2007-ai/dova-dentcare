@@ -126,6 +126,14 @@ function generarPacientes(cantidad, r, [desde, hasta]) {
 }
 const sinTildes = (t) => t.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase();
 
+const HORARIO = 'Lunes a viernes de 08:00 a 12:00 y de 14:00 a 19:00. Sábados de 08:00 a 12:00.';
+// «Lunes a viernes de 08:00 a 12:00 y de 15:00 a 19:00. Sábados de 08:00 a 12:00.» → { 0: [], 1: [['08:00','12:00'], …], … } (0 = domingo)
+function horariosDe(texto) {
+  const rangos = (t) => [...t.matchAll(/(\d{2}:\d{2}) a (\d{2}:\d{2})/g)].map((m) => [m[1], m[2]]);
+  const [semana, sabado = ''] = texto.split(/S[áa]bados?/);
+  return { 0: [], 1: rangos(semana), 2: rangos(semana), 3: rangos(semana), 4: rangos(semana), 5: rangos(semana), 6: rangos(sabado) };
+}
+
 /* Carga la demo en la clínica `clinicaId`. `actor` es quien la pide (para la
    auditoría). Devuelve un resumen y los usuarios de prueba con su clave. */
 /* `op` (opcional, para clínicas ficticias): { semilla, odontologos: [{ nombre, especialidad, matricula, colorAgenda }],
@@ -174,7 +182,7 @@ async function cargar(clinicaId, actor, op = {}) {
       resumen_activo=false, indicaciones_auto=false, presupuesto_seguimiento=false, cargo_al_atender=true,
       config = COALESCE(config, '{}'::jsonb) || '{"demo": true}'::jsonb, actualizado_en=now()
     WHERE id=$1`, [cid, op.direccion || 'Av. Mcal. López 1234 c/ Kubitschek, Asunción', op.telefono || '0900 100 000',
-    op.horario || 'Lunes a viernes de 08:00 a 19:00. Sábados de 08:00 a 12:00.', op.correo || 'contacto@demo.dova.invalid']);
+    op.horario || HORARIO, op.correo || 'contacto@demo.dova.invalid']);
 
   // 2) Sillones
   const sillones = [];
@@ -184,12 +192,12 @@ async function cargar(clinicaId, actor, op = {}) {
     sillones.push(s.rows[0].id);
   }
 
-  // 3) Odontólogos con su horario
+  // 3) Odontólogos con su horario: el mismo que dice la clínica y que muestra su página
+  const horarios = horariosDe(op.horario || HORARIO);
+  await require('../web/web.service').guardarConfig(cid, { horarios }, usuario);
   const odontologos = [];
   for (const [i, o] of ODS.entries()) {
     const creado = await odontologosSrv.crear(cid, { ...o, telefono: `${PREFIJO_DEMO} 100 0${pad(i + 1)}`, email: `odontologo${i + 1}@demo.dova.invalid` }, usuario);
-    // 0 = domingo … 6 = sábado
-    const horarios = { 0: [], 1: [['08:00', '19:00']], 2: [['08:00', '19:00']], 3: [['08:00', '19:00']], 4: [['08:00', '19:00']], 5: [['08:00', '19:00']], 6: [['08:00', '12:00']] };
     await odontologosSrv.guardarHorarios(cid, Number(creado.id), { horarios }, usuario);
     odontologos.push(creado.id);
     // Comisión general de ejemplo (en clínicas reales la carga la clínica; DOVA no pone porcentajes por defecto).
@@ -242,7 +250,7 @@ async function cargar(clinicaId, actor, op = {}) {
     const dow = diaSemana(fecha);
     if (dow === 0) continue;
     for (const [k, odontologoId] of odontologos.entries()) {
-      const horas = HORAS.filter((h) => (dow === 6 ? aMin(h) < 12 * 60 : true));
+      const horas = HORAS.filter((h) => horarios[dow].some(([a, b]) => aMin(h) >= aMin(a) && aMin(h) + 60 <= aMin(b)));
       const cantidad = d === 0 ? Math.min(4, tMax) : (d > 7 ? 1 + Math.floor(r() * 2) : tMin + Math.floor(r() * (tMax - tMin + 1)));
       const elegidas = [...horas].sort(() => r() - 0.5).slice(0, cantidad).sort();
       for (const horaInicio of elegidas) {

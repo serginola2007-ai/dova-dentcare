@@ -258,6 +258,9 @@ const DovaWeb = (() => {
         </section>
         <section class="dova-ext-caja"><h4>Horario de atención</h4>
           <div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-web-horario"><tbody>${DIAS.map(filaDia).join('')}</tbody></table></div>
+          ${(cfg.fuera_de_horario || []).length ? `<div class="dova-nota-aviso" data-fuera-horario><strong>La página ofrece turnos cuando dice que la clínica está cerrada:</strong>
+            <ul>${cfg.fuera_de_horario.map((o) => `<li>${esc(o.nombre)}: por ejemplo, el ${esc(o.dia)} a las ${esc(o.hora)}.</li>`).join('')}</ul>
+            Si es a propósito, no hace falta cambiar nada. Si no, corregí el horario de acá o el del profesional en Tratamientos → Odontólogos → Horario.</div>` : ''}
           <p class="dova-nota">Marcá los días que atienden. "y" agrega un segundo horario (por ejemplo, a la tarde). Si un profesional atiende otros días u horas, cargá su horario en Tratamientos → Odontólogos → Horario. La página tampoco ofrece un horario si están todos los sillones ocupados.</p>
         </section>
         <section class="dova-ext-caja"><h4>Qué se puede reservar</h4>

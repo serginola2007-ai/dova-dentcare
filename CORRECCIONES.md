@@ -21,6 +21,12 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 - Cantidades bien escritas («1 turno», «3 turnos» en lugar de «turno(s)»), fechas siempre dd/mm/aaaa, importes y encabezados alineados, tablas como tarjetas con título en el celular.
 - Pruebas: `pacientes-lista` 23/23 (nueva), `ui-ficha-acciones` 22/22 (nueva), `busqueda-pacientes` 17/17, `cuentas-cierran` 20/20, barrido sin fallas.
 
+## Página de la clínica: horarios que no se contradicen (27/12/2026)
+- La página podía ofrecer turnos a las 12:00 y decir que la clínica cierra de 12 a 14: pasa cuando un profesional tiene cargado un horario más amplio que el publicado. Ahora Página web → Configurar la página lo avisa, con nombre, día y hora (no lo cambia solo: puede ser a propósito).
+- Las clínicas de ejemplo y ficticias nuevas usan el mismo horario en la clínica, los profesionales y los turnos.
+- «Próximos horarios libres» muestra mañana y tarde, no solo las primeras horas. En el celular, el nombre y el menú van en un renglón.
+- Prueba nueva: `horario-pagina` 8/8; `demo` 33/33.
+
 ## Un día de trabajo, con internet lento (27/12/2026)
 Se recorrió el día de recepción y el de la odontóloga por la pantalla, con demoras y cortes de internet. Se corrigió lo que trababa:
 - **Llama alguien que no es paciente:** se lo carga dentro del mismo turno (nombre, apellido y teléfono), sin perder lo ya completado; avisa si ya hay una ficha parecida y deja elegirla. También en presupuestos, lista de espera y seguimiento. La búsqueda se maneja con el teclado.

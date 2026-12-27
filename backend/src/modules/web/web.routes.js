@@ -122,7 +122,7 @@ interno.use(authMiddleware, resolverClinicaMiddleware);
 interno.get('/solicitudes', requirePermiso('web.ver', 'web.configurar'), h((req) => s.listarSolicitudes(req.clinicaId, req.query)));
 interno.patch('/solicitudes/:id', requirePermiso('web.ver'), h((req) => s.resolverSolicitud(req.clinicaId, req.params.id, req.body || {}, req.usuario)));
 interno.post('/solicitudes/:id/aplicar', requirePermiso('web.ver'), requirePermiso('pacientes.edit'), h((req) => s.aplicarAFicha(req.clinicaId, req.params.id, (req.body || {}).campos, req.usuario)));
-interno.get('/config', requirePermiso('web.configurar', 'web.ver'), h((req) => s.obtenerConfig(req.clinicaId)));
+interno.get('/config', requirePermiso('web.configurar', 'web.ver'), h(async (req) => { const cfg = await s.obtenerConfig(req.clinicaId); return { ...cfg, fuera_de_horario: await s.fueraDeHorario(req.clinicaId, cfg) }; }));
 interno.post('/config/qr', requirePermiso('web.configurar'), subir('qr'), h((req) => s.guardarQr(req.clinicaId, req.file, req.usuario)));
 interno.post('/correo/prueba', requirePermiso('web.configurar'), h(async (req) => {
   const correo = require('../../utils/correo');
@@ -144,6 +144,6 @@ interno.get('/accesos', requirePermiso('web.ver'), h((req) => portal.listarAcces
 interno.post('/pacientes/:id/codigo', requirePermiso('web.ver'), h((req) => portal.generarCodigo(req.clinicaId, req.params.id, req.usuario)));
 interno.post('/pacientes/:id/desactivar-cuenta', requirePermiso('web.ver'), h((req) => portal.desactivarCuenta(req.clinicaId, req.params.id, req.usuario)));
 interno.post('/pacientes/:id/verificar', requirePermiso('pacientes.edit'), h((req) => portal.verificarPaciente(req.clinicaId, req.params.id, req.usuario)));
-interno.put('/config', requirePermiso('web.configurar'), h((req) => s.guardarConfig(req.clinicaId, req.body || {}, req.usuario)));
+interno.put('/config', requirePermiso('web.configurar'), h(async (req) => { const cfg = await s.guardarConfig(req.clinicaId, req.body || {}, req.usuario); return { ...cfg, fuera_de_horario: await s.fueraDeHorario(req.clinicaId, cfg) }; }));
 
 module.exports = { publico, interno, cuenta };

@@ -463,3 +463,10 @@ input[type=file] { padding: 10px; background: var(--porcelana); }
 .seguis + .campo { margin-top: 20px; }
 .casilla { display: flex; gap: 10px; align-items: flex-start; min-height: 32px; }
 .formulario .casilla input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; flex: none; align-self: flex-start; accent-color: var(--cobalto); }
+
+/* Celular: el nombre de la clínica y el menú en un solo renglón. */
+@media (max-width: 860px) { .cabecera { gap: 12px; } .marca { flex: 1 1 0; min-width: 0; line-height: 1.15; } .menu-boton { flex: none; margin-left: 0; } }
+@media (max-width: 560px) { .pasos li:not(.activo)::before { content: counter(paso); } }
+.libres-horas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .libres-horas .hora-chip { justify-content: center; text-align: center; }
+/* Texto legal: alineado con el título. */
+.texto-legal { max-width: none; } .texto-legal > * { max-width: 760px; }

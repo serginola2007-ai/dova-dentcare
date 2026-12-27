@@ -63,6 +63,23 @@ async function obtenerConfig(clinicaId) {
   cfg.correo_configurado = require('../../utils/correo').configurado();
   return cfg;
 }
+// Profesionales con horario propio que ofrecen turnos cuando la página dice que la clínica está cerrada.
+// No se corrige solo (puede ser a propósito): se avisa en la configuración, con un ejemplo.
+async function fueraDeHorario(clinicaId, cfg) {
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const r = await query(`SELECT id, nombre, horarios FROM odontologos WHERE clinica_id=$1 AND activo AND horarios IS NOT NULL AND ($2::int[] IS NULL OR id = ANY($2)) ORDER BY nombre`, [clinicaId, cfg.odontologos_web || null]);
+  const rangos = (h, d) => { const l = h && (h[d] || h[String(d)]); return (Array.isArray(l) ? l : []).filter((x) => Array.isArray(x) && x[0] && x[1]).map((x) => [aMin(x[0]), aMin(x[1])]).sort((a, b) => a[0] - b[0]); };
+  const hora = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const out = [];
+  for (const o of r.rows) {
+    for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+      const abierta = rangos(cfg.horarios, d);
+      const de = rangos(o.horarios, d).map(([a, b]) => { let x = a; for (const [i, f] of abierta) if (i <= x && f > x) x = f; return x < b ? x : null; }).find((x) => x !== null);
+      if (de !== undefined) { out.push({ id: o.id, nombre: o.nombre, dia: DIAS[d], hora: hora(de), cerrado: !abierta.length }); break; }
+    }
+  }
+  return out;
+}
 
 const CAMPOS_TEXTO = { titulo: 150, eslogan: 250, presentacion: 3000, direccion: 300, telefono: 60, whatsapp: 60, email: 150, instagram: 150, facebook: 150, mapaUrl: 1000,
   banco: 100, titular: 150, numeroCuenta: 60, documentoTitular: 40, aliasPago: 100, instruccionesPago: 1000 };
@@ -500,7 +517,7 @@ async function aplicarAFicha(clinicaId, id, campos, usuario) {
   return resolverSolicitud(clinicaId, id, { estado: 'resuelta', nota: `Datos pasados a la ficha: ${campos.join(', ')}` }, usuario);
 }
 
-module.exports = {
+module.exports = { fueraDeHorario,
   guardarQr, obtenerQr,
   ocuparHorario, validarHorarios,
   calcularLibres, contexto, minutosHasta, nombreDia, limitar, notificarRecepcion, hash, txt, ESTADOS_LIBRES,
