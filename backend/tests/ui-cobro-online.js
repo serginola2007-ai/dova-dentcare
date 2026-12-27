@@ -21,7 +21,7 @@ const mock = http.createServer((rq, rs) => {
   await new Promise((r) => mock.listen(4700, r));
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin' AND clinica_id=1");
   await db.query("UPDATE clinicas SET plan='premium', modulos_extra='{}', modulos_quitar='{}', cobro_online_activo=true WHERE id=1");
-  const suf = String(Date.now() % 1000000); const hoy = new Date().toISOString().slice(0, 10);
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const hoy = new Date().toISOString().slice(0, 10);
   const pid = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci, email) VALUES (1,'Uli',$1,$2,'uli@ejemplo.com') RETURNING id", [`UiOnline${suf}`, `UO${suf}`])).id;
   const pl = (await q1("INSERT INTO planes_pago (clinica_id, paciente_id, total, entrega, cantidad_cuotas, fecha_inicio, estado) VALUES (1,$1,450000,0,1,$2,'activo') RETURNING id", [pid, hoy])).id;
   const cu = (await q1("INSERT INTO cuotas (plan_pago_id, numero, monto, vencimiento, estado) VALUES ($1,1,450000,$2,'pendiente') RETURNING id", [pl, hoy])).id;

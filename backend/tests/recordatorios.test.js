@@ -39,7 +39,7 @@ const meta = http.createServer((rq, rs) => {
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const S = (await req('POST', '/auth/login', { username: 'sinperm', password: 'Clave1234!' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const manana = sumar(hoy(), 1);
   const odo = (await q1('SELECT id FROM odontologos WHERE clinica_id=1 AND activo ORDER BY id LIMIT 1')).id;
   const pac = async (nombre, tel, extra = {}) => (await q1(`INSERT INTO pacientes (clinica_id, nombre, apellido, ci, telefono, acepta_recordatorios, acepta_whatsapp)

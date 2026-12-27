@@ -13,7 +13,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin' AND clinica_id=1");
   await db.query("UPDATE clinicas SET plan='premium', modulos_extra='{}', modulos_quitar='{}' WHERE id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pid = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci) VALUES (1,'Tina',$1,$2) RETURNING id", [`UiOrto${suf}`, `UT${suf}`])).id;
   await db.query("INSERT INTO orto_casos (clinica_id, paciente_id, fase, tipo_aparatologia, fecha_instalacion, honorario_total, entrega_inicial, cuota_mensual) VALUES (1,$1,'activa','brackets_esteticos', CURRENT_DATE, 1800000, 300000, 250000)", [pid]);
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});

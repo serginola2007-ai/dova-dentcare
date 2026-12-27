@@ -16,7 +16,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','odo1','odo2') AND clinica_id=1");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const O1 = (await req('POST', '/auth/login', { username: 'odo1', password: 'clave123' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pac = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci) VALUES (1,'Cuotas',$1,$2) RETURNING id", [`Sim${suf}`, `CS${suf}`])).id;
   const od1 = (await q1("SELECT odontologo_id id FROM usuarios WHERE username='odo1' AND clinica_id=1")).id;
   const otro = (await q1('SELECT id FROM odontologos WHERE clinica_id=1 AND id<>$1 ORDER BY id LIMIT 1', [od1])).id;

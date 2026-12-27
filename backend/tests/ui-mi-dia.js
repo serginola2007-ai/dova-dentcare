@@ -23,7 +23,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
 };
 
 (async () => {
-  const suf = String(Date.now() % 1000000); const h = hoy(); const man = sumar(h, 1);
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy(); const man = sumar(h, 1);
   await db.query("UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('odo1')");
   const pacs = []; const turnos = [];
   const pac = async (nombre, nac) => { const id = (await q1('INSERT INTO pacientes (clinica_id, nombre, apellido, ci, fecha_nacimiento) VALUES (1,$1,$2,$3,$4) RETURNING id', [nombre, `Midia${suf}`, `UMD${suf}${pacs.length}`, nac || null])).id; pacs.push(id); return id; };

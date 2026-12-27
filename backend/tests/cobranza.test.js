@@ -33,7 +33,7 @@ const meta = http.createServer((rq, rs) => {
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const S = (await req('POST', '/auth/login', { username: 'sinperm', password: 'Clave1234!' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const h = hoy();
   // Una base nueva puede no tener todavía la configuración de la página web.
   await db.query('INSERT INTO web_config (clinica_id) VALUES (1) ON CONFLICT (clinica_id) DO NOTHING');

@@ -15,7 +15,7 @@ const desborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
 
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false, tema_preferido='claro' WHERE username='admin' AND clinica_id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const od = (await q1('INSERT INTO odontologos (clinica_id, nombre, activo) VALUES (1,$1,true) RETURNING id', [`Dr. UI Comisión ${suf}`])).id;
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {

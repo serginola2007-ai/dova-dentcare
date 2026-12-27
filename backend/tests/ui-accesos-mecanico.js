@@ -23,7 +23,7 @@ const req = async (m, url, body, tok) => {
 const errores = (p) => { const e = []; p.on('pageerror', (x) => e.push(x.message)); p.on('console', (m) => { if (m.type() === 'error' && !/TUNNEL|google|status of 4/.test(m.text())) e.push(m.text()); }); return e; };
 
 (async () => {
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   // Un día hábil que no sea hoy (lunes a sábado) y otro para la prueba de pantalla.
   let F = sumar(hoy(), 1); while (new Date(`${F}T12:00:00Z`).getUTCDay() === 0) F = sumar(F, 1);
   let F2 = sumar(F, 1); while (new Date(`${F2}T12:00:00Z`).getUTCDay() === 0) F2 = sumar(F2, 1);

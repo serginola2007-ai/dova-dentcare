@@ -30,7 +30,7 @@ const frame = (p, ruta) => p.frameLocator(`.dova-ventana[data-ventana-ruta="${ru
 const frameObj = async (p, ruta) => (await p.locator(`.dova-ventana[data-ventana-ruta="${ruta}"] iframe`).elementHandle()).contentFrame();
 
 (async () => {
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pac = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido) VALUES (1,'Presu',$1) RETURNING id", [`SinCi${suf}`])).id;
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {

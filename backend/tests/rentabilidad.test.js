@@ -13,7 +13,7 @@ const Q = '?desde=2020-03-01&hasta=2020-03-31';
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','odo1','recep1') AND clinica_id=1");
   await db.query("UPDATE clinicas SET plan='premium', modulos_extra='{}', modulos_quitar='{}' WHERE id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const O = (await req('POST', '/auth/login', { username: 'odo1', password: 'clave123' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;

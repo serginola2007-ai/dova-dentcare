@@ -45,7 +45,7 @@ async function escuchar(tok, ms, alAbrir) {
   const rolRecep = (await q1("SELECT id FROM roles WHERE codigo='recepcion' AND clinica_id=1")).id;
   const pac = await q1("SELECT id FROM pacientes WHERE clinica_id=1 AND activo AND apellido LIKE 'ZZMARCADOR%' ORDER BY id LIMIT 1");
   const otroPac = await q1('SELECT id FROM pacientes WHERE clinica_id=1 AND activo AND id<>$1 ORDER BY id LIMIT 1', [pac.id]);
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
 
   // ================= 1. Autenticación
   P('Sin token: 401', (await req('GET', '/pacientes')).s === 401);

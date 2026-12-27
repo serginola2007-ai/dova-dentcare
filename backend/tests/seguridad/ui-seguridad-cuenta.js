@@ -27,7 +27,7 @@ const entrar = async (p, dis, user, clave) => {
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   await db.query("DELETE FROM login_intentos; UPDATE clinicas SET bloqueo_inactividad_min=15 WHERE id=1; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin'");
   const A = (await api('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const rolRecep = (await db.query("SELECT id FROM roles WHERE clinica_id=1 AND codigo='recepcion'")).rows[0].id;
   const user = `uises${suf}`; const clave = 'Pantalla2026ses';
   const u = (await api('POST', '/usuarios', { nombre: 'Laura Sesiones', username: user, password: clave, rolId: rolRecep }, A)).j;

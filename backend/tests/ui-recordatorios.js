@@ -25,7 +25,7 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   await db.query("DELETE FROM pacientes WHERE apellido='Recordatorio' AND ci LIKE 'RU%'");
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','odo1'); UPDATE clinicas SET recordatorio_auto=false, recordatorio_hora=10, recordatorio_dias=1 WHERE id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const manana = sumar(hoy(), 1);
   const odo = (await q1('SELECT id FROM odontologos WHERE clinica_id=1 AND activo ORDER BY id LIMIT 1')).id;
   const ids = [];

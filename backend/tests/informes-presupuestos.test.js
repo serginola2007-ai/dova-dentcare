@@ -17,7 +17,7 @@ const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new 
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const AS = (await req('POST', '/auth/login', { username: 'asis1', password: 'clave123' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pacs = [];
   try {
     // ---------------- Informes ----------------

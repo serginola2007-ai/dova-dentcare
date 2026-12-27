@@ -28,7 +28,7 @@ const meta = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { 
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const AS = (await req('POST', '/auth/login', { username: 'asis1', password: 'clave123' })).j.accessToken;
-  const suf = String(Date.now() % 1000000); const h = hoy();
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy();
   const antes = await q1('SELECT resumen_activo, resumen_hora, resumen_correos, resumen_whatsapp, indicaciones_auto, controles_auto, encuesta_auto, lista_espera_auto FROM clinicas WHERE id=1');
   await db.query('UPDATE clinicas SET controles_auto=false, encuesta_auto=false, lista_espera_auto=false, indicaciones_auto=false, resumen_activo=false WHERE id=1');
   await db.query('DELETE FROM resumenes_diarios WHERE clinica_id=1');

@@ -38,7 +38,7 @@ const login = async (b, vp, u, c, dis = 'mecanico') => {
 (async () => {
   await comoClinica(db);
   await new Promise((ok) => meta.listen(4600, ok));
-  const suf = String(Date.now() % 1000000); const h = hoy();
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy();
   await db.query("UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','odo1')");
   const cfgAntes = await q1('SELECT lista_espera_auto, controles_auto, encuesta_auto, mensajes_hora, resena_url FROM clinicas WHERE id=1');
   const webAntes = await q1('SELECT reservas_activas FROM web_config WHERE clinica_id=1');

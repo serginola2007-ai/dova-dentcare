@@ -12,7 +12,7 @@ const req = async (m, url, body, tok) => {
 const q1 = async (s, p) => (await db.query(s, p)).rows[0];
 
 (async () => {
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const usuario = process.env.DOVA_USUARIO || 'admin';
   await db.query('DELETE FROM login_intentos');
   await db.query('UPDATE usuarios SET debe_cambiar_clave=false WHERE username=$1 AND clinica_id=1', [usuario]);

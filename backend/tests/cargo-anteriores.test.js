@@ -18,7 +18,7 @@ const login = async (u, c) => { await db.query('DELETE FROM login_intentos'); re
   try {
     const A = await login('admin', 'admin');
     const R = await login('recep1', 'clave123');
-    const suf = String(Date.now() % 1000000);
+    const suf = String(Date.now() % 1000000).padStart(6, '0');
     const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
     const dia = (n) => new Date(Date.parse(`${hoy}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
     // Como antes de la 0063: el cargo estaba apagado mientras se atendía.

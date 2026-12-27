@@ -12,7 +12,7 @@ const sub = (n) => ({ endpoint: `https://push.ejemplo.test/send/${n}`, keys: { p
 
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1') AND clinica_id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const uid = async (u) => (await db.query("SELECT id FROM usuarios WHERE username=$1 AND clinica_id=1", [u])).rows[0].id;

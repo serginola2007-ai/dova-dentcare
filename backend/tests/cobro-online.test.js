@@ -43,7 +43,7 @@ const hashDe = (url) => decodeURIComponent(url.split('/').pop());
   await new Promise((r) => mock.listen(4700, r));
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1') AND clinica_id=1");
   await db.query("UPDATE clinicas SET plan='premium', modulos_extra='{}', modulos_quitar='{}', cobro_online_activo=false WHERE id=1");
-  const suf = String(Date.now() % 1000000); const hoy = new Date().toISOString().slice(0, 10);
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const hoy = new Date().toISOString().slice(0, 10);
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const pac = async (n, extra = {}) => (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci, email) VALUES (1,$1,$2,$3,$4) RETURNING id", [n, `Online${suf}`, `CO${suf}${n}`, extra.email === undefined ? `${n.toLowerCase()}@ejemplo.com` : extra.email])).id;

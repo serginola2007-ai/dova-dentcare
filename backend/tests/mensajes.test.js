@@ -30,7 +30,7 @@ const enlaceDe = (m) => m.template.components[0].parameters[3].text;
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const S = (await req('POST', '/auth/login', { username: 'sinperm', password: 'Clave1234!' })).j.accessToken;
-  const suf = String(Date.now() % 1000000); const h = hoy();
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy();
   const cfgAntes = await q1('SELECT lista_espera_auto, controles_auto, encuesta_auto, mensajes_hora, resena_url FROM clinicas WHERE id=1');
   const webAntes = await q1('SELECT reservas_activas FROM web_config WHERE clinica_id=1');
   await db.query('UPDATE web_config SET reservas_activas=true WHERE clinica_id=1');

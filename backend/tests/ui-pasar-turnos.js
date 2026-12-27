@@ -13,7 +13,7 @@ const desborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
 const H = JSON.stringify(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), [['08:00', '20:00']]])));
 
 (async () => {
-  const suf = String(Date.now() % 1000000); const odos = [];
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const odos = [];
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const fecha = (await db.query('SELECT (current_date + 12)::text d')).rows[0].d;

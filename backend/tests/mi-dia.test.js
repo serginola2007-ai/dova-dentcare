@@ -18,7 +18,7 @@ const sumar = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const O1 = (await req('POST', '/auth/login', { username: 'odo1', password: 'clave123' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   // Un día lejano, sin turnos de otras pruebas de odo1.
   let fecha = sumar(hoy(), 61);
   await db.query("UPDATE turnos SET estado='cancelado' WHERE clinica_id=1 AND fecha=$1 AND odontologo_id IN (1,2)", [fecha]);

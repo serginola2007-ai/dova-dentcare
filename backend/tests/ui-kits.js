@@ -12,7 +12,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
 
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false, tema_preferido='claro' WHERE username='admin' AND clinica_id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pac = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci) VALUES (1,'Kiti',$1,$2) RETURNING id", [`Ui${suf}`, `KU${suf}`])).id;
   const trat = (await q1("INSERT INTO tratamientos (clinica_id, nombre, precio) VALUES (1,$1,250000) RETURNING id", [`Sellante UI ${suf}`])).id;
   const ins = (await q1("INSERT INTO insumos (clinica_id, nombre, stock_actual, stock_minimo) VALUES (1,$1,20,2) RETURNING id", [`Resina UI ${suf}`])).id;

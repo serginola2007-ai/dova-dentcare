@@ -10,7 +10,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
   const admin = await q1("SELECT id FROM usuarios WHERE username='admin' AND clinica_id=1");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const rolOdo = (await q1("SELECT id FROM roles WHERE clinica_id=1 AND codigo='odontologo'")).id;
   const odo = (await q1("INSERT INTO odontologos (clinica_id, nombre) VALUES (1, $1) RETURNING id", [`Dra. Borrar ${suf}`])).id;
   // 1) Creado por error, nunca usado → se borra por completo

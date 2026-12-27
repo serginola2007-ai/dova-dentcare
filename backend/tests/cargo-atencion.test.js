@@ -12,7 +12,7 @@ const q1 = async (sql, p) => (await db.query(sql, p)).rows[0];
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin'");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pacs = []; const trats = [];
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
   const cerrarAntes = (await q1('SELECT fecha_bloqueo_contable AS f, cargo_al_atender AS c FROM clinicas WHERE id=1'));

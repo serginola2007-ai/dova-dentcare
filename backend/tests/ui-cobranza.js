@@ -29,7 +29,7 @@ const login = async (b, dis, vp, u, c) => {
   await comoClinica(db);
   await db.query('UPDATE clinicas SET presupuesto_seguimiento=true WHERE id=1');
   await new Promise((ok) => meta.listen(4600, ok));
-  const suf = String(Date.now() % 1000000); const h = hoy();
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy();
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1')");
   const web = await q1('SELECT pagos_activos FROM web_config WHERE clinica_id=1');
   await db.query('UPDATE web_config SET pagos_activos=true WHERE clinica_id=1');

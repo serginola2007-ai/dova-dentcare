@@ -18,7 +18,7 @@ const dia = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','sinperm')");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const S = (await req('POST', '/auth/login', { username: 'sinperm', password: 'Clave1234!' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const web = await q1('SELECT reservas_activas, odontologos_web, dias_adelante FROM web_config WHERE clinica_id=1');
   await db.query('UPDATE web_config SET reservas_activas=true, odontologos_web=NULL WHERE clinica_id=1');
   const odo = (await q1("INSERT INTO odontologos (clinica_id, nombre, especialidad) VALUES (1,$1,'Prueba') RETURNING id", [`Dra. Horario ${suf}`])).id;

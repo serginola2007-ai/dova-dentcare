@@ -24,7 +24,7 @@ const login = async (b, vp, u, c) => {
 };
 
 (async () => {
-  const suf = String(Date.now() % 1000000); const h = hoy();
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const h = hoy();
   const antes = await q1('SELECT resumen_activo, resumen_hora, resumen_correos, resumen_whatsapp FROM clinicas WHERE id=1');
   const pac = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci, telefono) VALUES (1,'Indira',$1,$2,'0981 222 333') RETURNING id", [`Avisos${suf}`, `AV${suf}`])).id;
   const trat = (await q1('INSERT INTO tratamientos (clinica_id, nombre, precio) VALUES (1,$1,50000) RETURNING id', [`Extracción UI ${suf}`])).id;

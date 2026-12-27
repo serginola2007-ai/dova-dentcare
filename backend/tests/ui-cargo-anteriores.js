@@ -11,7 +11,7 @@ const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, o
 const q1 = async (s, p) => (await db.query(s, p)).rows[0];
 
 (async () => {
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
   const dia = (n) => new Date(Date.parse(`${hoy}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
   const antes = await q1('SELECT fecha_bloqueo_contable AS f FROM clinicas WHERE id=1');

@@ -26,7 +26,7 @@ const H = async (url, opts = {}) => fetch(B.replace('/api', '') + url, opts);
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1','odo1')");
   const A = await login('admin', 'admin'); await login('recep1', 'clave123');
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const rolRecep = (await q1("SELECT id FROM roles WHERE codigo='recepcion' AND clinica_id=1")).id;
   const rolAdmin = (await q1("SELECT id FROM roles WHERE codigo='admin' AND clinica_id=1")).id;
 

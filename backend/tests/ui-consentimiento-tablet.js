@@ -14,7 +14,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   await db.query("SET dova.borrando_paciente='on'; DELETE FROM pacientes WHERE apellido='Tablet' AND ci LIKE 'CT%'; RESET dova.borrando_paciente");
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false, diseno_preferido='mecanico' WHERE username='admin'");
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pid = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci) VALUES (1,'Sofía','Tablet',$1) RETURNING id", [`CT${suf}`])).id;
   const k = (await q1("INSERT INTO consentimientos (clinica_id, paciente_id, procedimiento, texto) VALUES (1,$1,'Blanqueamiento','Acepto el blanqueamiento dental y sus posibles efectos: sensibilidad temporal.') RETURNING id", [pid])).id;
   const ctx = await b.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: false });

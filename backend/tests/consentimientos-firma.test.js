@@ -18,7 +18,7 @@ const FIRMA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAw
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','sinperm')");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const S = (await req('POST', '/auth/login', { username: 'sinperm', password: 'Clave1234!' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const pid = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci) VALUES (1,'Firma','Prueba',$1) RETURNING id", [`CF${suf}`])).id;
   const nuevo = async () => (await req('POST', '/clinico/consentimientos', { pacienteId: pid, procedimiento: 'Extracción', texto: 'Acepto la extracción de la pieza 38.' }, A)).j;
   const k1 = await nuevo();

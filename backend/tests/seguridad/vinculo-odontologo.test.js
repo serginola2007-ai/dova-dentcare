@@ -9,7 +9,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username IN ('admin','recep1')");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
   const R = (await req('POST', '/auth/login', { username: 'recep1', password: 'clave123' })).j.accessToken;
-  const suf = String(Date.now() % 1000000);
+  const suf = String(Date.now() % 1000000).padStart(6, '0');
   const rolOdo = (await q1("SELECT id FROM roles WHERE clinica_id=1 AND codigo='odontologo'")).id;
   const odo = (await q1("INSERT INTO odontologos (clinica_id, nombre) VALUES (1, $1) RETURNING id", [`Dra. Vinculo ${suf}`])).id;
   const odo2 = (await q1("INSERT INTO odontologos (clinica_id, nombre) VALUES (1, $1) RETURNING id", [`Dr. Otro ${suf}`])).id;

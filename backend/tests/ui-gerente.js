@@ -8,7 +8,7 @@ const URL0 = process.env.DOVA_URL || 'http://localhost:4500'; const DIR = proces
 const P = (n, ok, d) => { res.push(!!ok); console.log(ok ? 'OK  ' : 'MAL ', n, ok ? '' : String(JSON.stringify(d)).slice(0, 300)); };
 (async () => {
   const cid = Number(process.env.DOVA_CLINICA_ID || 37); const slug = (await db.query('SELECT slug FROM clinicas WHERE id=$1', [cid])).rows[0].slug;
-  const suf = String(Date.now() % 1000000); const user = `ger${suf}`;
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const user = `ger${suf}`;
   const hash = (await db.query("SELECT password_hash h FROM usuarios WHERE username='admin' AND clinica_id=1")).rows[0].h;
   const odo = (await db.query('INSERT INTO odontologos (clinica_id,nombre,activo) VALUES ($1,$2,true) RETURNING id', [cid, `Dra. Gerente ${suf}`])).rows[0].id;
   const uid = (await db.query("INSERT INTO usuarios (clinica_id,username,password_hash,nombre,rol_id,odontologo_id,activo,debe_cambiar_clave) SELECT $1,$2,$3,'Dra. Laura Gerente',id,$4,true,false FROM roles WHERE clinica_id=$1 AND codigo='gerente' RETURNING id", [cid, user, hash, odo])).rows[0].id;

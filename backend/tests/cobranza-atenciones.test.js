@@ -12,7 +12,7 @@ const q1 = async (sql, p) => (await db.query(sql, p)).rows[0];
 (async () => {
   await db.query("DELETE FROM login_intentos; UPDATE usuarios SET debe_cambiar_clave=false WHERE username='admin'");
   const A = (await req('POST', '/auth/login', { username: 'admin', password: 'admin' })).j.accessToken;
-  const suf = String(Date.now() % 1000000); const pacs = [];
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const pacs = [];
   try {
     const nuevoPac = async (n, tel = `0981${suf.padStart(6, '0')}`) => { const id = (await q1("INSERT INTO pacientes (clinica_id, nombre, apellido, ci, telefono, acepta_whatsapp) VALUES (1,$1,'Aviso',$2,$3,true) RETURNING id", [n, `8${suf}${pacs.length}`, tel])).id; pacs.push(id); return id; };
     const atencion = async (pac, dias, monto = 150000) => (await q1(`INSERT INTO ajustes_cuenta (clinica_id, paciente_id, tipo, monto, motivo, fecha)

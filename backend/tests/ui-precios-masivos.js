@@ -13,7 +13,7 @@ const precio = async (id) => Number((await db.query('SELECT precio FROM tratamie
 const desborde = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 (async () => {
-  const suf = String(Date.now() % 1000000); const cat = `UI precios ${suf}`;
+  const suf = String(Date.now() % 1000000).padStart(6, '0'); const cat = `UI precios ${suf}`;
   const t = (await db.query('INSERT INTO tratamientos (clinica_id, nombre, categoria, precio, activo, recall_elegido) VALUES (1,$1,$2,100000,true,true) RETURNING id', [`Tratamiento UI ${suf}`, cat])).rows[0].id;
   const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
