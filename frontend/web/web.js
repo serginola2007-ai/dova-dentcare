@@ -155,7 +155,7 @@
   function linkWa(texto) {
     const n = String(info.whatsapp || '').replace(/\D/g, '');
     if (!n) return null;
-    const num = n.startsWith('0') ? `595${n.slice(1)}` : n;
+    const num = n.startsWith('0') ? `595${n.slice(1)}` : n.length === 9 && n.startsWith('9') ? `595${n}` : n;
     return `https://wa.me/${num}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
   }
 

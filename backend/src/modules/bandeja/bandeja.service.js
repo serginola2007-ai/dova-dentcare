@@ -36,7 +36,11 @@ async function buscarClinica(tel, numeroId) {
   return p.rowCount === 1 ? p.rows[0].clinica_id : null;
 }
 async function pacientesCon(clinicaId, tel) {
-  return (await query(`SELECT id, nombre, apellido, ci FROM pacientes WHERE clinica_id=$1 AND activo AND (right(regexp_replace(COALESCE(whatsapp,''),'\\D','','g'),9)=$2 OR right(regexp_replace(COALESCE(telefono,''),'\\D','','g'),9)=$2) ORDER BY apellido, nombre LIMIT 10`, [clinicaId, ult9(tel)])).rows;
+  const r = (await query(`SELECT id, nombre, apellido, ci FROM pacientes WHERE clinica_id=$1 AND activo AND (right(regexp_replace(COALESCE(whatsapp,''),'\\D','','g'),9)=$2 OR right(regexp_replace(COALESCE(telefono,''),'\\D','','g'),9)=$2) ORDER BY apellido, nombre LIMIT 10`, [clinicaId, ult9(tel)])).rows;
+  if (r.length || ult9(tel).length < 9) return r;
+  // Dos números en el mismo campo: el índice solo mira el último.
+  return (await query(`SELECT id, nombre, apellido, ci FROM pacientes WHERE clinica_id=$1 AND activo AND (length(whatsapp) > 18 OR length(telefono) > 18)
+     AND regexp_replace(COALESCE(whatsapp,'') || ' ' || COALESCE(telefono,''),'\\D','','g') LIKE '%' || $2 || '%' ORDER BY apellido, nombre LIMIT 10`, [clinicaId, ult9(tel)])).rows;
 }
 
 // Clasificación por palabras: sugerencia que se puede cambiar. Urgencia primero: es lo que no puede esperar.

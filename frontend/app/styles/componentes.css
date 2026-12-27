@@ -1011,3 +1011,4 @@ a.dova-btn-link[download] { text-decoration: underline; }
   .dova-unir-ficha dl { grid-template-columns: 1fr; gap: 0; }
   .dova-unir-ficha dd { text-align: left; margin-bottom: 6px; }
 }
+.dova-aviso-tel { color: var(--rust); }

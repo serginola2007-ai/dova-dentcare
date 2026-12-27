@@ -216,7 +216,7 @@ const DovaPlataforma = (() => {
         <section><h3 class="dova-section-title">Contacto del cliente</h3><dl class="dova-plat-datos">
           ${dato('Persona', d.contactoNombre)}${dato('Teléfono', d.contactoTelefono)}${dato('Correo', d.contactoCorreo)}
           ${dato('Prueba hasta', d.pruebaHasta ? fmtF(d.pruebaHasta) : '')}</dl>
-          ${d.contactoTelefono ? `<p><a class="dova-btn-link" href="https://wa.me/595${esc(String(d.contactoTelefono).replace(/\D/g, '').replace(/^0/, ''))}" target="_blank" rel="noopener">Escribir por WhatsApp</a></p>` : ''}</section>
+          ${DovaAyudantes.telWhatsapp(d.contactoTelefono) ? `<p><a class="dova-btn-link" href="https://wa.me/${DovaAyudantes.telWhatsapp(d.contactoTelefono)}" target="_blank" rel="noopener">Escribir por WhatsApp</a></p>` : ''}</section>
         <section><h3 class="dova-section-title">Datos de la clínica</h3><dl class="dova-plat-datos">
           ${dato('RUC', d.ruc)}${dato('Teléfono', d.telefono)}${dato('Correo', d.email)}${dato('Dirección', d.direccion)}</dl>
           <p class="dova-nota">Los carga la clínica en su Configuración.</p></section>

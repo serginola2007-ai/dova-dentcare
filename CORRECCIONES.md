@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Teléfonos como se escriben de verdad (26/12/2026)
+- **Corregido:** con dos números en el campo («0981… / 0971…»), con «+595 0981…» o con una cifra de menos, DOVA armaba un número que no existe y el recordatorio se perdía. Ahora usa el primer celular válido, y si no hay ninguno lo dice en vez de mandarlo a la nada.
+- **Corregido:** el mensaje de WhatsApp desde la ficha y desde órdenes de compra podía abrir un enlace sin el código del país.
+- Al cargar un celular con cifras de más o de menos aparece un aviso (no impide guardar).
+- La bandeja de WhatsApp reconoce al paciente aunque tenga dos números en el mismo campo.
+- Prueba: `telefonos.test.js` (24 formas de escribirlo; también controla que la pantalla y el servidor hagan la misma cuenta).
+
 ## Fichas repetidas y cédula sin puntos (0094 y 0095, 26/12/2026)
 - **Nuevo: unir fichas.** Pacientes → «Fichas repetidas» propone las que podrían ser la misma persona, las muestra lado a lado con su cuenta y se elige cuál queda. Pasan turnos, cobros, historia, odontograma, fotos, consentimientos y la cuenta web. También desde la ficha («Unir con otra ficha»).
 - No se borra nada y **se puede deshacer**. Las alergias y los medicamentos de las dos se suman. La deuda final tiene que ser la suma exacta; si no, no se hace nada. Los consentimientos firmados conservan su firma válida.

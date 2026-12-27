@@ -49,6 +49,11 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
     const pg = await q1('SELECT monto FROM pagos WHERE paciente_id=$1 ORDER BY id DESC LIMIT 1', [pid]);
     P('cobrar escribiendo 150.000 guarda Gs. 150.000', pg && Number(pg.monto) === 150000, pg || await p.locator('#modal-root').innerText());
 
+    // Teléfono incompleto: avisa sin frenar
+    await p.goto(`${URL0}/mecanico/index.html?ventana=1#pacientes`); await p.reload(); await p.click('#btn-nuevo-paciente'); await p.fill('#np-telefono', '0981 12345'); await p.locator('#np-telefono').blur();
+    P('teléfono incompleto: avisa', /10 cifras/.test(await p.locator('.dova-aviso-tel').innerText())); await p.fill('#np-telefono', '0981 123 456'); await p.locator('#np-telefono').blur();
+    P('al corregirlo, el aviso se va', !(await p.locator('.dova-aviso-tel').isVisible()));
+
     // Todas las pantallas: ningún campo de plata puede quedar sin marcar
     const fs = require('fs'); const path = require('path'); const raiz = path.join(__dirname, '../../frontend/app'); const sueltos = [];
     for (const d of ['components', 'pages']) for (const f of fs.readdirSync(path.join(raiz, d))) {

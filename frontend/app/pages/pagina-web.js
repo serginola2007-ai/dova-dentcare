@@ -25,7 +25,7 @@ const DovaWeb = (() => {
 
 
   // ---------------- Cuentas de pacientes (código para entrar a la web) ----------------
-  const telWa = (t) => { const n = String(t || '').replace(/\D/g, ''); if (n.length < 6) return null; return n.startsWith('0') ? `595${n.slice(1)}` : n; };
+  const telWa = (t) => DovaAyudantes.telWhatsapp(t);
   async function accesos(c, navegar) {
     const buscar = buscarAcceso;
     c.innerHTML = `<p class="dova-nota">Los pacientes que ya tienen ficha entran a la página con un <strong>código de 6 números</strong> que les das desde acá (vale 48 horas). También sirve si se olvidaron la contraseña. Las personas nuevas crean su cuenta solas desde la página.</p>
@@ -199,7 +199,7 @@ const DovaWeb = (() => {
     const d = s.datos || {};
     const salud = Object.entries(d.salud || {}).filter(([, v]) => v && v.r === 'si');
     const contacto = [s.telefono && `Tel. ${esc(s.telefono)}`, s.email && `${esc(s.email)}`, s.ci && `C.I. ${esc(s.ci)}`].filter(Boolean).join(' &nbsp; ');
-    const wa = s.telefono ? `https://wa.me/${(() => { const n = s.telefono.replace(/\D/g, ''); return n.startsWith('0') ? `595${n.slice(1)}` : n; })()}` : null;
+    const nwa = DovaAyudantes.telWhatsapp(s.telefono); const wa = nwa ? `https://wa.me/${nwa}` : null;
     let cuerpo = '';
     if (s.tipo === 'turno') {
       cuerpo = `<p><strong>${s.turno_fecha ? `${esc(fmtFecha(s.turno_fecha))} a las ${esc(s.turno_hora)}` : `${esc(d.fecha || '')} ${esc(d.hora || '')}`}</strong> · ${esc(d.tratamiento || 'Consulta general')} · ${esc(s.turno_odontologo || d.odontologo || '')}

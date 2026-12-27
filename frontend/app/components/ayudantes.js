@@ -103,6 +103,31 @@ const DovaAyudantes = (() => {
   const observar = () => { unirEtiquetas(document); new MutationObserver((l) => { if (l.some((m) => m.addedNodes.length)) programar(); }).observe(document.body, { subtree: true, childList: true }); };
   if (document.body) observar(); else document.addEventListener('DOMContentLoaded', observar);
 
-  return { fmtGs, fmtPct, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
+  // Número para wa.me. Igual que normalizarTelefonoPy del backend (los compara tests/telefonos.test.js).
+  function telWhatsapp(tel) {
+    if (!tel) return null;
+    const numeros = String(tel).replace(/\b(int|interno|ext|extensi[oó]n)\b[.:\s]*\d+/gi, ' ').split(/[/,;|\n]|\s-\s|\s(?:y|o|e)\s/i).map((x) => {
+      let d = x.replace(/\D/g, '').replace(/^00/, '');
+      if (!d) return null;
+      // Dos celulares pegados con un espacio: "0981123456 0971222333".
+      const dos = /^(09\d{8})09\d{8}$/.exec(d); if (dos) d = dos[1];
+      if (d.startsWith('595')) d = d.slice(3).replace(/^0/, ''); else if (d.startsWith('0')) d = d.slice(1); else if (d.length > 10) return d; // otro país
+      if (d.startsWith('9')) return d.length === 9 ? `595${d}` : null; // celular: 9 cifras justas
+      return d.length >= 8 && d.length <= 10 ? `595${d}` : null; // línea fija
+    }).filter(Boolean);
+    return numeros.find((n) => n.startsWith('5959')) || numeros[0] || null;
+  }
+
+  // Aviso (no bloquea) cuando a un celular le faltan o le sobran cifras: con ese número no llega ningún mensaje.
+  const TELEFONO = 'input[name="telefono"], input[name="whatsapp"], input[name="responsableTelefono"], #np-telefono, #rap-tel, #res-wa, #mi-wa-numero';
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches || !e.target.matches(TELEFONO)) return;
+    const mal = /\d/.test(e.target.value) && !telWhatsapp(e.target.value);
+    let n = e.target.nextElementSibling;
+    if (!n || !n.classList.contains('dova-monto-leido')) { if (!mal) return; n = document.createElement('span'); n.className = 'dova-monto-leido dova-aviso-tel'; n.setAttribute('role', 'status'); e.target.after(n); }
+    n.textContent = mal ? 'Revisá el número: un celular tiene 10 cifras (0981 123 456).' : '';
+  });
+
+  return { telWhatsapp, fmtGs, fmtPct, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
 })();
 window.DovaAyudantes = DovaAyudantes;

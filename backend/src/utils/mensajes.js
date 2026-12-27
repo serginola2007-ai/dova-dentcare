@@ -4,15 +4,20 @@
    deja registrado el contacto en "comunicaciones". */
 
 // 0981 123 456 -> 595981123456 ; +595 981... -> 595981... ; 981123456 -> 595981123456
+// Con dos números en el campo se usa el primer celular. Un celular con cifras de más o de menos no sirve: null.
+// La misma cuenta está en el front (DovaAyudantes.telWhatsapp); la compara tests/telefonos.test.js.
 function normalizarTelefonoPy(tel) {
   if (!tel) return null;
-  let d = String(tel).replace(/\D/g, '');
-  if (!d) return null;
-  if (d.startsWith('00')) d = d.slice(2);
-  if (d.startsWith('595')) return d.length >= 11 ? d : null;
-  if (d.startsWith('0')) d = d.slice(1);
-  if (d.length >= 8 && d.length <= 10) return '595' + d;
-  return d.length > 10 ? d : null;
+  const numeros = String(tel).replace(/\b(int|interno|ext|extensi[oó]n)\b[.:\s]*\d+/gi, ' ').split(/[/,;|\n]|\s-\s|\s(?:y|o|e)\s/i).map((x) => {
+    let d = x.replace(/\D/g, '').replace(/^00/, '');
+    if (!d) return null;
+    // Dos celulares pegados con un espacio: "0981123456 0971222333".
+    const dos = /^(09\d{8})09\d{8}$/.exec(d); if (dos) d = dos[1];
+    if (d.startsWith('595')) d = d.slice(3).replace(/^0/, ''); else if (d.startsWith('0')) d = d.slice(1); else if (d.length > 10) return d; // otro país
+    if (d.startsWith('9')) return d.length === 9 ? `595${d}` : null; // celular: 9 cifras justas
+    return d.length >= 8 && d.length <= 10 ? `595${d}` : null; // línea fija
+  }).filter(Boolean);
+  return numeros.find((n) => n.startsWith('5959')) || numeros[0] || null;
 }
 
 function enlaceWhatsapp(tel, texto) {

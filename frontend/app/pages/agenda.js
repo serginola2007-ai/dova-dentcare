@@ -251,9 +251,8 @@ const DovaAgenda = (() => {
 
   // Enlace de WhatsApp con un mensaje para confirmar el turno (solo turnos por venir con teléfono).
   function waTurno(t) {
-    const n = String(t.paciente_whatsapp || t.paciente_telefono || '').replace(/\D/g, '');
-    if (n.length < 8 || !['reservado', 'confirmado'].includes(t.estado) || String(t.fecha).slice(0, 10) < hoy()) return null;
-    const num = n.startsWith('595') ? n : n.startsWith('0') ? `595${n.slice(1)}` : `595${n}`;
+    const num = DovaAyudantes.telWhatsapp(t.paciente_whatsapp || t.paciente_telefono);
+    if (!num || !['reservado', 'confirmado'].includes(t.estado) || String(t.fecha).slice(0, 10) < hoy()) return null;
     const dia = fmtLargo(String(t.fecha).slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' }).toLowerCase().replace(',', '');
     const texto = `Hola ${t.paciente_nombre || ''}, te escribimos del consultorio para recordarte tu turno del ${dia} a las ${hora5(t.hora_inicio)}${t.odontologo_nombre ? ` con ${t.odontologo_nombre}` : ''}. ¿Nos confirmás tu asistencia? Gracias.`;
     return `https://wa.me/${num}?text=${encodeURIComponent(texto)}`;

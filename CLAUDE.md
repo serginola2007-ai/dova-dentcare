@@ -427,3 +427,6 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Cédula: siempre `utils/cedula.limpiarCi` antes de comparar; el disparador `dova_pacientes_ci` la limpia al guardar.
 - `modules/pacientes/pacientes.unir.js`: mueve toda tabla con columna `paciente_id` (una nueva entra sola). Si la tabla nueva admite UNA fila por paciente, va en `APARTE` con su propia regla, y también en `deshacer`. La ficha unida queda `activo=false, unida_a=<id>`: no se restaura, se deshace la unión.
 - Un consentimiento firmado cambia de ficha solo con `dova.uniendo_fichas='on'`; su huella usa `paciente_firma_id`. En un disparador, `current_setting(x, true)` puede dar NULL: siempre con `COALESCE`.
+
+## Teléfonos (26/12/2026)
+- Número para WhatsApp: `utils/mensajes.normalizarTelefonoPy` en el servidor y `DovaAyudantes.telWhatsapp` en pantalla; son la misma función y `tests/telefonos.test.js` falla si se separan o si una pantalla lo arma por su cuenta.

@@ -201,9 +201,8 @@ const DovaFichaPaciente = (() => {
         </div>
         <div class="dova-ficha-rapidas dova-solo-movil">
           ${(() => {
-            const tel = String(paciente.telefono || '').replace(/[^\d+]/g, '');
-            const n = String(paciente.whatsapp || paciente.telefono || '').replace(/\D/g, '');
-            const wa = n.length >= 8 ? (n.startsWith('595') ? n : n.startsWith('0') ? `595${n.slice(1)}` : `595${n}`) : '';
+            const tel = String(paciente.telefono || '').split(/[/,;|]|\s(?:y|o)\s/i)[0].replace(/[^\d+]/g, '');
+            const wa = DovaAyudantes.telWhatsapp(paciente.whatsapp || paciente.telefono);
             return [
               tel ? `<a href="tel:${esc(tel)}">${DovaIcono('telefono', 20)}<span>Llamar</span></a>` : '',
               wa ? `<a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">${DovaIcono('mensaje', 20)}<span>WhatsApp</span></a>` : '',

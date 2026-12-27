@@ -416,8 +416,9 @@ async function prepararMensajeWhatsapp(clinicaId, datos, actor) {
   const clinicaNombre = clinicaRow.rows[0]?.nombre || 'la clínica';
 
   const texto = PLANTILLAS_WHATSAPP[plantilla]({ pacienteNombre, clinicaNombre, ...extra });
-  const telefonoLimpio = String(telefono).replace(/[^\d+]/g, '');
-  const urlWhatsapp = `https://wa.me/${telefonoLimpio.replace('+', '')}?text=${encodeURIComponent(texto)}`;
+  const telefonoLimpio = require('../../utils/mensajes').normalizarTelefonoPy(telefono);
+  if (!telefonoLimpio) throw new ApiError(400, 'El paciente no tiene un celular válido cargado');
+  const urlWhatsapp = `https://wa.me/${telefonoLimpio}?text=${encodeURIComponent(texto)}`;
 
   await repo.registrarWhatsapp(clinicaId, { pacienteId, tipoMensaje: plantilla, usuarioId: actor.id });
   await auditoria.registrar({
