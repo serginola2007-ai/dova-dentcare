@@ -10,6 +10,8 @@ const sede = require('../../utils/sede');
 
 const VER = ['seguimiento.view', 'seguimiento.manage', 'recalls.view'];
 const EDITAR = ['seguimiento.manage', 'recalls.manage'];
+// Día y mes del cumpleaños. Quien nació un 29 de febrero cumple el 28 en los años que no son bisiestos.
+const DIA_CUMPLE = "(CASE WHEN to_char(fecha_nacimiento,'MM-DD')='02-29' AND to_char(make_date(date_part('year',current_date)::int,3,1) - 1,'DD')='28' THEN '02-28' ELSE to_char(fecha_nacimiento,'MM-DD') END)";
 const router = express.Router();
 
 router.use('/comunicaciones', crearRecurso({
@@ -136,16 +138,16 @@ r.get('/cumpleanos', requirePermiso(...VER), h(async (req) => {
   const dias = Math.min(Math.max(Number(req.query.dias) || 7, 0), 60);
   const rs = await query(
     `SELECT id, nombre, apellido, telefono, whatsapp, fecha_nacimiento, acepta_whatsapp,
-            date_part('year', age(current_date, fecha_nacimiento))::int + CASE WHEN to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD') THEN 0 ELSE 1 END AS cumple_anios,
+            (date_part('year', current_date) - date_part('year', fecha_nacimiento))::int + CASE WHEN ${DIA_CUMPLE} < to_char(current_date,'MM-DD') THEN 1 ELSE 0 END AS cumple_anios,
             ((make_date(extract(year FROM current_date)::int, 1, 1) + (fecha_nacimiento - make_date(extract(year FROM fecha_nacimiento)::int, 1, 1)))) AS _aux
        FROM pacientes
       WHERE clinica_id=$1 AND activo AND fecha_nacimiento IS NOT NULL
         AND (
-          (to_char(fecha_nacimiento, 'MM-DD') BETWEEN to_char(current_date, 'MM-DD') AND to_char(current_date + $2::int, 'MM-DD'))
+          (${DIA_CUMPLE} BETWEEN to_char(current_date, 'MM-DD') AND to_char(current_date + $2::int, 'MM-DD'))
           OR (to_char(current_date + $2::int, 'MM-DD') < to_char(current_date, 'MM-DD')
-              AND (to_char(fecha_nacimiento, 'MM-DD') >= to_char(current_date, 'MM-DD') OR to_char(fecha_nacimiento, 'MM-DD') <= to_char(current_date + $2::int, 'MM-DD')))
+              AND (${DIA_CUMPLE} >= to_char(current_date, 'MM-DD') OR ${DIA_CUMPLE} <= to_char(current_date + $2::int, 'MM-DD')))
         )
-      ORDER BY (to_char(fecha_nacimiento,'MM-DD') < to_char(current_date,'MM-DD')), to_char(fecha_nacimiento, 'MM-DD')`,
+      ORDER BY (${DIA_CUMPLE} < to_char(current_date,'MM-DD')), ${DIA_CUMPLE}`,
     [req.clinicaId, dias]
   );
   const clinica = await nombreClinica(req.clinicaId);
@@ -263,7 +265,7 @@ r.get('/panel', requirePermiso(...VER), h(async (req) => {
     porMinuto(`reactivar:${c}:${donde}`, () => uno(`SELECT count(*) n FROM pacientes p WHERE p.clinica_id=$1 AND p.activo
           AND (SELECT max(t.fecha) FROM turnos t WHERE t.paciente_id=p.id AND t.estado='atendido') < current_date - 365
           AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha >= current_date AND t.estado IN ('reservado','confirmado')) ${pac('p.id')}`)),
-    porMinuto(`cumple:${c}:${donde}`, () => uno(`SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND to_char(fecha_nacimiento,'MM-DD') = to_char(current_date,'MM-DD') ${pac('id')}`)),
+    porMinuto(`cumple:${c}:${donde}`, () => uno(`SELECT count(*) n FROM pacientes WHERE clinica_id=$1 AND activo AND ${DIA_CUMPLE} = to_char(current_date,'MM-DD') ${pac('id')}`)),
     uno(`SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha = current_date + 1 AND estado IN ('reservado','confirmado') ${tur}`),
     uno(`SELECT count(*) n FROM turnos WHERE clinica_id=$1 AND fecha BETWEEN current_date AND current_date + 1 AND estado='reservado' AND confirmacion <> 'confirmado' ${tur}`),
     uno("SELECT count(*) n FROM laboratorio WHERE clinica_id=$1 AND estado NOT IN ('recibido','controlado','instalado','cancelado','entregado') AND fecha_estimada < current_date", [c]),

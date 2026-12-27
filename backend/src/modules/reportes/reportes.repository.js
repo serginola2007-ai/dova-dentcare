@@ -66,7 +66,7 @@ async function topTratamientos(clinicaId, { desde, hasta, limite = 10 }) {
      JOIN presupuestos p ON p.id = pi.presupuesto_id
      JOIN tratamientos t ON t.id = pi.tratamiento_id
      WHERE p.clinica_id=$1 AND p.creado_en::date BETWEEN $2 AND $3 ${en('dova_sede_paciente(p.paciente_id)', 5)}
-     GROUP BY t.nombre ORDER BY cantidad DESC LIMIT $4`,
+     GROUP BY t.nombre ORDER BY cantidad DESC, t.nombre LIMIT $4`,
     [clinicaId, desde, hasta, limite, sede.filtro()]
   );
   return res.rows.map((r) => ({ nombre: r.nombre, cantidad: Number(r.cantidad), total: Number(r.total) }));
@@ -106,7 +106,7 @@ async function consumoInsumosPorPeriodo(clinicaId, { desde, hasta, limite = 10 }
      WHERE i.clinica_id=$1 AND m.tipo IN ('salida','perdida','vencimiento')
        AND m.creado_en::date BETWEEN $2 AND $3 ${en('m.sede_id', 5)}
      GROUP BY i.id, i.nombre, i.categoria
-     ORDER BY cantidad_consumida DESC LIMIT $4`,
+     ORDER BY cantidad_consumida DESC, i.nombre, i.id LIMIT $4`,
     [clinicaId, desde, hasta, limite, sede.filtro()]
   );
   return res.rows.map((r) => ({

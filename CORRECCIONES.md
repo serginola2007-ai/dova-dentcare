@@ -14,6 +14,10 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Detalles de calendario e informes (26/12/2026)
+- Quien nació un 29 de febrero aparece en Cumpleaños el 28 en los años que no son bisiestos (antes no aparecía nunca).
+- En los informes, dos odontólogos, tratamientos o insumos empatados salen siempre en el mismo orden.
+
 ## Teléfonos como se escriben de verdad (26/12/2026)
 - **Corregido:** con dos números en el campo («0981… / 0971…»), con «+595 0981…» o con una cifra de menos, DOVA armaba un número que no existe y el recordatorio se perdía. Ahora usa el primer celular válido, y si no hay ninguno lo dice en vez de mandarlo a la nada.
 - **Corregido:** el mensaje de WhatsApp desde la ficha y desde órdenes de compra podía abrir un enlace sin el código del país.

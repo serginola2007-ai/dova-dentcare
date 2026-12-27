@@ -86,7 +86,7 @@ async function detalle(c, tipo, desde, hasta) {
   const porMes = tipo === 'anio';
   const [metodos, tratamientos, odontologos, serieCob, serieAt] = await Promise.all([
     q(`SELECT p.metodo, count(*)::int AS cantidad, sum(p.monto)::numeric AS total FROM pagos p
-        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${enSede('p.sede_id')} GROUP BY 1 ORDER BY 3 DESC`),
+        WHERE p.clinica_id=$1 AND p.estado='pagado' AND ${FECHA_PAGO} BETWEEN $2 AND $3 ${enSede('p.sede_id')} GROUP BY 1 ORDER BY 3 DESC, 1`),
     q(`SELECT COALESCE(tr.nombre, NULLIF(trim(t.motivo),''), 'Sin tratamiento') AS nombre, count(*)::int AS cantidad
          FROM turnos t LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id
         WHERE t.clinica_id=$1 AND t.estado='atendido' AND t.fecha BETWEEN $2 AND $3 ${enSede('t.sede_id')} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8`),
@@ -110,7 +110,7 @@ async function detalle(c, tipo, desde, hasta) {
     metodos: formas.agrupar(metodos, await formas.nombres(c)),
     tratamientos,
     odontologos: odontologos.map((o) => ({ ...o, cobrado: Number(o.cobrado) })).filter((o) => o.atendidos > 0 || o.cobrado > 0)
-      .sort((a, b) => b.cobrado - a.cobrado || b.atendidos - a.atendidos).slice(0, 15),
+      .sort((a, b) => b.cobrado - a.cobrado || b.atendidos - a.atendidos || a.nombre.localeCompare(b.nombre) || a.id - b.id).slice(0, 15),
     serie: tipo === 'dia' ? [] : claves.map((k) => ({ k, cobrado: cob.get(k) || 0, atendidos: at.get(k) || 0 })),
   };
 }
