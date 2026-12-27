@@ -8,7 +8,10 @@ const ROLES = (process.env.ROLES || 'admin,gerente,odontologo,recepcion,asistent
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }); const propios = "(SELECT u.id FROM usuarios u JOIN clinicas c ON c.id=u.clinica_id WHERE c.slug=$1 AND u.username LIKE 'm\\_%')";
   const cuenta = async () => (await db.query("SELECT (SELECT count(*) FROM turnos)||'-'||(SELECT count(*) FROM pacientes)||'-'||(SELECT count(*) FROM presupuestos)||'-'||(SELECT count(*) FROM caja_movimientos)||'-'||(SELECT count(*) FROM usuarios) AS n")).rows[0].n;
   try {
-    await db.query('DELETE FROM login_intentos'); await db.query(`DELETE FROM capacitacion_avance WHERE usuario_id IN ${propios}`, [SLUG]); const antes = await cuenta();
+    await db.query('DELETE FROM login_intentos'); await db.query(`DELETE FROM capacitacion_avance WHERE usuario_id IN ${propios}`, [SLUG]); // El recorrido de la caja señala el arqueo: tiene que estar abierta (cada día empieza cerrada).
+    const api = async (r, d, t) => (await fetch(`${U}/api${r}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify(d) })).json();
+    await api('/caja/abrir', { montoInicial: 100000 }, (await api('/auth/login', { username: 'm_admin', password: process.env.CLAVE || 'admin', clinicaSlug: SLUG })).accessToken);
+    const antes = await cuenta();
     for (const rol of ROLES) {
       const cel = rol === 'recepcion'; const p = await (await b.newContext(cel ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 768 } })).newPage(); p.on('pageerror', (x) => errs.push(`${rol}: ${x.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !/google|TUNNEL/.test(m.text())) errs.push(`${rol}: ${m.text()}`); });
       await p.goto(`${U}/mecanico/index.html?clinica=${SLUG}`); await p.fill('#login-username', `m_${rol}`); await p.fill('#login-password', process.env.CLAVE || 'admin'); await p.click('#form-login button[type=submit]'); await p.waitForTimeout(2300); await p.goto(`${U}/mecanico/index.html?ventana=1#aprender`); await p.waitForSelector('[data-rec]');

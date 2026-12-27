@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Carga rápida (27/12/2026)
+- Con internet flojo, el ingreso aparece en **1 segundo** (antes casi 4): se dibuja primero y el resto baja mientras se escribe la contraseña. Si se toca «Ingresar» antes de que termine, espera y entra solo.
+- La segunda vez abre en **0,3 segundos** y las ventanas ya no vuelven a preguntar por 80 archivos cada cinco minutos: cada archivo se baja una sola vez, hasta que cambie.
+- La app instalable bajaba todo dos veces en la primera visita; ahora una.
+- Los archivos salen comprimidos de antemano: menos trabajo para el servidor.
+- Prueba: `ui-velocidad.js` (17, con internet flojo simulado y sin conexión).
+
 ## Detalles de calendario e informes (26/12/2026)
 - Quien nació un 29 de febrero aparece en Cumpleaños el 28 en los años que no son bisiestos (antes no aparecía nunca).
 - En los informes, dos odontólogos, tratamientos o insumos empatados salen siempre en el mismo orden.

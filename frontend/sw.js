@@ -4,80 +4,14 @@
    Reglas:
    - La API (/api/…) NUNCA se guarda: los datos de pacientes siempre vienen
      frescos del servidor y no quedan en el dispositivo.
-   - Pantallas, scripts y estilos: primero la red (siempre la versión
-     nueva); si no hay conexión, la copia guardada.
+   - Páginas: primero la red (siempre la versión nueva); si no hay
+     conexión, la copia guardada. Scripts y estilos llevan su versión en
+     la dirección: una vez bajados no se vuelven a pedir hasta que cambian.
    - Lo que viene de otros sitios (fuentes de Google) no se intercepta. */
-const VERSION = 'dova-v141';
+const VERSION = 'dova-v142';
+// Los scripts y estilos no se listan: salen de la propia página (ver `install`).
 const PRECARGA = [
   '/mecanico/',
-  '/app/styles/base.css',
-  '/app/styles/componentes.css',
-  '/app/styles/tema-mecanico.css',
-  '/app/styles/sobrio.css',
-  '/app/core/pre-carga.js',
-  '/app/core/config.js',
-  '/app/components/ayudantes.js',
-  '/app/components/montos.js',
-  '/app/components/unir-fichas.js',
-  '/app/core/api.js',
-  '/app/core/tiempo-real.js',
-  '/app/core/iconos.js',
-  '/app/core/comandos.js',
-  '/app/core/pantallas.js',
-  '/app/pages/ingreso.js',
-  '/app/pages/configuracion.js',
-  '/app/pages/inicio.js',
-  '/app/pages/pacientes.js',
-  '/app/pages/ficha-paciente.js',
-  '/app/pages/consulta-paneles.js',
-  '/app/pages/ayuda-tecnica.js',
-  '/app/pages/usuarios.js',
-  '/app/components/buscador-global.js',
-  '/app/pages/vistas.js',
-  '/app/components/kit.js',
-  '/app/components/odontograma.js',
-  '/app/components/turnos.js',
-  '/app/components/seccion-base.js',
-  '/app/pages/ficha.js',
-  '/app/pages/seguimiento.js',
-  '/app/pages/clinica-operaciones.js',
-  '/app/pages/finanzas.js',
-  '/app/pages/estadisticas.js',
-  '/app/pages/reportes-auditoria.js',
-  '/app/pages/inicio-extras.js',
-  '/app/components/soporte.js',
-  '/app/pages/agenda.js',
-  '/app/pages/caja.js',
-  '/app/pages/ficha-operativa.js',
-  '/app/pages/inventario.js',
-  '/app/pages/catalogo.js',
-  '/app/pages/facturacion.js',
-  '/app/pages/pagina-web.js',
-  '/app/pages/clinica.js',
-  '/app/components/importar-pacientes.js',
-  '/app/components/importar-tratamientos.js', '/app/components/conciliacion.js', '/app/components/postratamiento.js', '/app/components/panel-dueno.js', '/app/components/tratamientos-sugeridos.js',
-  '/app/components/precios-masivos.js',
-  '/app/components/compromisos.js',
-  '/app/components/agenda-inteligente.js',
-  '/app/components/pasar-turnos.js',
-  '/app/components/sifen.js',
-  '/app/components/visor.js',
-  '/app/components/mi-dia.js',
-  '/app/pages/informes.js',
-  '/app/pages/presupuestos.js',
-  '/app/components/accesos-rapidos.js',
-  '/app/pages/plataforma.js',
-  '/app/pages/ortodoncia.js',
-  '/app/pages/ordenes-compra.js',
-  '/app/pages/whatsapp.js', '/app/pages/interesados.js', '/app/pages/privacidad.js', '/app/components/recorridos.js', '/app/components/dictado.js', '/app/components/sedes.js', '/app/pages/automatizaciones.js', '/app/pages/integraciones.js',
-  '/app/pages/avisos.js',
-  '/app/core/pwa.js',
-  '/app/components/seguridad-cuenta.js',
-  '/app/core/bloqueo.js',
-  '/app/core/ventanas.js',
-  '/app/core/router.js',
-  '/app/core/escritorio.js',
-  '/app/core/arranque.js',
   '/manifest.webmanifest', '/iconos/icono-192.png', '/iconos/icono-512.png', '/iconos/fondo-escritorio.svg', '/iconos/fondo-escritorio-oscuro.svg', '/iconos/logo-palabra-blanco.svg', '/iconos/logo.svg',
 ];
 
@@ -87,7 +21,16 @@ button{margin-top:16px;padding:10px 18px;border:0;border-radius:2px;background:#
 <body><div><h1>Sin conexión</h1><p>DOVA necesita internet para mostrar y guardar los datos de la clínica.</p><button onclick="location.reload()">Reintentar</button></div></body></html>`;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(PRECARGA.map((u) => c.add(u).catch(() => null)))));
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    // Las direcciones que usa la página, con su versión: así salen de lo que el navegador ya bajó y no se descargan dos veces.
+    let propios = [];
+    try {
+      const html = await (await fetch('/mecanico/')).text();
+      propios = [...html.matchAll(/(?:src|href)="(\/app\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map((m) => m[1]);
+    } catch (_err) { /* sin red: se completa al usar DOVA */ }
+    await Promise.all([...PRECARGA, ...propios].map((u) => c.add(u).catch(() => null)));
+  })());
   self.skipWaiting();
 });
 
@@ -102,14 +45,17 @@ self.addEventListener('fetch', (e) => {
   // Datos: siempre de la red, nunca guardados.
   if (url.origin === location.origin && url.pathname.startsWith('/api/')) return;
   if (url.origin !== location.origin) return;
+  // Con versión en la dirección (?v=…) el contenido no cambia nunca: si está guardado, no se pregunta.
+  const fijo = url.searchParams.has('v');
   // Pantallas y archivos: red primero, copia guardada si no hay internet.
   e.respondWith((async () => {
+    if (fijo) { const g = await caches.match(req); if (g) return g; }
     try {
       const r = await fetch(req);
-      if (r.ok && r.type === 'basic') { const c = await caches.open(VERSION); c.put(req, r.clone()); }
+      if (r.ok && r.type === 'basic' && (!fijo || /immutable/.test(r.headers.get('Cache-Control') || ''))) { const c = await caches.open(VERSION); c.put(req, r.clone()); }
       return r;
     } catch (_err) {
-      const guardado = await caches.match(req, { ignoreSearch: req.mode === 'navigate' });
+      const guardado = await caches.match(req, { ignoreSearch: fijo || req.mode === 'navigate' });
       if (guardado) return guardado;
       if (req.mode === 'navigate') {
         return (await caches.match('/mecanico/')) || new Response(SIN_CONEXION, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });

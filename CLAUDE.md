@@ -106,7 +106,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
   - Tablet táctil (769–1366px, `body.ipad`): estilo iPad, menú fijo a la izquierda como lista, barra fina arriba y cada sección a pantalla completa a la derecha (`ventanas.js` la trata como celular).
 - Un cambio visual común va en `app/`; lo del diseño va en `app/styles/tema-mecanico.css`, siempre con variables para que funcionen el modo claro y el oscuro.
 - Pestañas de una sección: `X.subPestanas(...)` en `app/pages/*.js`. Si una sección del menú tiene pestañas, el menú de `app/core/router.js` las lista en `subs` con los **mismos id y permisos**.
-- Al cambiar archivos del frontend, subir `VERSION` en `frontend/sw.js` (`dova-vNN`) y agregar al precache los archivos nuevos.
+- Un archivo nuevo del frontend se agrega en `mecanico/index.html`; la versión y el precache salen solos (ver «Archivos con versión»).
 - Textos en español rioplatense, claros para personal no técnico ("Guardar", "No se pudo…", sin jerga).
 
 ## Pruebas
@@ -431,3 +431,7 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Teléfonos (26/12/2026)
 - Número para WhatsApp: `utils/mensajes.normalizarTelefonoPy` en el servidor y `DovaAyudantes.telWhatsapp` en pantalla; son la misma función y `tests/telefonos.test.js` falla si se separan o si una pantalla lo arma por su cuenta.
 - Unir y separar bloquean primero los registros (`FOR NO KEY UPDATE`) y después los pacientes: ese orden evita que se crucen las esperas. El disparador `dova_ficha_vigente` (0096) redirige las altas a la ficha vigente; una tabla nueva importante se suma ahí.
+
+## Archivos con versión (27/12/2026)
+- `src/arranque/archivos.js` pone `?v=<huella>` a los scripts y estilos de cada página y los sirve comprimidos y para siempre. La versión sale del contenido: no hay que subir nada a mano. `VERSION` de `sw.js` solo se sube si cambia `sw.js` o un ícono; los scripts nuevos van en `mecanico/index.html` y el precache los toma de ahí.
+- `core/ingreso-pronto.js` dibuja el ingreso antes de cargar el resto: lo que use la pantalla de ingreso tiene que estar arriba de ese archivo.

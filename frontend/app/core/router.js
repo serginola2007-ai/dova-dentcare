@@ -482,8 +482,10 @@ const DovaApp = (() => {
   }
 
   function iniciarSesionUI(elLogin, elShell) {
-    elLogin.innerHTML = Vistas.vistaLogin();
+    const pronto = window.DovaIngresoPronto && window.DovaIngresoPronto.tomar();
+    if (!pronto) elLogin.innerHTML = Vistas.vistaLogin();
     Vistas.initLogin(() => decidirDestinoTrasLogin(elLogin, elShell));
+    if (pronto && pronto.enviar) pronto.enviar();
   }
 
   /* Estado "cargando" de lo que pidió el usuario: barra fina arriba y el botón
