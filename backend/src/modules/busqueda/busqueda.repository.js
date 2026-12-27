@@ -1,4 +1,5 @@
 const { query } = require('../../config/db');
+const { nombreDe, palabras, clave, claveSql } = require('../../utils/nombres');
 
 // Dígitos para buscar C.I. y teléfono sin puntos, espacios ni prefijo (595 / 0). Vacío si son pocos.
 const digitosDe = (q) => { if (/[a-zñ]/i.test(q)) return ''; const d = String(q).replace(/\D/g, '').replace(/^(595|0)/, ''); return d.length >= 5 ? d : ''; };
@@ -10,17 +11,17 @@ const digitosDe = (q) => { if (/[a-zñ]/i.test(q)) return ''; const d = String(q
    mantener la respuesta liviana y legible. */
 
 // Pacientes que coinciden por nombre: se buscan una sola vez, en su tabla, y no en cada turno, cobro o presupuesto (con 50.000 fichas bajó la mitad).
-const POR_NOMBRE = `SELECT id FROM pacientes WHERE clinica_id=$1 AND (translate(LOWER(nombre || ' ' || COALESCE(apellido,'')), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') LIKE $2 OR translate(LOWER(COALESCE(apellido,'') || ' ' || nombre), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') LIKE $2)`;
+const POR_NOMBRE = `SELECT id FROM pacientes WHERE clinica_id=$1 AND ${nombreDe()} LIKE ALL($2::text[])`;
 
 async function pacientes(clinicaId, q) {
   const res = await query(
     `SELECT id, nombre, apellido, ci, telefono
        FROM pacientes
       WHERE clinica_id=$1 AND activo=true
-        AND (translate(LOWER(nombre || ' ' || COALESCE(apellido,'')), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') LIKE $2 OR translate(LOWER(COALESCE(apellido,'') || ' ' || nombre), 'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun') LIKE $2 OR LOWER(COALESCE(ci,'')) LIKE $2 OR telefono LIKE $2
+        AND (${nombreDe()} LIKE ALL($4::text[]) OR LOWER(COALESCE(ci,'')) LIKE $2 OR telefono LIKE $2
              OR ($3 <> '' AND (regexp_replace(COALESCE(ci,''), '\\D', '', 'g') LIKE '%' || $3 || '%' OR regexp_replace(COALESCE(telefono,'') || ' ' || COALESCE(whatsapp,''), '\\D', '', 'g') LIKE '%' || $3 || '%')))
-      ORDER BY apellido, nombre LIMIT 8`,
-    [clinicaId, `%${q}%`, digitosDe(q)]
+      ORDER BY (${claveSql("nombre || ' ' || COALESCE(apellido,'')")} LIKE $5) DESC, apellido, nombre LIMIT 8`,
+    [clinicaId, `%${q}%`, digitosDe(q), palabras(q), `%${clave(q)}%`]
   );
   return res.rows;
 }
@@ -103,6 +104,6 @@ async function usuarios(clinicaId, q) {
   return res.rows;
 }
 
-const idsPorNombre = async (clinicaId, q) => (await query(POR_NOMBRE, [clinicaId, `%${q}%`])).rows.map((x) => x.id);
+const idsPorNombre = async (clinicaId, q) => (await query(POR_NOMBRE, [clinicaId, palabras(q)])).rows.map((x) => x.id);
 
 module.exports = { idsPorNombre, pacientes, citas, tratamientos, presupuestos, pagos, evoluciones, tickets, usuarios };

@@ -43,7 +43,8 @@ async function listar(clinicaId, q) {
   if (typeof q.q === 'string' && q.q.trim()) {
     params.push(`%${q.q.trim().slice(0, 80).replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const ci = params.push(/^[\d.\s]{4,}$/.test(q.q.trim()) ? `%${q.q.replace(/\D/g, '')}%` : params.at(-1)); const t = ci - 1;
-    cond.push(`(pac.nombre ILIKE $${t} OR pac.apellido ILIKE $${t} OR (pac.nombre || ' ' || pac.apellido) ILIKE $${t} OR pac.ci ILIKE $${ci} OR p.id::text = btrim($${t}, '%'))`);
+    const n = params.push(require('../../utils/nombres').palabras(q.q));
+    cond.push(`(${require('../../utils/nombres').nombreDe('pac')} LIKE ALL($${n}::text[]) OR pac.ci ILIKE $${ci} OR p.id::text = btrim($${t}, '%'))`);
   }
   const limite = Math.min(200, Math.max(1, Number(q.limite) || 100));
   const r = await query(`SELECT p.id, p.fecha, p.vencimiento, p.estado, p.total, p.descuento, p.odontologo_id, p.paciente_id,

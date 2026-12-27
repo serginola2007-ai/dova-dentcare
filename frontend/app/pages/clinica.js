@@ -106,7 +106,7 @@ const DovaClinica = (() => {
       ['consentimiento', 'firma', 'Consentimiento', puede('consentimientos.manage')],
       ['presupuesto', 'comprobante', 'Presupuesto', puede('presupuestos.view')],
       ['pago', 'tarjeta', 'Registrar pago', puede('pagos.create')],
-      ['proxima', 'calendario', 'Próxima cita', puede('agenda.create')],
+      ['proxima', 'calendario', 'Próximo turno', puede('agenda.create')],
       ['control-postop', 'curacion', 'Control postoperatorio', puede('controles_postoperatorios.manage')],
       ['derivar', 'flecha', 'Derivar', puede('derivaciones.manage')],
       ['historial', 'historial', 'Consultas anteriores', puede('historia_clinica.view', 'pacientes.clinical.view')],
@@ -145,7 +145,7 @@ const DovaClinica = (() => {
               ${ctx.ultimaConsulta.procedimiento ? `<p>${esc(ctx.ultimaConsulta.procedimiento)}</p>` : ''}
               ${ctx.ultimaConsulta.proxima_accion ? `<p class="dova-nota">Próximo paso indicado: ${esc(ctx.ultimaConsulta.proxima_accion)}</p>` : ''}` : '<p class="dova-nota">Es la primera consulta registrada.</p>'}
           </section>
-          <section class="dova-cli-caja"><h4>Próxima cita</h4>
+          <section class="dova-cli-caja"><h4>Próximo turno</h4>
             ${ctx.proximaCita ? `<p><strong>${esc(fmtFecha(ctx.proximaCita.fecha))} ${esc(ctx.proximaCita.hora)}</strong></p><p>${esc(ctx.proximaCita.motivo || '')}${ctx.proximaCita.odontologo ? ` · ${esc(ctx.proximaCita.odontologo)}` : ''}</p>` : '<p class="dova-nota">No tiene próximas citas.</p>'}
           </section>
           ${ctx.planes.length ? `<section class="dova-cli-caja"><h4>Tratamientos en curso</h4><ul class="dova-cli-lista">${ctx.planes.map((pl) => `<li>${esc(pl.nombre)}${pl.pieza ? ` · pieza ${esc(pl.pieza)}` : ''} <span class="dova-nota">${pl.sesiones_realizadas || 0}/${pl.sesiones_totales || 1}</span></li>`).join('')}</ul></section>` : ''}
@@ -290,7 +290,7 @@ const DovaClinica = (() => {
       const pn = root.querySelector('[data-panel]');
       root.querySelectorAll('[data-accion]').forEach((b) => b.classList.toggle('activo', b.dataset.accion === a));
       if (a === 'pago') return DovaFichaOperativa.modalCobro(pid, { alGuardar: () => toast('Pago registrado', 'ok') });
-      if (a === 'proxima') return DovaTurnos.modalTurno({ fijo: { pacienteId: pid, pacienteNombre: nombre }, alGuardar: () => toast('Próxima cita agendada', 'ok') });
+      if (a === 'proxima') return DovaTurnos.modalTurno({ fijo: { pacienteId: pid, pacienteNombre: nombre }, alGuardar: () => toast('Próximo turno agendado', 'ok') });
       pn.innerHTML = cargando;
       try {
         if (a === 'foto') return formFoto(pn, pid, { hcId: () => hc && hc.id, asegurar: async () => { sucio = true; await guardarYa(); return hc && hc.id; } });
@@ -938,13 +938,13 @@ const DovaClinica = (() => {
     }));
   }
 
-  // Resumen 360° arriba de la pestaña "Resumen": última consulta, próxima
-  // cita, tratamientos en curso y notas importantes.
+  // Resumen 360° arriba de la pestaña "Resumen": última consulta escrita, tratamientos en curso y notas importantes.
   async function resumen360(pid) {
     const panel = document.querySelector('.dova-tab-panel[data-panel="resumen"]');
     if (!panel) return;
     const cont = document.createElement('div'); cont.className = 'dova-cli-360';
-    panel.prepend(cont);
+    const visitas = panel.querySelector('.dova-ficha-visitas'); // las visitas van primero
+    if (visitas) visitas.after(cont); else panel.prepend(cont);
     const [ctx, notas] = await Promise.all([
       puede('historia_clinica.view', 'pacientes.clinical.view') ? DOVA.get(`/historia-clinica/paciente/${pid}/contexto?sinTurno=1`).catch(() => null) : null,
       puede('pacientes.view') ? DOVA.get(`/pacientes/${pid}/notas`).catch(() => []) : [],
@@ -952,8 +952,7 @@ const DovaClinica = (() => {
     const imp = notas.filter((n) => n.importante);
     const tarj = [];
     if (ctx) {
-      tarj.push(`<div class="dova-cli-caja"><h4>Última consulta</h4>${ctx.ultimaConsulta ? `<p><strong>${esc(fmtFecha(ctx.ultimaConsulta.fecha))}</strong>${ctx.ultimaConsulta.odontologo ? ` · ${esc(ctx.ultimaConsulta.odontologo)}` : ''}</p>${ctx.ultimaConsulta.diagnostico ? `<p>Dx: ${esc(ctx.ultimaConsulta.diagnostico)}</p>` : ''}${ctx.ultimaConsulta.proxima_accion ? `<p class="dova-nota">Próximo paso: ${esc(ctx.ultimaConsulta.proxima_accion)}</p>` : ''}` : '<p class="dova-nota">Sin consultas registradas.</p>'}</div>`);
-      tarj.push(`<div class="dova-cli-caja"><h4>Próxima cita</h4>${ctx.proximaCita ? `<p><strong>${esc(fmtFecha(ctx.proximaCita.fecha))} ${esc(ctx.proximaCita.hora)}</strong></p><p>${esc(ctx.proximaCita.motivo || '')}</p>` : '<p class="dova-nota">Sin próximas citas.</p>'}</div>`);
+      if (ctx.ultimaConsulta) tarj.push(`<div class="dova-cli-caja"><h4>Última consulta</h4>${ctx.ultimaConsulta ? `<p><strong>${esc(fmtFecha(ctx.ultimaConsulta.fecha))}</strong>${ctx.ultimaConsulta.odontologo ? ` · ${esc(ctx.ultimaConsulta.odontologo)}` : ''}</p>${ctx.ultimaConsulta.diagnostico ? `<p>Dx: ${esc(ctx.ultimaConsulta.diagnostico)}</p>` : ''}${ctx.ultimaConsulta.proxima_accion ? `<p class="dova-nota">Próximo paso: ${esc(ctx.ultimaConsulta.proxima_accion)}</p>` : ''}` : '<p class="dova-nota">Sin consultas registradas.</p>'}</div>`);
       const alerg = [...ctx.alergias.map((a) => a.sustancia), ...(ctx.paciente.alergias ? [ctx.paciente.alergias] : [])];
       tarj.push(`<div class="dova-cli-caja"><h4>Alergias y medicación</h4>${alerg.length ? `<ul class="dova-cli-chips">${alerg.map((a) => `<li class="dova-cli-chip-alerta">${esc(a)}</li>`).join('')}</ul>` : '<p class="dova-nota">Sin alergias registradas.</p>'}${ctx.medicacion.length ? `<p class="dova-nota">Toma: ${esc(ctx.medicacion.map((m) => m.medicamento).join(', '))}</p>` : ''}</div>`);
     }

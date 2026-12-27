@@ -69,7 +69,7 @@ const DovaSeguimiento = (() => {
       { t: 'Motivo', v: (r) => `${badge(r.tipo_nombre, r.tipo === 'saldo_pendiente' || r.tipo === 'tratamiento_atrasado' ? 'critica' : 'info')}<br><span class="dova-nota">${esc(r.detalle || '')}</span>${r.yaNoDetectado ? '<br><span class="dova-nota">(ya no se detecta: podés cerrarlo)</span>' : ''}`, csv: (r) => `${r.tipo_nombre}: ${r.detalle || ''}` },
       { t: 'Desde', v: (r) => (r.fecha ? fmtFecha(r.fecha) : '-'), csv: (r) => (r.fecha ? String(r.fecha).slice(0, 10) : '') },
       { t: 'Monto', v: (r) => (r.monto ? fmtGs(r.monto) : '-'), csv: (r) => r.monto || '' },
-      { t: 'Gestión', v: (r) => (r.caso ? `${badge(EST_CASO[r.caso.estado][0], EST_CASO[r.caso.estado][1])}${r.caso.responsable_nombre ? ` <span class="dova-nota">${esc(r.caso.responsable_nombre)}</span>` : ''}${r.caso.proximo_contacto ? `<br>Próximo contacto: ${badgeFecha(r.caso.proximo_contacto)}` : ''}${r.caso.intentos ? `<br><span class="dova-nota">${r.caso.intentos} contacto(s) · ${esc(etiqueta(r.caso.ultimo_resultado || ''))}</span>` : ''}` : '<span class="dova-nota">Sin gestionar</span>'),
+      { t: 'Gestión', v: (r) => (r.caso ? `${badge(EST_CASO[r.caso.estado][0], EST_CASO[r.caso.estado][1])}${r.caso.responsable_nombre ? ` <span class="dova-nota">${esc(r.caso.responsable_nombre)}</span>` : ''}${r.caso.proximo_contacto ? `<br>Próximo contacto: ${badgeFecha(r.caso.proximo_contacto)}` : ''}${r.caso.intentos ? `<br><span class="dova-nota">${DovaAyudantes.cant(r.caso.intentos, 'contacto(s)')} · ${esc(etiqueta(r.caso.ultimo_resultado || ''))}</span>` : ''}` : '<span class="dova-nota">Sin gestionar</span>'),
         csv: (r) => (r.caso ? `${EST_CASO[r.caso.estado][0]}${r.caso.proximo_contacto ? ` (${String(r.caso.proximo_contacto).slice(0, 10)})` : ''}` : 'Sin gestionar') },
       { t: 'Teléfono', v: (r) => esc(r.telefono || '-'), csv: (r) => r.telefono || '' },
     ];
@@ -81,7 +81,7 @@ const DovaSeguimiento = (() => {
         ${maneja ? '<button type="button" class="dova-btn-primary" data-nuevo>+ Nuevo seguimiento</button>' : ''}</form>
       <p class="dova-nota">Se calcula en el momento con los datos de la clínica. Al resolver o descartar un caso deja de aparecer (los resueltos vuelven a evaluarse a los 30 días).</p>
       <div class="dova-ext-chips">${st.tipo ? '<button type="button" class="dova-ext-chip" data-tipo="">Todos</button>' : ''}${chips}</div>
-      <p class="dova-nota">${d.total} caso(s)${d.paginas > 1 ? ` · página ${d.pagina} de ${d.paginas}` : ''}.</p>
+      <p class="dova-nota">${DovaAyudantes.cant(d.total, 'caso(s)')}${d.paginas > 1 ? ` · página ${d.pagina} de ${d.paginas}` : ''}.</p>
       <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody>
       ${filas.map((r, i) => `<tr class="${r.caso && r.caso.proximo_contacto && String(r.caso.proximo_contacto).slice(0, 10) < X.hoy() ? 'dova-ext-fila-aviso' : ''}">${cols.map((x) => `<td>${x.v(r)}</td>`).join('')}
         <td class="dova-ext-acciones">${X.linkWhatsapp(r.whatsapp_link)}${maneja ? `<button class="dova-btn-link" data-gestionar="${i}">Gestionar</button>` : ''}${r.caso ? `<button class="dova-btn-link" data-historial="${r.caso.id}">Historial</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}">No hay pacientes para contactar con estos filtros.</td></tr>`}
@@ -158,10 +158,10 @@ const DovaSeguimiento = (() => {
         const v = await DOVA.get('/recalls/anteriores');
         if (!v.controles) { X.toast('No hay controles para programar: todos los pacientes atendidos ya tienen el suyo.', 'ok'); return; }
         const detalle = Object.entries(v.porTipo).map(([t, n]) => `<li>${esc(t)}: ${n}</li>`).join('');
-        const si = await DovaTurnos.confirmar('Programar controles de atenciones anteriores', `<p>Se van a programar ${v.controles} control(es) para ${v.pacientes} paciente(s), contando desde su última atención con ese tratamiento. No se duplica ningún control que ya tengan.</p><ul class="dova-nota">${detalle}</ul>`, 'Programar');
+        const si = await DovaTurnos.confirmar('Programar controles de atenciones anteriores', `<p>Se van a programar ${DovaAyudantes.cant(v.controles, 'control(es)')} para ${DovaAyudantes.cant(v.pacientes, 'paciente(s)')}, contando desde su última atención con ese tratamiento. No se duplica ningún control que ya tengan.</p><ul class="dova-nota">${detalle}</ul>`, 'Programar');
         if (!si) return;
         const r = await DOVA.post('/recalls/anteriores');
-        X.toast(`${r.programados} control(es) programado(s)`, 'ok');
+        X.toast(`${DovaAyudantes.cant(r.programados, 'control(es) programado(s)')}`, 'ok');
         cargar();
       } catch (e) { X.toast(e.message, 'error'); }
     });
@@ -178,7 +178,7 @@ const DovaSeguimiento = (() => {
       l.innerHTML = X.cargando;
       const q = new URLSearchParams(Object.fromEntries(Array.from(new FormData(f)).filter(([, v]) => v !== ''))).toString();
       filas = await DOVA.get(`/recalls/lista?${q}`);
-      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s).</p><div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div>`;
+      l.innerHTML = `<p class="dova-nota">${DovaAyudantes.cant(filas.length, 'paciente(s)')}.</p><div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr>${cols.map((x) => `<th>${x.t}</th>`).join('')}<th></th></tr></thead><tbody></tbody></table></div>`;
       X.filasPorPartes(l.querySelector('tbody'), filas, (r, i) => `<tr>${cols.map((x) => `<td>${x.v(r)}</td>`).join('')}<td class="dova-ext-acciones">${r.whatsapp_link && puede('recalls.manage', 'seguimiento.manage') ? `<button class="dova-btn-link dova-link-wa" data-enlace-control="${r.id}" title="Le llega un enlace para elegir día y hora, con los horarios libres reales">Mandar enlace para reservar</button>` : X.linkWhatsapp(r.whatsapp_link)}${puede('recalls.manage') ? `<button class="dova-btn-link" data-contacto="${i}">Registrar contacto</button>` : ''}</td></tr>`, { columnas: 7, vacio: 'Nada pendiente con estos filtros.' });
       l.querySelector('tbody').addEventListener('click', async (ev) => {
         const bc = ev.target.closest('[data-contacto]'); if (bc) { DovaFicha.modalContactoRecall(filas[Number(bc.dataset.contacto)], cargar); return; }
@@ -356,7 +356,7 @@ const DovaSeguimiento = (() => {
     const f = c.querySelector('[data-f]'); const l = c.querySelector('[data-l]');
     const cargar = async () => {
       const filas = await DOVA.get(`/seguimiento/reactivacion?meses=${f.meses.value}`);
-      l.innerHTML = `<p class="dova-nota">${filas.length} paciente(s) sin turno futuro.</p><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Última visita</th><th>Hace</th><th>Último intento</th><th></th></tr></thead><tbody></tbody></table>`;
+      l.innerHTML = `<p class="dova-nota">${DovaAyudantes.cant(filas.length, 'paciente(s)')} sin turno futuro.</p><table class="dova-tabla"><thead><tr><th>Paciente</th><th>Última visita</th><th>Hace</th><th>Último intento</th><th></th></tr></thead><tbody></tbody></table>`;
       X.filasPorPartes(l.querySelector('tbody'), filas, (p) => `<tr><td>${linkPac(p.id, p.nombre, p.apellido)}</td><td>${fmtFecha(p.ultima_visita)}</td><td>${Math.floor(p.dias_sin_venir / 30)} meses</td><td>${p.ultimo_intento ? X.fmtFechaHora(p.ultimo_intento) : '-'}</td>
           <td class="dova-ext-acciones">${X.linkWhatsapp(p.whatsapp_link)}${puede('seguimiento.manage') ? `<button class="dova-btn-link" data-reg="${p.id}">Marcar contactado</button>` : ''}</td></tr>`, { columnas: 5, vacio: 'Sin pacientes para reactivar.' });
       l.querySelector('tbody').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-reg]'); if (!b) return; await DOVA.post('/seguimiento/comunicaciones', { pacienteId: Number(b.dataset.reg), canal: 'whatsapp', motivo: 'reactivacion', resultado: 'enviado', contenido: 'Mensaje de reactivación' }); X.toast('Registrado', 'ok'); cargar(); });

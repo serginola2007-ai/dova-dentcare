@@ -1,10 +1,14 @@
 /* DOVA — Pacientes (Reportes → Pacientes): lista con búsqueda, alta, eliminar e importar desde Excel. */
 const DovaPacientes = (() => {
-  const { esc, toast, manejarError, abrirModal } = DovaAyudantes;
+  const { esc, toast, manejarError, abrirModal, fmtGs, fmtFecha, cant } = DovaAyudantes;
+  const POR_PAGINA = 50;
+  const direccion = ({ q = '', eliminados = false, orden = 'apellido', page = 1 } = {}) => `/pacientes?pageSize=${POR_PAGINA}&page=${page}&resumen=1${orden === 'nuevos' ? '&orden=nuevos' : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}${eliminados ? '&eliminados=true' : ''}`;
+  const veTurnos = () => DOVA.tienePermiso('agenda.view'); const veSaldo = () => DOVA.tienePermiso('pagos.view');
+  const columnas = () => 4 + (veTurnos() ? 2 : 0) + (veSaldo() ? 1 : 0);
 
   // ---------------- PACIENTES ----------------
   async function vistaPacientes() {
-    const data = await manejarError(() => DOVA.get('/pacientes?pageSize=50'));
+    const data = await manejarError(() => DOVA.get(direccion()));
     const items = data.data || data.items || data; // tolera las distintas formas de paginación del backend
     const puedeBorrar = DOVA.tienePermiso('pacientes.delete');
     return `
@@ -17,25 +21,36 @@ const DovaPacientes = (() => {
         ${DOVA.tienePermiso('pacientes.create') ? '<button id="btn-nuevo-paciente" class="dova-btn-primary">+ Nuevo paciente</button>' : ''}
       </div>
       <p class="dova-nota" id="pacientes-aviso" hidden></p>
+      <div class="dova-pac-pie"><span class="dova-nota" id="pacientes-total" aria-live="polite">${textoTotal(items.length, data.total)}</span>
+        <label class="dova-pac-orden">Ordenar <select id="pacientes-orden"><option value="apellido">por apellido</option><option value="nuevos">últimos cargados</option></select></label></div>
       <table class="dova-tabla dova-pac-tabla">
-        <thead><tr><th>Nombre</th><th>C.I.</th><th>Teléfono</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>C.I.</th><th>Teléfono</th>${veTurnos() ? '<th>Última visita</th><th>Próximo turno</th>' : ''}${veSaldo() ? '<th class="dova-num">Debe</th>' : ''}<th></th></tr></thead>
         <tbody id="pacientes-tbody">${filasPacientes(items, false)}</tbody>
       </table>
+      <p class="dova-pac-mas"><button type="button" class="dova-btn-secundario" id="pacientes-mas" ${items.length < data.total ? '' : 'hidden'}>Ver más</button></p>
       <div id="modal-root"></div>
     `;
   }
 
+  const textoTotal = (hay, total) => (total > hay ? `${Number(hay).toLocaleString('es-PY')} de ${cant(total, 'paciente(s)')}` : cant(total || 0, 'paciente(s)'));
+  // «Hoy 15:30», «Mañana 09:00», «03/01/2027 10:00»
+  function proximo(t) {
+    if (!t) return '-';
+    const [f, h] = t.split(' '); const dias = Math.round((new Date(`${f}T12:00:00`) - new Date(`${DovaAyudantes.hoyPy()}T12:00:00`)) / 864e5);
+    return `${dias === 0 ? '<strong>Hoy</strong>' : dias === 1 ? 'Mañana' : fmtFecha(f)} ${h}`;
+  }
   function filasPacientes(items, eliminados) {
-    const puedeBorrar = DOVA.tienePermiso('pacientes.delete');
     return (items || []).map((p) => `
             <tr>
-              <td class="dova-pac-nombre"><span class="dova-pac-av" aria-hidden="true">${esc(`${String(p.nombre || '').trim().charAt(0)}${String(p.apellido || '').trim().charAt(0)}`.toUpperCase())}</span><span>${esc(p.nombre)} ${esc(p.apellido)}</span></td>
+              <td class="dova-pac-nombre"><span class="dova-pac-av" aria-hidden="true">${esc(`${String(p.nombre || '').trim().charAt(0)}${String(p.apellido || '').trim().charAt(0)}`.toUpperCase())}</span>${eliminados ? `<span>${esc(p.nombre)} ${esc(p.apellido)}</span>` : `<button type="button" class="dova-pac-ir" data-ver-paciente="${p.id}">${esc(p.nombre)} ${esc(p.apellido)}</button>`}</td>
               <td>${esc(p.ci || '-')}</td>
-              <td>${esc(p.telefono || '-')}</td>
+              <td class="dova-nw">${esc(p.telefono || '-')}</td>
+              ${veTurnos() ? `<td class="dova-no-movil">${fmtFecha(p.ultima_visita)}</td><td class="${p.proximo_turno ? 'dova-pac-prox' : 'dova-no-movil'}">${proximo(p.proximo_turno)}</td>` : ''}
+              ${veSaldo() ? `<td class="dova-num ${p.saldo > 0 ? 'dova-pac-debe' : 'dova-no-movil'}">${p.saldo > 0 ? fmtGs(p.saldo) : '-'}</td>` : ''}
               <td class="dova-acciones-fila">${eliminados
                 ? `<button class="dova-btn-link" data-restaurar-paciente="${p.id}">Restaurar</button>`
-                : `<button class="dova-btn-link" data-ver-paciente="${p.id}">Ver ficha</button>${puedeBorrar ? ` <button class="dova-btn-link dova-btn-peligro" data-eliminar-paciente="${p.id}" data-nombre="${esc(p.nombre)} ${esc(p.apellido)}">Eliminar</button>` : ''}`}</td>
-            </tr>`).join('') || `<tr><td colspan="4">${eliminados ? 'No hay pacientes eliminados.' : 'No se encontraron pacientes.'}</td></tr>`;
+                : `<button class="dova-btn-link" data-ver-paciente="${p.id}" aria-label="Abrir la ficha de ${esc(p.nombre)} ${esc(p.apellido)}">Abrir</button>`}</td>
+            </tr>`).join('') || `<tr><td colspan="${columnas()}">${eliminados ? 'No hay pacientes eliminados.' : 'No se encontraron pacientes.'}</td></tr>`;
   }
 
   // Eliminar paciente (solo con permiso pacientes.delete, el admin lo tiene).
@@ -69,7 +84,7 @@ const DovaPacientes = (() => {
       try {
         const res = await DOVA.del(`/pacientes/${id}`);
         document.getElementById('modal-root').innerHTML = '';
-        toast(`${nombre} eliminado${res && res.turnosCancelados ? ` · ${res.turnosCancelados} turno(s) cancelado(s)` : ''}`, 'ok');
+        toast(`${nombre} eliminado${res && res.turnosCancelados ? ` · ${DovaAyudantes.cant(res.turnosCancelados, 'turno(s) cancelado(s)')}` : ''}`, 'ok');
         alTerminar();
       } catch (e) { toast(e.message, 'error'); btn.disabled = false; }
     });
@@ -80,19 +95,24 @@ const DovaPacientes = (() => {
     const buscar = document.getElementById('pacientes-buscar');
     const btnElim = document.getElementById('btn-ver-eliminados');
     const aviso = document.getElementById('pacientes-aviso');
-    let eliminados = false; let ultimo = 0; let espera;
-    const cargar = async () => {
-      const n = ++ultimo;
-      const q = buscar.value.trim();
-      const url = `/pacientes?pageSize=50${q ? `&q=${encodeURIComponent(q)}` : ''}${eliminados ? '&eliminados=true' : ''}`;
+    const orden = document.getElementById('pacientes-orden'); const mas = document.getElementById('pacientes-mas'); const pie = document.getElementById('pacientes-total');
+    let eliminados = false; let ultimo = 0; let espera; let pagina = 1;
+    // agregar=true suma la página siguiente; si no, vuelve a la primera.
+    const cargar = async (agregar) => {
+      const n = ++ultimo; const sumar = agregar === true;
+      const q = buscar.value.trim(); const pag = sumar ? pagina + 1 : 1;
       try {
-        const data = await DOVA.get(url);
+        const data = await DOVA.get(direccion({ q, eliminados, orden: orden.value, page: pag }));
         if (n !== ultimo) return; // llegó una búsqueda más nueva
-        tbody.innerHTML = filasPacientes(data.data || data.items || data, eliminados);
+        const filas = filasPacientes(data.data || data.items || data, eliminados);
+        if (sumar) { const previas = tbody.rows.length; tbody.insertAdjacentHTML('beforeend', filas); const b = tbody.rows[previas] && tbody.rows[previas].querySelector('button'); if (b) b.focus(); } else tbody.innerHTML = filas;
+        pagina = pag; const hay = Math.min(pag * POR_PAGINA, data.total);
+        pie.textContent = textoTotal(hay, data.total); mas.hidden = hay >= data.total;
       } catch (e) { toast(e.message, 'error'); }
     };
-    buscar.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(cargar, 250); });
-    if (window.DovaVivo) DovaVivo.vivo(tbody, ['pacientes'], cargar);
+    mas.addEventListener('click', () => cargar(true)); orden.addEventListener('change', () => cargar());
+    buscar.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(() => cargar(), 250); });
+    if (window.DovaVivo) DovaVivo.vivo(tbody, ['pacientes'], () => { if (pagina === 1) cargar(); });
     if (btnElim) btnElim.addEventListener('click', () => {
       eliminados = !eliminados;
       btnElim.textContent = eliminados ? 'Ver activos' : 'Ver eliminados';
@@ -106,8 +126,6 @@ const DovaPacientes = (() => {
     tbody.addEventListener('click', async (ev) => {
       const ver = ev.target.closest('[data-ver-paciente]');
       if (ver) { navegarAFicha(ver.dataset.verPaciente); return; }
-      const del = ev.target.closest('[data-eliminar-paciente]');
-      if (del) { confirmarEliminarPaciente(del.dataset.eliminarPaciente, del.dataset.nombre, cargar); return; }
       const res = ev.target.closest('[data-restaurar-paciente]');
       if (res) {
         res.disabled = true;

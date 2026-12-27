@@ -157,8 +157,8 @@ async function listarAccesos(clinicaId, { buscar }) {
   const r = await query(`SELECT p.id, p.nombre, p.apellido, p.ci, p.telefono, p.whatsapp, p.web_verificado,
                                 wc.id AS cuenta_id, wc.activa AS cuenta_activa, wc.ultimo_ingreso
                            FROM pacientes p LEFT JOIN web_cuentas wc ON wc.paciente_id=p.id
-                          WHERE p.clinica_id=$1 AND p.activo AND (p.ci ILIKE $2 OR (p.nombre || ' ' || p.apellido) ILIKE $3)
-                          ORDER BY p.apellido, p.nombre LIMIT 20`, [clinicaId, `${b.replace(/[.\s]/g, '')}%`, `%${b}%`]);
+                          WHERE p.clinica_id=$1 AND p.activo AND (p.ci ILIKE $2 OR ${require('../../utils/nombres').nombreDe('p')} LIKE ALL($3::text[]))
+                          ORDER BY p.apellido, p.nombre LIMIT 20`, [clinicaId, `${b.replace(/[.\s]/g, '')}%`, require('../../utils/nombres').palabras(b)]);
   return r.rows;
 }
 

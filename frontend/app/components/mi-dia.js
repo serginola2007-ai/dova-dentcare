@@ -46,7 +46,7 @@
     } else partes.push('<div>Sin consultas anteriores registradas.</div>');
     if ((p.planes || []).length) partes.push(`<div><strong>En curso:</strong> ${p.planes.map((pl) => esc(pl.nombre) + (pl.sesiones ? ` (sesión ${esc(pl.sesiones)})` : '')).join(' · ')}</div>`);
     if ((p.alertas || []).length) partes.push(`<div><strong>Salud:</strong><ul class="dova-midia-alertas">${p.alertas.map((a) => `<li class="${a.nivel === 'critica' ? 'critica' : ''}">${esc(a.titulo)}${a.detalle ? ` — ${esc(a.detalle)}` : ''}</li>`).join('')}</ul></div>`);
-    if (p.pagos && p.pagos.saldo !== undefined && p.pagos.saldo > 0) partes.push(`<div><strong>Saldo de cuenta:</strong> ${fmtGs(p.pagos.saldo)}${p.pagos.cuotasVencidas ? ` · ${p.pagos.cuotasVencidas} cuota(s) vencida(s)` : ''}</div>`);
+    if (p.pagos && p.pagos.saldo !== undefined && p.pagos.saldo > 0) partes.push(`<div><strong>Saldo de cuenta:</strong> ${fmtGs(p.pagos.saldo)}${p.pagos.cuotasVencidas ? ` · ${DovaAyudantes.cant(p.pagos.cuotasVencidas, 'cuota(s) vencida(s)')}` : ''}</div>`);
     return partes.join('');
   }
 

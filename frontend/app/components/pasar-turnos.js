@@ -38,9 +38,9 @@
       let v;
       try { v = await DOVA.get(`/agenda/pasar?${q}`); } catch (e2) { err.textContent = e2.message; err.hidden = false; return; }
       const ec = v.enCurso; const totalCurso = ec.planes + ec.controles + ec.controlesPostoperatorios + ec.ortodoncia + ec.listaEspera;
-      const partes = [[ec.planes, 'plan(es) de tratamiento'], [ec.controles, 'control(es) periódico(s)'], [ec.controlesPostoperatorios, 'control(es) después de un tratamiento'], [ec.ortodoncia, 'caso(s) de ortodoncia'], [ec.listaEspera, 'en lista de espera']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`);
+      const partes = [[ec.planes, 'plan(es) de tratamiento'], [ec.controles, 'control(es) periódico(s)'], [ec.controlesPostoperatorios, 'control(es) después de un tratamiento'], [ec.ortodoncia, 'caso(s) de ortodoncia'], [ec.listaEspera, 'en lista de espera']].filter(([n]) => n).map(([n, t]) => DovaAyudantes.cant(n, t));
       previa.innerHTML = `<div class="dova-imp-revision">
-        ${v.turnos.length ? `<p><strong>${v.turnos.length}</strong> turno(s) pendiente(s): <strong>${v.conLugar}</strong> con alguien libre${v.sinLugar ? `, <strong>${v.sinLugar}</strong> sin nadie libre a esa hora (quedan con ${esc(odo.nombre)} para reprogramarlos)` : ''}.</p>
+        ${v.turnos.length ? `<p>${DovaAyudantes.cant(v.turnos.length, 'turno(s) pendiente(s)', true)}: <strong>${v.conLugar}</strong> con alguien libre${v.sinLugar ? `, <strong>${v.sinLugar}</strong> sin nadie libre a esa hora (quedan con ${esc(odo.nombre)} para reprogramarlos)` : ''}.</p>
         <div class="dova-imp-tabla"><table class="dova-tabla"><thead><tr><th>Turno</th><th>Paciente</th><th>Pasa a</th></tr></thead><tbody>
         ${v.turnos.map((t) => `<tr><td>${esc(fmtFecha(t.fecha))} ${esc(t.hora)}</td><td>${esc(t.paciente)}${t.tratamiento ? `<br><span class="dova-nota">${esc(t.tratamiento)}</span>` : ''}</td>
           <td>${t.libres.length ? `<select data-t-turno="${t.turnoId}" aria-label="Pasa a"><option value="">No pasar</option>${t.libres.map((o) => `<option value="${o.id}" ${t.propuesto && t.propuesto.id === o.id ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>` : '<span class="dova-nota">Nadie libre: reprogramar</span>'}</td></tr>`).join('')}
@@ -72,8 +72,8 @@
     const movidos = p ? Object.values(p).reduce((a, n) => a + n, 0) : 0;
     Vistas.abrirModal(`<div class="dova-imp dova-pasar">
       <h3>Turnos pasados</h3>
-      <p><strong>${r.pasados.length}</strong> turno(s) pasado(s)${r.fallidos.length ? ` · <strong>${r.fallidos.length}</strong> no se pudieron` : ''}${p ? ` · ${movidos} registro(s) de pacientes en curso pasados` : ''}.
-        ${r.quedan ? `A ${esc(odo.nombre)} le quedan ${r.quedan} turno(s) por delante.` : `A ${esc(odo.nombre)} no le quedan turnos por delante.`}</p>
+      <p>${DovaAyudantes.cant(r.pasados.length, 'turno(s) pasado(s)', true)}${r.fallidos.length ? ` · <strong>${r.fallidos.length}</strong> no se pudieron` : ''}${p ? ` · ${DovaAyudantes.cant(movidos, 'registro(s)')} de pacientes en curso pasados` : ''}.
+        ${r.quedan ? `A ${esc(odo.nombre)} le quedan ${DovaAyudantes.cant(r.quedan, 'turno(s)')} por delante.` : `A ${esc(odo.nombre)} no le quedan turnos por delante.`}</p>
       ${r.pasados.length ? `<p class="dova-nota">Avisale a cada paciente quién lo va a atender:</p><div class="dova-imp-tabla"><table class="dova-tabla"><thead><tr><th>Turno</th><th>Paciente</th><th>Lo atiende</th><th></th></tr></thead><tbody>
         ${r.pasados.map((t) => `<tr><td>${esc(fmtFecha(t.fecha))} ${esc(t.hora)}</td><td>${esc(t.paciente)}</td><td>${esc(t.destino)}</td><td>${window.DovaExt.linkWhatsapp(t.whatsapp, 'Avisar por WhatsApp')}</td></tr>`).join('')}
       </tbody></table></div>` : ''}

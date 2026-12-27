@@ -261,7 +261,7 @@ const DovaExt = (() => {
     div.setAttribute('role', 'alert');
     div.innerHTML = `
       <div class="dova-ext-alertas-cab"><strong>Alertas médicas</strong>
-        ${data.resumen.criticas ? badge(`${data.resumen.criticas} crítica(s)`, 'critica') : ''} ${data.resumen.atencion ? badge(`${data.resumen.atencion} de atención`, 'atencion') : ''}
+        ${data.resumen.criticas ? badge(`${DovaAyudantes.cant(data.resumen.criticas, 'crítica(s)')}`, 'critica') : ''} ${data.resumen.atencion ? badge(`${data.resumen.atencion} de atención`, 'atencion') : ''}
         <button class="dova-btn-link" data-toggle-alertas>Ver detalle</button></div>
       <ul class="dova-ext-alertas-lista" style="display:${data.resumen.criticas ? '' : 'none'}">
         ${relevantes.map((a) => `<li class="dova-ext-alerta-${a.nivel}">${badge(a.nivel === 'critica' ? 'Crítica' : a.nivel === 'atencion' ? 'Atención' : 'Info', a.nivel)} <strong>${esc(a.titulo)}</strong>${a.detalle ? ` — ${esc(a.detalle)}` : ''}</li>`).join('')}
@@ -319,7 +319,7 @@ const DovaExt = (() => {
       marcas = `<path d="${seg}" fill="none" class="dova-ext-linea"/>` + pts.map((p, i) => (p ? `<circle cx="${p[0]}" cy="${p[1]}" r="4" class="dova-ext-punto"/><rect x="${m.l + banda * i}" y="${m.t}" width="${banda}" height="${ih}" fill="transparent" data-i="${i}" class="dova-ext-hit"/>` : '')).join('');
     }
     const ultimo = valores.length - 1;
-    const etiquetaFinal = valores[ultimo] !== null && valores[ultimo] !== undefined ? `<text x="${Math.min(x(ultimo), W - m.r)}" y="${y(valores[ultimo]) - 8}" text-anchor="end" class="dova-ext-g-valor">${esc(fmtValor(valores[ultimo], formato))}</text>` : '';
+    const etiquetaFinal = valores[ultimo] ? `<text x="${Math.min(x(ultimo), W - m.r)}" y="${y(valores[ultimo]) - 8}" text-anchor="end" class="dova-ext-g-valor">${esc(fmtValor(valores[ultimo], formato))}</text>` : '';
     return `
       <figure class="dova-ext-grafico" id="${id}">
         <figcaption><strong>${esc(titulo)}</strong>${subtitulo ? ` <span class="dova-nota">${esc(subtitulo)}</span>` : ''}</figcaption>

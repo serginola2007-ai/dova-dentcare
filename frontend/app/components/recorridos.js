@@ -20,7 +20,7 @@ const DovaRecorridos = (() => {
         { ruta: 'pacientes', titulo: 'Pacientes', texto: 'La lista de todos los pacientes de la clínica.' },
         { sel: '#pacientes-buscar', titulo: 'Buscá siempre primero', texto: 'Por nombre, apellido, cédula o teléfono, con o sin tildes. Así evitás cargar dos veces a la misma persona.' },
         { sel: '#btn-nuevo-paciente', titulo: 'Nuevo paciente', texto: 'Si no está, se carga con este botón. Con la cédula, DOVA avisa si ya existe.', solo: 'pacientes.create' },
-        { sel: '[data-ver-paciente]', titulo: 'Ver ficha', texto: 'La ficha reúne sus turnos, tratamientos, presupuestos y pagos. Cada rol ve lo que le corresponde. Queda anotado quién la abrió.' },
+        { sel: '[data-ver-paciente]', titulo: 'Abrir la ficha', texto: 'La ficha reúne sus turnos, tratamientos, presupuestos y pagos. Cada rol ve lo que le corresponde. Queda anotado quién la abrió.' },
       ], pregunta: { texto: 'Llama alguien que no sabés si ya es paciente. ¿Qué hacés?', opciones: ['Lo cargo de nuevo por las dudas', 'Lo busco por cédula o teléfono antes de cargarlo'], correcta: 1, porque: 'Dos fichas de la misma persona parten su historia y su cuenta en dos.' } },
     { id: 'cobrar', titulo: 'Caja y cobros', permisos: ['caja.manage'], bajada: 'Abrir, cobrar y cerrar el día.',
       pasos: [

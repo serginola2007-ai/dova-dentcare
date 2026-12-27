@@ -161,7 +161,7 @@ const DovaOperaciones = (() => {
       </div><div>
       ${lista('Insumos por vencer (60 días)', a.insumosPorVencer, (i) => `<li>${esc(i.nombre)}${i.lote ? ` (lote ${esc(i.lote)})` : ''} — ${badgeFecha(i.fecha_vencimiento)} · stock ${esc(i.stock_actual)}</li>`)}
       ${lista('Insumos con stock bajo', a.insumosStockBajo, (i) => `<li>${esc(i.nombre)} — ${esc(i.stock_actual)} / mín. ${esc(i.stock_minimo)}</li>`)}
-      <div class="dova-ext-caja"><h4>Paquetes estériles por vencer (3 días)</h4><p>${a.paquetesPorVencer ? badge(a.paquetesPorVencer, 'atencion') : badge('0', 'ok')}</p>${a.paquetesVencidos ? `<p class="dova-nota dova-nota-alerta">${a.paquetesVencidos} paquete(s) vencido(s): reprocesar antes de usar.</p>` : ''}</div>
+      <div class="dova-ext-caja"><h4>Paquetes estériles por vencer (3 días)</h4><p>${a.paquetesPorVencer ? badge(a.paquetesPorVencer, 'atencion') : badge('0', 'ok')}</p>${a.paquetesVencidos ? `<p class="dova-nota dova-nota-alerta">${DovaAyudantes.cant(a.paquetesVencidos, 'paquete(s) vencido(s)')}: reprocesar antes de usar.</p>` : ''}</div>
       </div></div>`;
   }
 

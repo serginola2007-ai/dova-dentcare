@@ -115,13 +115,13 @@ const REPORTES = {
       ]);
       const n = (r) => Number(r[0].t);
       return [
-        { indicador: 'Facturado', valor: n(fac), detalle: `${fac[0].n} comprobante(s)` },
-        { indicador: 'Cobrado', valor: n(cob), detalle: `${cob[0].n} cobro(s) de ${cob[0].pac} paciente(s)` },
+        { indicador: 'Facturado', valor: n(fac), detalle: `${require('../../utils/texto').cant(fac[0].n, 'comprobante(s)')}` },
+        { indicador: 'Cobrado', valor: n(cob), detalle: `${require('../../utils/texto').cant(cob[0].n, 'cobro(s)')} de ${require('../../utils/texto').cant(cob[0].pac, 'paciente(s)')}` },
         { indicador: 'Ticket promedio por cobro', valor: cob[0].n ? Math.round(n(cob) / cob[0].n) : 0, detalle: cob[0].n ? '' : 'Sin cobros en el período' },
         { indicador: 'Ticket promedio por paciente', valor: cob[0].pac ? Math.round(n(cob) / cob[0].pac) : 0, detalle: '' },
-        { indicador: 'Cobros anulados', valor: n(anu), detalle: `${anu[0].n} anulación(es)` },
-        { indicador: 'Pendiente de cobro (hoy)', valor: n(pend), detalle: `${pend[0].n} paciente(s) con saldo` },
-        { indicador: 'Cuotas vencidas (hoy)', valor: n(venc), detalle: `${venc[0].n} cuota(s)` },
+        { indicador: 'Cobros anulados', valor: n(anu), detalle: `${require('../../utils/texto').cant(anu[0].n, 'anulación(es)')}` },
+        { indicador: 'Pendiente de cobro (hoy)', valor: n(pend), detalle: `${require('../../utils/texto').cant(pend[0].n, 'paciente(s)')} con saldo` },
+        { indicador: 'Cuotas vencidas (hoy)', valor: n(venc), detalle: `${require('../../utils/texto').cant(venc[0].n, 'cuota(s)')}` },
       ];
     },
   },

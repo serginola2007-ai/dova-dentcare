@@ -55,7 +55,7 @@ const DETECCIONES = {
     FROM presupuestos x JOIN pacientes p ON p.id=x.paciente_id AND p.activo
     WHERE x.clinica_id=$1 AND x.estado='enviado' AND x.fecha <= $2::date - 7`,
   saldo_pendiente: `SELECT 'saldo_pendiente', p.id, 'paciente', p.id,
-      CASE WHEN cv.n > 0 THEN cv.n || ' cuota(s) vencida(s) desde el ' || to_char(cv.desde,'DD/MM/YYYY') ELSE 'Saldo sin pagos en los últimos 30 días' END,
+      CASE WHEN cv.n > 0 THEN cv.n || CASE WHEN cv.n = 1 THEN ' cuota vencida desde el ' ELSE ' cuotas vencidas desde el ' END || to_char(cv.desde,'DD/MM/YYYY') ELSE 'Saldo sin pagos en los últimos 30 días' END,
       COALESCE(cv.desde, s.ultimo_pago::date, s.desde_pres), GREATEST(COALESCE(cv.monto,0), s.saldo)
     FROM pacientes p
     JOIN (SELECT paciente_id, sum(m) AS saldo, max(pago) AS ultimo_pago, min(debe_desde) AS desde_pres FROM (

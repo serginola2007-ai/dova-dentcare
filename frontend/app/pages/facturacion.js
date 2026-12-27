@@ -185,9 +185,9 @@ const DovaFacturacion = (() => {
     }
     c.innerHTML = `
       <div class="dova-ext-kpis">
-        ${kpi(fmtGs(e.facturadoHoy), 'Facturado hoy', `${e.cantidadHoy} factura(s)`)}
-        ${kpi(fmtGs(e.facturadoMes), 'Facturado este mes', `${e.cantidadMes} factura(s)`)}
-        ${kpi(fmtGs(e.totalFacturado), 'Total facturado', `${e.emitidas} emitida(s) vigentes`)}
+        ${kpi(fmtGs(e.facturadoHoy), 'Facturado hoy', `${DovaAyudantes.cant(e.cantidadHoy, 'factura(s)')}`)}
+        ${kpi(fmtGs(e.facturadoMes), 'Facturado este mes', `${DovaAyudantes.cant(e.cantidadMes, 'factura(s)')}`)}
+        ${kpi(fmtGs(e.totalFacturado), 'Total facturado', `${DovaAyudantes.cant(e.emitidas, 'vigente(s)')}`)}
         ${kpi(fmtGs(e.totalCobrado), 'Total cobrado', e.totalAcreditado ? `+ ${fmtGs(e.totalAcreditado)} en notas de crédito` : '')}
         ${kpi(fmtGs(e.totalPendiente), 'Total pendiente de cobro', '', e.totalPendiente > 0)}
       </div>
@@ -243,7 +243,7 @@ const DovaFacturacion = (() => {
     }
     const th = (k, t) => `<th><button type="button" class="dova-fac-orden ${fl.orden === k ? 'activo' : ''}" data-orden="${k}">${t}${fl.orden === k ? (fl.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`;
     res.innerHTML = `
-      <p class="dova-nota">${data.total} factura(s)${data.paginas > 1 ? ` · página ${data.page} de ${data.paginas}` : ''}</p>
+      <p class="dova-nota">${DovaAyudantes.cant(data.total, 'factura(s)')}${data.paginas > 1 ? ` · página ${data.page} de ${data.paginas}` : ''}</p>
       <div class="dova-ext-tabla-wrap dova-fac-tabla"><table class="dova-tabla">
         <thead><tr>${th('numero', 'Número')}${th('fecha', 'Fecha')}${th('paciente', 'Paciente')}<th>Documento / RUC</th><th>Concepto</th>${th('total', 'Total')}<th>Forma de pago</th>${th('estado', 'Estado')}<th>Usuario</th><th></th></tr></thead>
         <tbody>${data.items.map((f) => `<tr class="${f.estado === 'anulada' ? 'dova-op-fila-apagada' : ''}">

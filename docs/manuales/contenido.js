@@ -71,7 +71,7 @@ const pacientesRec = (r) => [
   { t: 'Registrar y buscar pacientes', img: `${r}-pacientes`, pie: 'Listado de pacientes.', pasos: [
     'En **Pacientes**, buscá primero por nombre, cédula o teléfono, para no cargarlo dos veces.',
     'Si no está, tocá **+ Nuevo paciente** y completá nombre, apellido, cédula y teléfono.',
-    'Entrá en **Ver ficha** para completar el resto: fecha de nacimiento, dirección, contacto de emergencia, RUC.',
+    'Tocá el **nombre** para abrir la ficha y completar el resto: fecha de nacimiento, dirección, contacto de emergencia, RUC.',
   ], nota: 'Un teléfono bien cargado es lo que hace que funcionen los recordatorios y los avisos.' },
   { t: 'La ficha del paciente', img: `${r}-ficha`, pie: 'Ficha del paciente. Las alertas médicas aparecen siempre arriba.', p: 'Reúne todo lo del paciente en pestañas: turnos, documentos, consentimientos, pagos, controles y estado de cuenta. La franja roja muestra alergias y cuidados que hay que respetar antes de atender.' },
 ];
@@ -278,7 +278,7 @@ module.exports = {
       grupo('El día', [
         { t: 'Marcar entrada y salida', img: 'asistente-fichaje', pie: 'Clínica → Asistencia del personal.', p: 'Tocá **Marcar entrada** al llegar y **Marcar salida** al irte. Con **Ver horas** se consultan las de un período.' },
         { t: 'Turnos y sala de espera', img: 'asistente-sala', pie: 'Clínica → Sala de espera.', p: 'Muestra quién está esperando, hace cuánto y en qué sillón está cada paciente. Sirve para tener el consultorio listo antes de que pase.' },
-        { t: 'Ver los cuidados de un paciente', img: 'asistente-salud', pie: 'Ficha → Salud.', p: 'En **Pacientes → Ver ficha**, la franja roja y la pestaña **Salud** muestran alergias, medicación y enfermedades. Revisalo antes de preparar la bandeja.', ojo: 'Si el paciente comenta una alergia o un remedio que no figura, avisale al odontólogo antes de la atención.' },
+        { t: 'Ver los cuidados de un paciente', img: 'asistente-salud', pie: 'Ficha → Salud.', p: 'En **Pacientes**, tocá el nombre: la franja roja y la pestaña **Salud** muestran alergias, medicación y enfermedades. Revisalo antes de preparar la bandeja.', ojo: 'Si el paciente comenta una alergia o un remedio que no figura, avisale al odontólogo antes de la atención.' },
       ]),
       grupo('Esterilización', [
         { t: 'Registrar un ciclo', img: 'asistente-ciclo', chica: 1, pie: 'Nuevo ciclo de esterilización.', pasos: [

@@ -29,7 +29,7 @@ const DovaCaja = (() => {
       c.innerHTML = `
         <div class="dova-ext-caja">
           <h4>La caja está cerrada</h4>
-          ${e.pagosSinCaja && e.pagosSinCaja.length ? `<p class="dova-nota dova-nota-alerta">Hoy se cobraron ${e.pagosSinCaja.length} pago(s) por ${fmtGs(e.totalSinCaja)} con la caja cerrada. Al abrirla se suman automáticamente.</p>
+          ${e.pagosSinCaja && e.pagosSinCaja.length ? `<p class="dova-nota dova-nota-alerta">Hoy se cobraron ${DovaAyudantes.cant(e.pagosSinCaja.length, 'pago(s)')} por ${fmtGs(e.totalSinCaja)} con la caja cerrada. Al abrirla se suman automáticamente.</p>
             <ul class="dova-lista-simple">${e.pagosSinCaja.map((p) => `<li>${esc(p.paciente)} — ${fmtGs(p.monto)} (${esc(etiqueta(p.metodo))})</li>`).join('')}</ul>` : '<p class="dova-nota">Abrí la caja al empezar el día, con el efectivo que hay en el cajón.</p>'}
           ${maneja ? `<form class="dova-ext-filtros" data-abrir><div><label>Efectivo inicial en el cajón (Gs.)</label><input type="number" name="montoInicial" data-monto min="0" step="1" value="0" required/></div><button class="dova-btn-primary">Abrir caja</button></form>` : ''}
         </div>`;
@@ -38,7 +38,7 @@ const DovaCaja = (() => {
         ev.preventDefault();
         try {
           const r = await DOVA.post('/caja/abrir', { montoInicial: Number(fa.montoInicial.value || 0) });
-          toast(r.pagosIncorporados ? `Caja abierta (se sumaron ${r.pagosIncorporados} cobro(s) previos)` : 'Caja abierta', 'ok');
+          toast(r.pagosIncorporados ? `Caja abierta (se sumaron ${DovaAyudantes.cant(r.pagosIncorporados, 'cobro(s)')} previos)` : 'Caja abierta', 'ok');
           cajaActual(c);
         } catch (ex) { toast(ex.message, 'error'); }
       });
@@ -59,7 +59,7 @@ const DovaCaja = (() => {
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(e.otrosMedios)}</div><div class="dova-ext-kpi-label">Otros medios (no van al cajón)</div><div class="dova-ext-kpi-sub">Tarjeta ${fmtGs(t.tarjetas)} · Transferencia ${fmtGs(t.transferencias)} · QR ${fmtGs(t.qr)}</div></div>
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${fmtGs(t.total_ingresos)}</div><div class="dova-ext-kpi-label">Total cobrado hoy</div></div>
       </div>
-      ${maneja ? `<div class="dova-toolbar"><span></span><div>
+      ${maneja ? `<div class="dova-toolbar"><div class="dova-caja-mov">
         <button class="dova-btn-secundario" data-mov="ingreso">+ Ingreso</button>
         <button class="dova-btn-secundario" data-mov="egreso">− Egreso</button>
         <button class="dova-btn-secundario" data-mov="devolucion">↩ Devolución</button>

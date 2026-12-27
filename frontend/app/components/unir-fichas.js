@@ -50,7 +50,7 @@ window.DovaUnir = (() => {
       <ul class="dova-lista-simple">
         <li>Turnos, cobros, historia clínica, fotos y todo lo demás pasa a la ficha que queda.</li>
         <li>Después de unir, ${v.saldoFinal < 0 ? 'tiene a favor' : 'debe'} <strong>${fmtGs(Math.abs(v.saldoFinal))}</strong>.</li>
-        ${v.seCompleta ? `<li>Se completan ${v.seCompleta} dato(s) que le faltaban.</li>` : ''}
+        ${v.seCompleta ? `<li>Le faltaba ${DovaAyudantes.cant(v.seCompleta, 'dato(s)')}: se completa con la otra.</li>` : ''}
         ${v.textosSumados.length ? `<li>Se suman: ${v.textosSumados.map((k) => NOMBRE[k]).join(', ')}.</li>` : ''}
         <li>No se borra nada y se puede deshacer desde Pacientes → «Fichas repetidas».</li></ul>
       ${v.cedulasDistintas ? '<label class="dova-check"><input type="checkbox" data-misma /> Revisé los documentos: es la misma persona</label>' : ''}

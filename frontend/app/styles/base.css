@@ -231,6 +231,9 @@ body.dova-menu-abierto .dova-menu-overlay {
     color: var(--ink-soft); font-weight: 600; flex-shrink: 0;
   }
   .dova-tabla td:not([data-th])::before { content: none; }
+  .dova-tabla td.dova-td-vacio { display: none; }
+  .dova-tabla td.dova-td-titulo { order: -1; display: block; text-align: left; font-weight: 600; }
+  .dova-tabla td.dova-td-titulo::before { content: none; }
 }
 
 @media (max-width: 480px) {

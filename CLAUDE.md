@@ -435,3 +435,8 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 ## Archivos con versión (27/12/2026)
 - `src/arranque/archivos.js` pone `?v=<huella>` a los scripts y estilos de cada página y los sirve comprimidos y para siempre. La versión sale del contenido: no hay que subir nada a mano. `VERSION` de `sw.js` solo se sube si cambia `sw.js` o un ícono; los scripts nuevos van en `mecanico/index.html` y el precache los toma de ahí.
 - `core/ingreso-pronto.js` dibuja el ingreso antes de cargar el resto: lo que use la pantalla de ingreso tiene que estar arriba de ese archivo.
+
+## Buscar y escribir (27/12/2026)
+- Buscar personas por nombre: siempre `utils/nombres.js` (`${nombreDe('p')} LIKE ALL($n::text[])` con `palabras(q)`). Un parámetro que queda sin usar en la consulta la hace fallar: agregarlo solo donde se usa.
+- Cantidades: `cant(n, 'turno(s) pendiente(s)')` (`DovaAyudantes.cant` y `utils/texto.js`), nunca «turno(s)» a la vista.
+- Ficha: lo de todos los días en el encabezado; lo que casi no se usa, en `<details class="dova-mas">`. `GET /pacientes?resumen=1` y `/pacientes/:id?resumen=1` agregan visitas y saldo según permisos (`tests/pacientes-lista.test.js`).

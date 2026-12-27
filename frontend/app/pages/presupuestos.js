@@ -70,9 +70,9 @@ const DovaPresupuestos = (() => {
     if (!caja.isConnected) return;
     const anio = (r.resumenAnio || []);
     const de = (e) => anio.find((x) => x.estado === e) || { cantidad: 0, total: 0 };
-    c.querySelector('[data-pres-resumen]').textContent = `Este año: ${de('aceptado').cantidad} aceptado(s) por ${fmtGs(de('aceptado').total)} · ${de('enviado').cantidad + de('borrador').cantidad} esperando respuesta.`;
+    c.querySelector('[data-pres-resumen]').textContent = `Este año: ${DovaAyudantes.cant(de('aceptado').cantidad, 'aceptado(s)')} por ${fmtGs(de('aceptado').total)} · ${de('enviado').cantidad + de('borrador').cantidad} esperando respuesta.`;
     caja.innerHTML = `<div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-pres-tabla">
-      <thead><tr><th>N.º</th><th>Fecha</th><th>Paciente</th><th>C.I.</th><th>Odontólogo</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+      <thead><tr><th>N.º</th><th>Fecha</th><th>Paciente</th><th>C.I.</th><th>Odontólogo</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead>
       <tbody>${r.items.map((p) => `<tr>
         <td>${p.id}</td><td>${fmtFecha(p.fecha)}</td>
         <td><button type="button" class="dova-btn-link" data-ir-pac="${p.paciente_id}">${esc(`${p.paciente_nombre} ${p.paciente_apellido}`)}</button></td>

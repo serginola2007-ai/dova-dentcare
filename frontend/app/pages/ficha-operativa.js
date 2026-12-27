@@ -31,8 +31,8 @@ const DovaFichaOperativa = (() => {
     const campos = [
       { k: 'monto', label: 'Monto (Gs.)', tipo: 'numero', req: true, min: 1, ayuda: debe ? `Debe hoy ${fmtGs(debe)}${aVencer ? ` y ${fmtGs(aVencer)} a vencer` : ''}. Podés cobrar otro monto.` : (aVencer ? `No debe nada vencido. A vencer: ${fmtGs(aVencer)}.` : '') },
       { k: 'metodo', label: 'Medio de pago', tipo: 'select', req: true, opciones: mets },
-      ...(press.length ? [{ k: 'presupuestoId', label: 'Presupuesto', tipo: 'select', opciones: press.map((p) => [p.id, `N.º ${p.id} · ${fmtFecha(p.fecha)} · ${fmtGs(p.total)}`]), ayuda: 'Opcional. Asocia el cobro a ese presupuesto.' }] : []),
-      ...(cuota ? [] : [{ k: 'cuotaId', label: 'Aplicar a una cuota', tipo: 'select', opciones: cuotas.map((q) => [q.id, `Plan #${q.plan} — cuota ${q.numero} · ${fmtGs(q.monto)} · vence ${fmtFecha(q.vencimiento)}`]), ayuda: cuotas.length ? 'Opcional. Si elegís una cuota, el monto se completa solo.' : 'El paciente no tiene cuotas pendientes.' }]),
+      ...(press.length ? [{ k: 'presupuestoId', label: 'Presupuesto', tipo: 'select', opciones: press.map((p) => [p.id, `N.º ${p.id} · ${fmtFecha(p.fecha)} · ${fmtGs(p.total)}`]), ayuda: 'Asocia el cobro a ese presupuesto.' }] : []),
+      ...(cuota ? [] : [{ k: 'cuotaId', label: 'Aplicar a una cuota', tipo: 'select', opciones: cuotas.map((q) => [q.id, `Plan #${q.plan} — cuota ${q.numero} · ${fmtGs(q.monto)} · vence ${fmtFecha(q.vencimiento)}`]), ayuda: cuotas.length ? 'Si elegís una cuota, el monto se completa solo.' : 'El paciente no tiene cuotas pendientes.' }]),
       { k: 'concepto', label: 'Concepto', ancho: 'completo', max: 200 },
     ];
     const form = X.modalForm(cuota ? `Cobrar cuota ${cuota.numero}` : 'Registrar cobro', campos, cuota ? { monto: num(cuota.monto), metodo: 'efectivo', concepto: `Cuota ${cuota.numero}` } : { metodo: 'efectivo', ...(debe ? { monto: debe } : {}) }, async (d, formEl) => {
@@ -62,10 +62,10 @@ const DovaFichaOperativa = (() => {
     };
     c.innerHTML = `
       <div class="dova-toolbar"><h3 class="dova-section-title" style="margin:0">Cobros</h3>${puedeCobrar ? '<button class="dova-btn-primary" data-cobrar>+ Registrar cobro</button>' : ''}</div>
-      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Monto</th><th>Estado</th><th>Cobró</th><th>Factura</th><th></th></tr></thead><tbody>
-      ${pagos.map((p, i) => `<tr class="${p.estado === 'anulado' ? 'dova-op-fila-apagada' : ''}"><td>${fmtFecha(p.fecha)}</td><td>${esc(p.concepto || '-')}</td><td>${esc(mets[p.metodo] || etiqueta(p.metodo))}</td><td>${fmtGs(p.monto)}</td>
-        <td>${p.estado === 'anulado' ? `${badge('Anulado', 'critica')}${p.anulado_motivo ? `<br><span class="dova-nota">${esc(p.anulado_motivo)}</span>` : ''}` : badge('Pagado', 'ok')}</td><td>${esc(p.usuario_nombre || '-')}</td><td>${colFactura(p)}</td>
-        <td class="dova-ext-acciones"><button class="dova-btn-link" data-recibo="${p.id}">Recibo PDF</button>${puede('pagos.anular') && p.estado !== 'anulado' ? `<button class="dova-btn-link dova-ext-peligro" data-anular="${i}">Anular</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8">Sin cobros.</td></tr>'}
+      <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th class="dova-num">Monto</th><th>Estado</th><th>Factura</th><th></th></tr></thead><tbody>
+      ${pagos.map((p, i) => `<tr class="${p.estado === 'anulado' ? 'dova-op-fila-apagada' : ''}"><td>${fmtFecha(p.fecha)}</td><td>${esc(p.concepto || '-')}${p.usuario_nombre ? `<br><span class="dova-nota">Cobró ${esc(p.usuario_nombre)}</span>` : ''}</td><td>${esc(mets[p.metodo] || etiqueta(p.metodo))}</td><td class="dova-num">${fmtGs(p.monto)}</td>
+        <td>${p.estado === 'anulado' ? `${badge('Anulado', 'critica')}${p.anulado_motivo ? `<br><span class="dova-nota">${esc(p.anulado_motivo)}</span>` : ''}` : badge('Pagado', 'ok')}</td><td class="dova-nw">${colFactura(p)}</td>
+        <td class="dova-ext-acciones"><button class="dova-btn-link" data-recibo="${p.id}">Recibo PDF</button>${puede('pagos.anular') && p.estado !== 'anulado' ? `<button class="dova-btn-link dova-ext-peligro" data-anular="${i}">Anular</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">Sin cobros.</td></tr>'}
       </tbody></table></div>`;
     const b = c.querySelector('[data-cobrar]');
     if (b) b.addEventListener('click', () => modalCobro(pid, { alGuardar: () => cobros(c, pid) }));
@@ -143,7 +143,7 @@ const DovaFichaOperativa = (() => {
       b.disabled = true;
       try {
         const r = await DOVA.post(`/presupuestos/${b.dataset.aPlan}/planes`, {});
-        toast(r.creados.length ? `Se crearon ${r.creados.length} plan(es) de tratamiento: ${r.creados.map((x) => x.nombre).join(', ')}` : 'Los planes de este presupuesto ya estaban creados', 'ok');
+        toast(r.creados.length ? `Se crearon ${DovaAyudantes.cant(r.creados.length, 'plan(es)')} de tratamiento: ${r.creados.map((x) => x.nombre).join(', ')}` : 'Los planes de este presupuesto ya estaban creados', 'ok');
       } catch (e) { toast(e.message, 'error'); }
       b.disabled = false;
     }));
@@ -260,7 +260,7 @@ const DovaFichaOperativa = (() => {
     }).catch(() => {});
     const calc = () => {
       const n = Number(form.cantidadCuotas.value || 0); const e = Number(form.entrega.value || 0);
-      form.querySelector('[data-cuota]').textContent = n > 0 ? `${n} cuota(s) mensuales de aprox. ${fmtGs(Math.round((total - e) / n))}` : '';
+      form.querySelector('[data-cuota]').textContent = n > 0 ? `${DovaAyudantes.cant(n, 'cuota(s) por mes')} de aprox. ${fmtGs(Math.round((total - e) / n))}` : '';
       form.querySelector('[data-entrega-bloque]').hidden = !(e > 0);
     };
     form.cantidadCuotas.addEventListener('input', calc); form.entrega.addEventListener('input', calc); calc();
@@ -286,7 +286,7 @@ const DovaFichaOperativa = (() => {
       X.modalForm(`Anular el plan #${p.id}`, [{ k: 'motivo', label: 'Motivo', req: true, max: 300, ancho: 'completo', ayuda: 'Por ejemplo: se cargó con otra cantidad de cuotas.' }], {}, async (d) => {
         await DOVA.post(`/planes-pago/${p.id}/anular`, { motivo: d.motivo });
         toast('Plan anulado', 'ok'); planesDePago(c, pid);
-      }, { textoBoton: 'Anular plan', extraHtml: `<p class="dova-nota">${p.cuotas.length - pagadas} cuota(s) sin pagar dejan de reclamarse.${pagadas ? ` Las ${pagadas} ya pagadas quedan registradas.` : ''} Después podés armar otro plan desde Presupuestos → «Financiar en cuotas».</p>` });
+      }, { textoBoton: 'Anular plan', extraHtml: `<p class="dova-nota">${DovaAyudantes.cant(p.cuotas.length - pagadas, 'cuota(s)')} sin pagar: no se reclama más.${pagadas ? ` Las ${pagadas} ya pagadas quedan registradas.` : ''} Después podés armar otro plan desde Presupuestos → «Financiar en cuotas».</p>` });
     }));
     c.querySelectorAll('[data-cobrar-cuota]').forEach((b) => b.addEventListener('click', () => {
       const [planId, cuotaId] = b.dataset.cobrarCuota.split(':').map(Number);

@@ -23,7 +23,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
       await p.goto(`${URL0}/mecanico/index.html?modo=clinica`); await p.fill('#login-username', 'admin'); await p.fill('#login-password', 'admin'); await p.click('#form-login button[type=submit]');
       await p.waitForSelector('#shell-root:not([style*="display: none"])', { timeout: 15000 }); await p.waitForTimeout(800);
       await p.goto(`${URL0}/mecanico/index.html?ventana=1#pacientes`);
-      await p.waitForSelector('#btn-fichas-repetidas'); if (movil) { P('celular: el nombre va al lado de la inicial', await p.evaluate(() => { const s = document.querySelector('.dova-pac-nombre > span:last-child'); const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().left < 90; })); await p.screenshot({ path: `${DIR}/pacientes-celular.png` }); } await p.click('#btn-fichas-repetidas'); const fila = p.locator('.dova-unir-lista > li', { hasText: ap }).first(); await fila.waitFor({ timeout: 10000 });
+      await p.waitForSelector('#btn-fichas-repetidas'); if (movil) { P('celular: el nombre va al lado de la inicial', await p.evaluate(() => { const s = document.querySelector('.dova-pac-nombre > :last-child'); const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().left < 90; })); await p.screenshot({ path: `${DIR}/pacientes-celular.png` }); } await p.click('#btn-fichas-repetidas'); const fila = p.locator('.dova-unir-lista > li', { hasText: ap }).first(); await fila.waitFor({ timeout: 10000 });
       P(`${que}: propone el par con su motivo`, /Mismo nombre y teléfono/.test(await fila.innerText()), await fila.innerText());
       const desborda = () => p.evaluate(() => { const c = document.querySelector('.dova-modal-box'); return c.scrollWidth > c.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth + 1; });
       P(`${que}: la lista no se desborda`, !(await desborda())); await p.waitForTimeout(500); await p.screenshot({ path: `${DIR}/unir-lista-${que}.png` });
@@ -41,7 +41,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
         await p.goto(`${URL0}/mecanico/index.html?ventana=1#paciente/${vieja}`); await p.reload(); await p.locator('[data-ir-ficha-unida]').click();
         await p.waitForFunction((n) => document.querySelector('.dova-view-title') && document.querySelector('.dova-view-title').textContent.includes(n) && !document.querySelector('[data-ir-ficha-unida]'), ap, { timeout: 10000 });
         P(`${que}: la ficha vieja lleva a la actual`, true);
-        P(`${que}: desde la ficha también se puede unir`, await p.locator('[data-unir-ficha]').isVisible());
+        P(`${que}: desde la ficha también se puede unir`, await p.locator('.dova-mas > summary').click().then(() => p.locator('[data-unir-ficha]').isVisible()));
         await p.click('[data-unir-ficha]'); await p.fill('#unir-q', 'Rosa'); await p.waitForSelector('[data-res] li'); P(`${que}: busca la otra ficha`, true);
         await p.goto(`${URL0}/mecanico/index.html?ventana=1#pacientes`); await p.reload(); await p.click('#btn-fichas-repetidas');
       }

@@ -14,8 +14,8 @@ const DovaAyudantes = (() => {
   function fmtFecha(f) {
     if (!f) return '-';
     const m = String(f).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('es-PY');
-    return new Date(f).toLocaleDateString('es-PY');
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`; // siempre dos cifras: las columnas quedan parejas
+    return new Date(f).toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
   // "Hoy" en Paraguay (con toISOString() era el día UTC: después de las 21 h ya daba mañana).
   function hoyPy() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date()); }
@@ -128,6 +128,13 @@ const DovaAyudantes = (() => {
     n.textContent = mal ? 'Revisá el número: un celular tiene 10 cifras (0981 123 456).' : '';
   });
 
-  return { telWhatsapp, fmtGs, fmtPct, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
+  // «1 turno», «3 turnos»: cant(n, 'turno(s) pendiente(s)'). Nunca mostrar «(s)» a una persona.
+  function cant(n, texto, fuerte) {
+    const uno = Number(n) === 1;
+    const t = texto.replace(/ón\(es\)/g, uno ? 'ón' : 'ones').replace(/\((s|es)\)/g, (_t, fin) => (uno ? '' : fin));
+    const num = Number(n).toLocaleString('es-PY'); return `${fuerte ? `<strong>${num}</strong>` : num} ${t}`;
+  }
+
+  return { cant, telWhatsapp, fmtGs, fmtPct, fmtFecha, hoyPy, esc, toast, manejarError, abrirModal };
 })();
 window.DovaAyudantes = DovaAyudantes;

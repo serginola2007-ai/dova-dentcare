@@ -32,7 +32,7 @@ const q1 = async (s, p) => (await db.query(s, p)).rows[0];
       // En el celular, después de cobrar queda el cuadro para imprimir el comprobante.
       if (await p.locator('.dova-modal-box').count()) await p.locator('.dova-modal-box button', { hasText: 'Cerrar' }).click();
       await p.locator('[data-anular-plan]').click(); await p.waitForSelector('.dova-modal-box'); const txt = await p.textContent('.dova-modal-box');
-      P(`[${vn}] Anular plan: explica qué pasa con las cuotas`, /2 cuota\(s\) sin pagar dejan de reclamarse/.test(txt) && /Las 1 ya pagadas quedan registradas|ya pagada/.test(txt), txt);
+      P(`[${vn}] Anular plan: explica qué pasa con las cuotas`, /2 cuotas sin pagar: no se reclama más/.test(txt) && /Las 1 ya pagadas quedan registradas|ya pagada/.test(txt), txt);
       await p.screenshot({ path: `${DIR}/plan-anular-${vn}.png` });
       await p.fill('.dova-modal-box [name=motivo]', 'Quiere pagar en más cuotas'); await guardar('Anular plan').click(); await p.waitForTimeout(1200);
       const t2 = await p.textContent('.dova-ext-caja'); await p.screenshot({ path: `${DIR}/plan-anulado-${vn}.png` });

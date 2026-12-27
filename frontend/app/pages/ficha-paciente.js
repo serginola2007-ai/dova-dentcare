@@ -172,13 +172,19 @@ const DovaFichaPaciente = (() => {
     });
   }
 
+  // Cuándo vino y cuándo viene. Lo ve todo el equipo.
+  function visitasHtml(v) {
+    const una = (t, x, nada) => `<div class="dova-cli-caja"><h4>${t}</h4>${x ? `<p><strong>${esc(fmtFecha(x.fecha))}${t === 'Próximo turno' ? ` ${esc(x.hora)}` : ''}</strong>${x.odontologo ? ` · ${esc(x.odontologo)}` : ''}</p>${x.motivo ? `<p>${esc(x.motivo)}</p>` : ''}` : `<p class="dova-nota">${nada}</p>`}</div>`;
+    return `<div class="dova-cli-360-grid dova-ficha-visitas">${una('Última visita', v.ultima, 'Todavía no vino.')}${una('Próximo turno', v.proxima, 'No tiene turno.')}<div class="dova-cli-caja"><h4>Asistencia</h4><p>Vino ${v.atendidos === 1 ? '1 vez' : `${v.atendidos} veces`}</p>${v.faltas ? `<p class="dova-ficha-faltas">Faltó ${v.faltas === 1 ? '1 vez' : `${v.faltas} veces`} sin avisar</p>` : ''}</div></div>`;
+  }
+
   async function vistaFichaPaciente(id) {
     const puedeFinanzas = DOVA.tieneAlguno('pagos.view', 'presupuestos.view', 'facturacion.ver', 'facturacion.ver_propias');
     const puedeHistorial = DOVA.tienePermiso('historia_clinica.view');
     const puedeOdontograma = DOVA.tienePermiso('odontograma.view');
     const puedePlanes = DOVA.tienePermiso('planes_tratamiento.view');
     const [paciente, planes, presupuestos, resumen, timeline, odontograma] = await Promise.all([
-      manejarError(() => DOVA.get(`/pacientes/${id}`)),
+      manejarError(() => DOVA.get(`/pacientes/${id}?resumen=1`)),
       DOVA.tienePermiso('planes_tratamiento.view') ? manejarError(() => DOVA.get(`/planes-tratamiento/paciente/${id}`)).catch(() => []) : [],
       DOVA.tienePermiso('presupuestos.view') ? manejarError(() => DOVA.get(`/presupuestos/paciente/${id}`)).catch(() => []) : [],
       DOVA.tienePermiso('pagos.view') ? manejarError(() => DOVA.get(`/pagos/paciente/${id}/resumen`)).catch(() => null) : null,
@@ -187,6 +193,14 @@ const DovaFichaPaciente = (() => {
     ]);
 
     const edad = calcularEdad(paciente.fecha_nacimiento);
+    const activo = paciente.activo !== false; const waFicha = DovaAyudantes.telWhatsapp(paciente.whatsapp || paciente.telefono);
+    const atiende = DOVA.tienePermiso('historia_clinica.edit'); const daTurno = activo && DOVA.tienePermiso('agenda.create');
+    // Lo que se hace todos los días, a mano; lo que casi nunca se hace, en «Más».
+    const mas = [
+      activo && DOVA.tienePermiso('presupuestos.manage') ? '<button type="button" data-ficha-presupuesto>Nuevo presupuesto</button>' : '',
+      activo && window.DovaUnir && DovaUnir.puede() ? `<button type="button" class="dova-no-movil" data-unir-ficha="${id}">Unir con otra ficha</button>` : '',
+      activo && DOVA.tienePermiso('pacientes.delete') ? `<button type="button" class="dova-btn-peligro" data-eliminar-ficha="${id}" data-nombre="${esc(paciente.nombre)} ${esc(paciente.apellido)}">Eliminar paciente</button>` : '',
+    ].join('');
 
     return `
       <button class="dova-btn-link" data-volver-pacientes>&larr; Volver a pacientes</button>
@@ -212,9 +226,11 @@ const DovaFichaPaciente = (() => {
           })()}
         </div>
         <div class="dova-ficha-acciones">
-          ${DOVA.tienePermiso('historia_clinica.edit') && paciente.activo !== false ? `<button class="dova-btn-primary" data-iniciar-consulta="${id}">Iniciar consulta</button>` : ''}
-          ${window.DovaUnir && DovaUnir.puede() && paciente.activo !== false ? `<button class="dova-btn-secundario dova-no-movil" data-unir-ficha="${id}">Unir con otra ficha</button>` : ''}
-          ${DOVA.tienePermiso('pacientes.delete') && paciente.activo !== false ? `<button class="dova-btn-secundario dova-btn-peligro" data-eliminar-ficha="${id}" data-nombre="${esc(paciente.nombre)} ${esc(paciente.apellido)}">Eliminar paciente</button>` : ''}
+          ${atiende && activo ? `<button class="dova-btn-primary" data-iniciar-consulta="${id}">Iniciar consulta</button>` : ''}
+          ${daTurno ? `<button type="button" class="${atiende ? 'dova-btn-secundario' : 'dova-btn-primary'} dova-no-movil" data-ficha-turno>Dar turno</button>` : ''}
+          ${activo && DOVA.tienePermiso('pagos.create') ? '<button type="button" class="dova-btn-secundario" data-ficha-cobro>Cobrar</button>' : ''}
+          ${waFicha ? `<a class="dova-btn-secundario dova-no-movil" href="https://wa.me/${esc(waFicha)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${mas ? `<details class="dova-mas"><summary class="dova-btn-secundario">Más</summary><div class="dova-mas-lista">${mas}</div></details>` : ''}
         </div>
       </div>
       ${paciente.unida_a ? `<div class="dova-alerta-eliminado">Esta ficha se <strong>unió a otra</strong> del mismo paciente. Todo lo suyo está ahí. <button class="dova-btn-link" data-ir-ficha-unida="${paciente.unida_a}">Abrir la ficha actual</button></div>` : paciente.activo === false ? `<div class="dova-alerta-eliminado">Este paciente está <strong>eliminado</strong>. ${DOVA.tienePermiso('pacientes.delete') ? `<button class="dova-btn-link" data-restaurar-ficha="${id}">Restaurar</button>` : ''}</div>` : ''}
@@ -231,6 +247,7 @@ const DovaFichaPaciente = (() => {
       </div>
 
       <div class="dova-tab-panel" data-panel="resumen">
+        ${paciente.visitas ? visitasHtml(paciente.visitas) : ''}
         ${resumen ? `
         <div class="dova-cards-grid">
           <div class="dova-card"><div class="dova-card-valor">${fmtGs(resumen.totalPresupuestado + (resumen.totalEnCuotasSinPresupuesto || 0))}</div><div class="dova-card-label">${resumen.totalEnCuotasSinPresupuesto ? 'Presupuestos y ortodoncia' : 'Presupuestado'}</div></div>
@@ -312,11 +329,21 @@ const DovaFichaPaciente = (() => {
     const btnVolver = document.querySelector('[data-volver-pacientes]');
     if (btnVolver) btnVolver.addEventListener('click', volver);
     // Accesos rápidos del celular: dar turno con el paciente ya elegido e ir a su cuenta.
-    const bTurno = document.querySelector('[data-ficha-turno]');
-    if (bTurno) bTurno.addEventListener('click', () => {
-      const nom = (document.querySelector('.dova-ficha-header .dova-view-title') || {}).textContent || '';
-      DovaTurnos.modalTurno({ fijo: { pacienteId, pacienteNombre: nom.trim() } });
-    });
+    const nombreFicha = () => ((document.querySelector('.dova-ficha-header .dova-view-title') || {}).textContent || '').trim();
+    const recargar = () => DovaApp.navegar('paciente', String(pacienteId));
+    document.querySelectorAll('[data-ficha-turno]').forEach((bTurno) => bTurno.addEventListener('click', () => DovaTurnos.modalTurno({ fijo: { pacienteId, pacienteNombre: nombreFicha() }, alGuardar: recargar })));
+    const bCobro = document.querySelector('[data-ficha-cobro]');
+    if (bCobro) bCobro.addEventListener('click', () => DovaFichaOperativa.modalCobro(pacienteId, { alGuardar: recargar }));
+    const bPres = document.querySelector('[data-ficha-presupuesto]');
+    if (bPres) bPres.addEventListener('click', () => DovaFichaOperativa.modalPresupuesto(pacienteId, () => { toast('Presupuesto creado: está en Pagos y presupuestos', 'ok'); recargar(); }));
+    const mas = document.querySelector('.dova-ficha-header .dova-mas');
+    if (mas) {
+      mas.addEventListener('click', (e) => { if (e.target.closest('.dova-mas-lista button')) mas.open = false; });
+      mas.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mas.open) { mas.open = false; mas.querySelector('summary').focus(); e.stopPropagation(); } });
+      mas.addEventListener('focusout', (e) => { if (e.relatedTarget && !mas.contains(e.relatedTarget)) mas.open = false; });
+      const afuera = (e) => { if (!mas.isConnected) { document.removeEventListener('click', afuera); return; } if (!mas.contains(e.target)) mas.open = false; };
+      document.addEventListener('click', afuera);
+    }
     const bCobrar = document.querySelector('[data-ficha-cobrar]');
     if (bCobrar) bCobrar.addEventListener('click', () => {
       const t = document.querySelector('#ficha-tabs [data-tab="administrativo"]');

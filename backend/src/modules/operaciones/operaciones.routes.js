@@ -204,7 +204,7 @@ router.use('/esterilizacion/ciclos', crearRecurso({
       if (Number(usados.rows[0].n) > 0) {
         await query(`INSERT INTO tareas (clinica_id, titulo, descripcion, prioridad, creado_por) VALUES ($1,$2,$3,'urgente',$4)`,
           [ctx.clinicaId, `Ciclo de esterilización ${f.numero} FALLIDO con paquetes ya usados`,
-            `Se usaron ${usados.rows[0].n} paquete(s) de este ciclo en pacientes. Revisar la trazabilidad en Operaciones > Esterilización y evaluar el protocolo a seguir.`, ctx.usuario.id]);
+            `Se usaron ${require('../../utils/texto').cant(usados.rows[0].n, 'paquete(s)')} de este ciclo en pacientes. Revisar la trazabilidad en Operaciones > Esterilización y evaluar el protocolo a seguir.`, ctx.usuario.id]);
       }
     }
   },

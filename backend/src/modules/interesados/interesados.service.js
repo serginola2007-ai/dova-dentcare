@@ -78,7 +78,7 @@ async function listar(cid, q = {}) {
   if (q.responsableId) { p.push(ent(q.responsableId, 'Responsable')); c.push(`i.responsable_id=$${p.length}`); }
   if (q.origen) { if (!ORIGENES.includes(q.origen)) throw new ApiError(400, 'Origen inválido'); p.push(q.origen); c.push(`i.origen=$${p.length}`); }
   // Los terminados, solo los de los últimos 60 días: el resto queda en los números y se encuentra buscando.
-  const t = txt(q.texto, 80); if (t) { p.push(`%${t.toLowerCase()}%`); c.push(`(lower(i.nombre) LIKE $${p.length} OR lower(COALESCE(i.interes,'')) LIKE $${p.length} OR i.telefono LIKE $${p.length})`); } else c.push(`(i.etapa IN ('nuevo','contactado','decidiendo') OR i.etapa_en > now() - interval '60 days')`);
+  const t = txt(q.texto, 80); if (t) { p.push(require('../../utils/nombres').palabras(t), `%${t.toLowerCase()}%`); c.push(`(${require('../../utils/nombres').claveSql('i.nombre')} LIKE ALL($${p.length - 1}::text[]) OR lower(COALESCE(i.interes,'')) LIKE $${p.length} OR i.telefono LIKE $${p.length})`); } else c.push(`(i.etapa IN ('nuevo','contactado','decidiendo') OR i.etapa_en > now() - interval '60 days')`);
   const items = (await query(`SELECT ${COLS} ${DESDE} WHERE i.clinica_id=$1 AND ${c.join(' AND ')} ORDER BY i.proxima_fecha NULLS LAST, i.creado_en DESC`, p)).rows;
   const hoy = hoyIso(); for (const x of items) x.atrasado = !!(x.proximaFecha && x.proximaFecha < hoy && ABIERTAS.includes(x.etapa));
   return { items, etapas: ETAPA, origenes: ORIGENES };

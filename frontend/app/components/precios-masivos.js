@@ -47,7 +47,7 @@
         if (!v.filas.length) { previa.innerHTML = '<p class="dova-nota">No hay tratamientos para ajustar con ese filtro.</p>'; return; }
         const programar = form.cuando.value === 'fecha';
         previa.innerHTML = `<div class="dova-imp-revision">
-          <p><strong>${v.cambian}</strong> de ${v.filas.length} tratamiento(s) cambian de precio. Destildá los que no querés tocar.</p>
+          <p>${v.cambian}</strong> de ${DovaAyudantes.cant(v.filas.length, 'tratamiento(s)')} con precio nuevo. Destildá los que no querés tocar.</p>
           <div class="dova-imp-tabla"><table class="dova-tabla"><thead><tr><th><input type="checkbox" data-p-todos checked aria-label="Elegir todos" /></th><th>Tratamiento</th><th>Actual</th><th>Nuevo</th><th>Diferencia</th></tr></thead><tbody>
           ${v.filas.map((f) => `<tr><td><input type="checkbox" data-p-id="${f.tratamientoId}" ${f.diferencia ? 'checked' : 'disabled'} aria-label="${esc(f.nombre)}" /></td><td>${esc(f.nombre)}${f.categoria ? ` <span class="dova-nota">${esc(f.categoria)}</span>` : ''}</td><td>${fmtGs(f.actual)}</td><td><strong>${fmtGs(f.nuevo)}</strong></td><td>${f.diferencia ? `${signo(f.diferencia)}${fmtGs(f.diferencia)}` : '<span class="dova-nota">Igual</span>'}</td></tr>`).join('')}
           </tbody></table></div>
@@ -66,7 +66,7 @@
           try {
             const r = await DOVA.post('/tratamientos/precios/ajustes', { ...regla, tratamientoIds: ids, aplicarEl: programar ? form.aplicarEl.value : null, motivo: form.motivo.value || null });
             document.getElementById('modal-root').innerHTML = '';
-            toast(r.estado === 'programado' ? `Ajuste programado para el ${fmtFecha(r.aplicarEl)}` : `${r.cambiados} precio(s) actualizado(s)`, 'ok');
+            toast(r.estado === 'programado' ? `Ajuste programado para el ${fmtFecha(r.aplicarEl)}` : `${DovaAyudantes.cant(r.cambiados, 'precio(s) actualizado(s)')}`, 'ok');
             if (alTerminar) alTerminar();
           } catch (e2) { ev.target.disabled = false; toast(e2.message, 'error'); }
         });
@@ -100,7 +100,7 @@
       if (!si) return;
       try {
         const r = await DOVA.post(`/tratamientos/precios/ajustes/${a.id}/deshacer`);
-        toast(prog ? 'Ajuste cancelado' : `${r.revertidos} precio(s) volvieron atrás${r.conservados ? `; ${r.conservados} se respetaron porque se cambiaron después` : ''}`, 'ok');
+        toast(prog ? 'Ajuste cancelado' : `${DovaAyudantes.cant(r.revertidos, 'precio(s) restaurado(s)')}${r.conservados ? `; ${r.conservados} se respetaron porque se cambiaron después` : ''}`, 'ok');
         if (alTerminar) alTerminar();
         historial(alTerminar);
       } catch (e) { toast(e.message, 'error'); }

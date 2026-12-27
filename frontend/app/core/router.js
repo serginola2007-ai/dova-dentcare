@@ -362,6 +362,7 @@ const DovaApp = (() => {
   // pertenece para mostrar su etiqueta (content: attr(data-th)). En vez de
   // tocar cada vista para agregar data-th a mano, se completa automáticamente
   // acá a partir del <thead> de cada tabla, cada vez que se renderiza una vista.
+  const TITULO_TARJETA = /^(paciente|nombre|insumo|tratamiento|concepto|odontólogo|profesional|usuario|proveedor|cliente|título|recorrido|rol|quién|trabajo|equipo|regla|sistema|producto|control|sucursal|clínica|kit|lista)$/i;
   function aplicarDataThATablas() {
     elMain.querySelectorAll('.dova-tabla').forEach((tabla) => {
       // Toda tabla ancha se desplaza dentro de su caja en vez de empujar la
@@ -374,10 +375,14 @@ const DovaApp = (() => {
       }
       const encabezados = Array.from(tabla.querySelectorAll('thead th')).map((th) => th.textContent.trim());
       if (!encabezados.length) return;
+      // En el celular cada fila es una tarjeta: el nombre va de título y lo vacío no ocupa lugar (ver base.css).
+      const titulo = tabla.matches('.dova-pac-tabla, .dova-midia-tabla') ? -1 : encabezados.findIndex((t) => TITULO_TARJETA.test(t));
       tabla.querySelectorAll('tbody tr').forEach((fila) => {
         fila.querySelectorAll('td').forEach((celda, i) => {
           if (!encabezados[i]) return;
           celda.setAttribute('data-th', encabezados[i]);
+          celda.classList.toggle('dova-td-titulo', i === titulo);
+          celda.classList.toggle('dova-td-vacio', i !== titulo && /^[-–—]?$/.test(celda.textContent.trim()) && !celda.querySelector('input, select, button, img, svg'));
           // Con varias partes (nombre + aclaración, estado + detalle) el celular no las reparte a lo ancho: ver base.css.
           if (Array.from(celda.childNodes).filter((n) => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())).length > 1) celda.classList.add('dova-celda-varias');
         });

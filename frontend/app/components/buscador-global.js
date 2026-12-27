@@ -15,7 +15,7 @@ const DovaBuscadorGlobal = (() => {
   function vistaBuscadorGlobal() {
     return `
       <div class="dova-buscador-global">
-        <input type="text" id="buscador-global-input" placeholder="Buscar pacientes, citas, facturas…" autocomplete="off" />
+        <input type="text" id="buscador-global-input" placeholder="Buscar pacientes, turnos, facturas…" autocomplete="off" />
         <div id="buscador-global-resultados" class="dova-buscador-resultados" style="display:none;"></div>
       </div>`;
   }

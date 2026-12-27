@@ -139,7 +139,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .dova-menu-toggle:hover, body.dova-menu-abierto .dova-menu-toggle { background: var(--win-hover); }
 .win-logo { display: block; }
 .win-inicio-txt { color: var(--win-barra-texto); font-weight: 600; }
-.dova-buscador-global { position: relative; width: 250px; }
+.dova-buscador-global { position: relative; width: 250px; margin-top: 0; }
 .dova-buscador-global input { width: 100%; height: 34px; border-radius: 17px; padding: 0 14px 0 34px; background: var(--win-sup-2) no-repeat 12px 50% / 15px; border: 1px solid var(--win-ctrl-borde); font-size: 13px; }
 .dova-buscador-global input:focus { border-color: var(--terracotta); box-shadow: inset 0 0 0 1px var(--terracotta); }
 .dova-buscador-global::before { content: ''; position: absolute; left: 13px; top: 10px; width: 9px; height: 9px; border: 1.6px solid var(--ink-soft); border-radius: 50%; pointer-events: none; }
@@ -175,7 +175,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .dova-topbar .dova-campana { position: static; }
 .dova-topbar .dova-campana-btn { width: 40px; height: 40px; border: 0; border-radius: 4px; background: none; color: var(--win-barra-texto); display: grid; place-items: center; }
 .dova-topbar .dova-campana-btn:hover { background: var(--win-hover); }
-.dova-vivo-punto { box-shadow: 0 0 0 2px var(--win-barra); }
+.dova-vivo-punto { box-shadow: 0 0 0 2px var(--win-barra); bottom: 9px; right: 9px; }
 .dova-topbar .dova-campana-panel { position: fixed !important; right: 10px !important; left: auto !important; bottom: 60px !important; top: auto !important; width: 380px; max-height: 70vh; border-radius: 8px; border: 0; box-shadow: var(--win-sombra-flota) !important; background: var(--win-sup); }
 .win-caja { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; font-size: 12px; color: var(--win-barra-texto); border-radius: 4px; white-space: nowrap; }
 .win-caja i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-soft); }
@@ -597,7 +597,8 @@ html .win-inicio-buscar input { padding-left: 36px !important; border-radius: 19
 .dova-plat-lista { list-style: none; margin: 0; padding: 0; }
 .dova-plat-lista li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--mec-linea); }
 .dova-plat-lista li > span { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
-.dova-num { text-align: right; font-variant-numeric: tabular-nums; }
+.dova-num, .dova-tabla th.dova-num, .dova-tabla td.dova-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dova-nw { white-space: nowrap; }
 .dova-plat-barras { display: flex; align-items: flex-end; gap: 14px; height: 170px; padding: 6px 0 0; border-bottom: 1px solid var(--border-strong); max-width: 640px; }
 .dova-plat-barra { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .dova-plat-barra-fill { width: 100%; max-width: 56px; background: var(--terracotta); border-radius: 4px 4px 0 0; }
@@ -765,6 +766,11 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
   .dova-main .dova-tabla tr { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 12px 16px !important; box-shadow: inset 0 -.5px 0 var(--ios-linea); }
   .dova-main .dova-tabla tr:last-child { box-shadow: none; }
   .dova-main .dova-tabla td { background: transparent !important; font-size: 15px; }
+  .dova-main .dova-tabla td { border-bottom: 0 !important; flex-wrap: wrap; max-width: 100%; min-width: 0; }
+  .dova-main .dova-tabla td.dova-td-titulo { font-size: 16px; padding-bottom: 6px !important; }
+  .dova-main .dova-tabla td.dova-td-titulo :is(button, a) { font-size: 16px; font-weight: 600; }
+  .dova-main .dova-ext-kpis:has(> :nth-child(7)) { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .dova-main .dova-ext-kpis:has(> :nth-child(7)) > * { flex: 0 0 42%; scroll-snap-align: start; }
   .dova-main .dova-tabla td::before { color: var(--ios-suave) !important; font-weight: 400 !important; font-size: 13px !important; }
   /* Pestañas de sección: segmentado que se desliza */
   .dova-ext-subtabs { border: 0 !important; gap: 0 !important; padding: 2px !important; margin: 4px 0 12px !important; background: var(--ios-relleno); border-radius: 9px; width: fit-content; max-width: 100%; }
@@ -823,26 +829,38 @@ body.ios-menu #win-inicio .dova-menu-grupo-btn, body.ios-menu #win-inicio .dova-
 
 /* ---- Pacientes: lista con iniciales ---- */
 .dova-pac-av { display: none; }
+.dova-pac-ir { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); font-weight: 600; cursor: pointer; text-align: left; }
+.dova-pac-ir:hover { color: var(--mec-primario); text-decoration: underline; }
+.dova-pac-debe { color: var(--rust); }
+.dova-pac-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 2px 0 8px; }
+.dova-pac-orden { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 400; color: var(--ink-soft); white-space: nowrap; }
+.dova-pac-orden select { margin: 0; width: auto; }
+.dova-pac-mas { text-align: center; margin: 16px 0; }
 @media (max-width: 768px) {
-  .dova-main .dova-toolbar:has(#pacientes-buscar) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dova-main .dova-toolbar:has(#pacientes-buscar) { display: flex; flex-flow: row wrap; align-items: center; gap: 8px; }
   .dova-main .dova-toolbar #pacientes-buscar { flex: 1 1 100%; order: -2; }
   #btn-nuevo-paciente { order: -3; position: absolute; top: 14px; right: 16px; min-height: 34px !important; padding: 0 14px; border-radius: 17px !important; font-size: 14px !important; }
   #btn-importar-pacientes { display: none; }
-  #btn-ver-eliminados, #btn-fichas-repetidas { flex: 1 1 0; min-height: 32px !important; padding: 0 12px; border-radius: 16px !important; font-size: 13px !important; background: var(--ios-card) !important; color: var(--ink) !important; }
+  #btn-ver-eliminados, #btn-fichas-repetidas { flex: 1 1 0; width: auto !important; min-height: 32px !important; padding: 0 12px; border-radius: 16px !important; font-size: 13px !important; background: var(--ios-card) !important; color: var(--ink) !important; }
   .dova-main:has(#pacientes-buscar) { position: relative; }
-  .dova-pac-tabla tr { position: relative; display: grid !important; grid-template-columns: 40px minmax(0, 1fr) 14px; grid-template-areas: "av nom ch" "av sub ch"; column-gap: 12px; row-gap: 0; align-items: center; padding: 10px 16px !important; }
+  .dova-pac-orden { font-size: 0; }
+  .dova-pac-orden select { min-height: 32px !important; height: 32px; padding: 0 30px 0 12px !important; font-size: 13px !important; border-radius: 16px !important; }
+  .dova-pac-tabla tr { position: relative; display: grid !important; grid-template-columns: 40px minmax(0, 1fr) auto 14px; grid-template-areas: "av nom deb ch" "av sub sub ch" "av prox prox ch"; column-gap: 12px; row-gap: 0; align-items: center; padding: 10px 16px !important; }
   .dova-pac-tabla tr::after { content: '›'; grid-area: ch; align-self: center; font-size: 22px; color: var(--ios-chev); }
   .dova-pac-tabla td { padding: 0 !important; display: block !important; text-align: left !important; border: 0 !important; }
   .dova-pac-tabla td::before { content: none !important; }
   .dova-pac-tabla td.dova-pac-nombre { grid-area: nom; display: contents !important; }
   .dova-pac-av { display: grid; grid-area: av; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ios-verde-suave); color: var(--mec-primario); font-size: 14px; font-weight: 700; }
-  .dova-pac-tabla td.dova-pac-nombre > span:last-child { grid-area: nom; font-size: 16px; font-weight: 600; }
+  .dova-pac-tabla td.dova-pac-nombre > :last-child { grid-area: nom; font-size: 16px; font-weight: 600; text-align: left; }
+  .dova-pac-tabla td.dova-pac-prox { grid-area: prox; font-size: 13px; color: var(--mec-primario); }
+  .dova-pac-tabla td.dova-pac-prox::before { content: 'Turno: ' !important; }
+  .dova-pac-tabla td.dova-pac-debe { grid-area: deb; font-size: 13px; font-weight: 600; }
+  .dova-pac-tabla td.dova-no-movil { display: none !important; }
   .dova-pac-tabla td:nth-child(2) { grid-area: sub; font-size: 13px; color: var(--ios-suave); }
   .dova-pac-tabla td:nth-child(2)::after { content: ''; }
   .dova-pac-tabla td:nth-child(3) { display: none !important; }
   .dova-pac-tabla td.dova-acciones-fila { position: static; }
   .dova-pac-tabla td.dova-acciones-fila [data-ver-paciente], .dova-pac-tabla td.dova-acciones-fila [data-restaurar-paciente] { position: absolute; inset: 0; z-index: 1; opacity: 0; }
-  .dova-pac-tabla td.dova-acciones-fila [data-eliminar-paciente] { display: none; }
   .dova-pac-tabla tr:has(td[colspan]) { display: block !important; }
   .dova-pac-tabla tr:has(td[colspan])::after { content: none; }
 }
@@ -957,3 +975,12 @@ html .dova-ext-kpis .dova-ext-kpi-valor.largo { font-size: 15px; line-height: 23
 .win-sede { margin: 0; width: auto; max-width: 190px; height: 32px; padding: 0 28px 0 10px; font-size: 12px; color: var(--win-barra-texto); background-color: transparent; border: 1px solid var(--border); border-radius: 4px; text-overflow: ellipsis; }
 span.win-sede { display: inline-flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; }
 @media (max-width: 768px) { .win-sede { max-width: 150px; } }
+
+/* Filtros en el celular: dos columnas parejas; los botones y lo largo, a lo ancho. */
+@media (max-width: 640px) {
+  .dova-main .dova-ext-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .dova-main .dova-ext-filtros > div { min-width: 0; }
+  .dova-main .dova-ext-filtros > div:first-child:has(input[type="search"], input[type="text"], input:not([type])), .dova-main .dova-ext-filtros > .dova-btn-primary, .dova-main .dova-ext-filtros > :is(p, label, span) { grid-column: 1 / -1; }
+  .dova-main .dova-ext-filtros :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-width: 0; box-sizing: border-box; }
+  .dova-main .dova-tabla td[colspan] { justify-content: flex-start; text-align: left; }
+}

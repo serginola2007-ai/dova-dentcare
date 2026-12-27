@@ -18,4 +18,11 @@ function celdaCsv(v) {
   return `"${t.replace(/"/g, '""')}"`;
 }
 
-module.exports = { str, celdaCsv };
+// «1 turno», «3 turnos»: cant(n, 'turno(s) pendiente(s)'). Nunca mostrar «(s)» a una persona.
+function cant(n, texto) {
+  const uno = Number(n) === 1;
+  const t = texto.replace(/ón\(es\)/g, uno ? 'ón' : 'ones').replace(/\((s|es)\)/g, (_t, fin) => (uno ? '' : fin));
+  return `${Number(n).toLocaleString('es-PY')} ${t}`;
+}
+
+module.exports = { cant, str, celdaCsv };

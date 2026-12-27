@@ -57,7 +57,7 @@ const DovaReportes = (() => {
         const res = cuerpo.querySelector('[data-res]'); res.innerHTML = X.cargando;
         try {
           const r = await DOVA.get(`/reportes/centro/${actual.clave}?${qs()}`);
-          res.innerHTML = `<p class="dova-nota">${r.sucursal ? `Sucursal: ${esc(r.sucursal)} · ` : ''}${r.filas.length} fila(s)${r.sinPeriodo ? '' : ` · ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`}</p>
+          res.innerHTML = `<p class="dova-nota">${r.sucursal ? `Sucursal: ${esc(r.sucursal)} · ` : ''}${DovaAyudantes.cant(r.filas.length, 'fila(s)')}${r.sinPeriodo ? '' : ` · ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`}</p>
             <div class="dova-ext-tabla-wrap"><table class="dova-tabla dova-rep-tabla"><thead><tr>${r.columnas.map((c) => `<th class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>
             ${r.filas.slice(0, 1000).map((fl) => `<tr>${r.columnas.map((c) => `<td class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${celda(fl[c.k], c.tipo)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${r.columnas.length}">No hay datos con estos filtros.</td></tr>`}
             </tbody>${r.totales && r.filas.length ? `<tfoot><tr>${r.columnas.map((c, i) => `<td class="${['gs', 'num', 'pct'].includes(c.tipo) ? 'num' : ''}">${i === 0 ? '<strong>Total</strong>' : r.totales[c.k] !== undefined ? `<strong>${celda(r.totales[c.k], c.tipo)}</strong>` : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>
@@ -118,7 +118,7 @@ const DovaReportes = (() => {
         f.accion.innerHTML += (r.acciones || []).map((m) => `<option value="${esc(m)}">${esc(etiqueta(m))}</option>`).join('');
         primera = false;
       }
-      l.innerHTML = `<p class="dova-nota">${r.registros.length} registro(s)${r.registros.length >= 200 ? ' (se muestran los 200 más recientes; la descarga incluye todos)' : ''}.</p>
+      l.innerHTML = `<p class="dova-nota">${DovaAyudantes.cant(r.registros.length, 'registro(s)')}${r.registros.length >= 200 ? ' (se muestran los 200 más recientes; la descarga incluye todos)' : ''}.</p>
         <div class="dova-ext-tabla-wrap"><table class="dova-tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Módulo</th><th>Registro</th><th>Resultado</th><th>IP</th><th>Detalle</th></tr></thead><tbody>
         ${r.registros.map((a, i) => { const rs = RES[a.resultado || 'ok'] || RES.ok; return `<tr class="${a.resultado && a.resultado !== 'ok' ? 'dova-ext-fila-alerta' : ''}"><td>${X.fmtFechaHora(a.creado_en)}</td><td>${esc(a.usuario_nombre || 'sistema')}</td><td>${esc(etiqueta(a.accion))}</td><td>${esc(etiqueta(a.modulo))}</td><td>${esc(a.entidad_id || '-')}</td><td>${badge(rs[0], rs[1])}</td><td><span class="dova-nota">${esc(a.ip || '-')}</span></td><td>${a.detalle ? `<button class="dova-btn-link" data-det="${i}">Ver</button>` : '-'}</td></tr>`; }).join('') || '<tr><td colspan="8">Sin registros.</td></tr>'}</tbody></table></div>`;
       l.querySelectorAll('[data-det]').forEach((b) => b.addEventListener('click', () => X.modal('Detalle del registro', `${detalleHtml(r.registros[Number(b.dataset.det)].detalle)}<div class="dova-modal-actions"><button class="dova-btn-primary" data-cerrar-modal>Cerrar</button></div>`, { ancho: 'ancho' })));

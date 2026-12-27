@@ -14,6 +14,13 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Pacientes más a mano (27/12/2026)
+- **Ficha:** arriba quedan Iniciar consulta, Dar turno, Cobrar y WhatsApp; «Unir con otra ficha» y «Eliminar paciente» pasaron a «Más». El resumen dice la última visita, el próximo turno y las veces que faltó (antes decía «Sin consultas» aunque hubiera venido, si nadie había escrito la evolución).
+- **Lista:** muestra última visita, próximo turno y saldo (cada dato solo a quien tiene ese permiso), el total y «Ver más»: antes cortaba en 50 sin avisar. Se puede ordenar por los últimos cargados.
+- **Buscar por nombre** funciona igual en todas las pantallas: palabras en cualquier orden y salteadas, sin tildes, y escritas como suenan (Gomes/Gómez, Benites/Benítez, Bera/Vera, Ernán/Hernán).
+- Cantidades bien escritas («1 turno», «3 turnos» en lugar de «turno(s)»), fechas siempre dd/mm/aaaa, importes y encabezados alineados, tablas como tarjetas con título en el celular.
+- Pruebas: `pacientes-lista` 23/23 (nueva), `ui-ficha-acciones` 22/22 (nueva), `busqueda-pacientes` 17/17, `cuentas-cierran` 20/20, barrido sin fallas.
+
 ## Carga rápida (27/12/2026)
 - Con internet flojo, el ingreso aparece en **1 segundo** (antes casi 4): se dibuja primero y el resto baja mientras se escribe la contraseña. Si se toca «Ingresar» antes de que termine, espera y entra solo.
 - La segunda vez abre en **0,3 segundos** y las ventanas ya no vuelven a preguntar por 80 archivos cada cinco minutos: cada archivo se baja una sola vez, hasta que cambie.

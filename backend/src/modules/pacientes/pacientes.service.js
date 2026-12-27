@@ -135,4 +135,12 @@ async function restaurar(clinicaId, id, usuario) {
   return { ok: true };
 }
 
-module.exports = { listar, obtener, crear, actualizar, eliminar, resumenBaja, restaurar };
+async function visitas(id) {
+  const uno = (cond, orden, extra = []) => query(`SELECT t.id, t.fecha, to_char(t.hora_inicio,'HH24:MI') AS hora, t.estado, o.nombre AS odontologo, COALESCE(tr.nombre, NULLIF(trim(t.motivo),'')) AS motivo
+    FROM turnos t LEFT JOIN odontologos o ON o.id=t.odontologo_id LEFT JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.paciente_id=$1 AND ${cond} ORDER BY t.fecha ${orden}, t.hora_inicio ${orden} LIMIT 1`, [id, ...extra]);
+  const [u, p, n] = await Promise.all([uno("t.estado='atendido'", 'DESC'), uno("t.estado IN ('reservado','confirmado') AND t.fecha >= $2::date", 'ASC', [hoy()]),
+    query("SELECT count(*) FILTER (WHERE estado='atendido')::int AS atendidos, count(*) FILTER (WHERE estado='no_asistio')::int AS faltas FROM turnos WHERE paciente_id=$1", [id])]);
+  return { ultima: u.rows[0] || null, proxima: p.rows[0] || null, ...n.rows[0] };
+}
+
+module.exports = { visitas, listar, obtener, crear, actualizar, eliminar, resumenBaja, restaurar };

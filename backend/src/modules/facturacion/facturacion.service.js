@@ -623,9 +623,10 @@ function filtrosSql(clinicaId, fl, a) {
   if (fl.presupuestoId) { params.push(Number(fl.presupuestoId)); c.push(`f.presupuesto_id = $${params.length}`); }
   if (fl.pagoId) { params.push(Number(fl.pagoId)); c.push(`f.id IN (SELECT factura_id FROM factura_pagos WHERE pago_id = $${params.length})`); }
   if (fl.q && String(fl.q).trim()) {
-    params.push(`%${String(fl.q).trim().toLowerCase()}%`);
-    const i = params.length;
-    c.push(`(lower(f.numero_completo) LIKE $${i} OR lower(f.cliente_nombre) LIKE $${i} OR lower(COALESCE(f.cliente_documento,'')) LIKE $${i}
+    const nom = require('../../utils/nombres');
+    params.push(`%${String(fl.q).trim().toLowerCase()}%`, nom.palabras(fl.q));
+    const i = params.length - 1;
+    c.push(`(lower(f.numero_completo) LIKE $${i} OR ${nom.claveSql('f.cliente_nombre')} LIKE ALL($${i + 1}::text[]) OR lower(COALESCE(f.cliente_documento,'')) LIKE $${i}
              OR lower(COALESCE(f.cliente_ruc,'')) LIKE $${i} OR EXISTS (SELECT 1 FROM factura_items fi WHERE fi.factura_id=f.id AND lower(fi.descripcion) LIKE $${i}))`);
   }
   const alc = condAlcance(a, params);

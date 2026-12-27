@@ -81,7 +81,7 @@ DovaPantallas.registrar('caja', { dibujar: (contenedor, { navegar }) => DovaCaja
 
 1. Crear `app/pages/mi-seccion.js` con el molde de arriba y su `DovaPantallas.registrar('mi-seccion', …)`.
 2. Agregar el `<script>` en `mecanico/index.html` (en el bloque de pantallas, antes de `core/ventanas.js`)
-   y la ruta en `PRECARGA` de `sw.js`. Subir `VERSION` en `sw.js`.
+   (el precache y la versión salen solos de ahí).
 3. Agregar la entrada en el `MENU` de `core/router.js` (grupo, ruta, texto, permiso y, si tiene, pestañas).
 4. Escribir la prueba de pantalla en `backend/tests/ui-mi-seccion.js`.
 

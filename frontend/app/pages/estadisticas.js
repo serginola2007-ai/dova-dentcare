@@ -36,7 +36,7 @@ const DovaEstadisticas = (() => {
           ${kpi(pct(k.agenda.tasaCancelacion), 'Turnos cancelados', { sub: k.agenda.cancelacionesTardias !== null ? `${k.agenda.cancelacionesTardias} con < 24 h de aviso` : '' })}
           ${kpi(pct(k.agenda.tasaConfirmacion), 'Turnos confirmados')}
           ${kpi(k.agenda.sinCerrar, 'Turnos pasados sin cerrar', { alerta: k.agenda.sinCerrar > 0, sub: 'marcar atendido o no asistió' })}
-          ${kpi(k.agenda.horasAtendidas, 'Horas de atención')}
+          ${kpi(Number(k.agenda.horasAtendidas || 0).toLocaleString('es-PY'), 'Horas de atención')}
           ${kpi(k.agenda.esperaPromedioMin !== null ? `${k.agenda.esperaPromedioMin} min` : '—', 'Espera promedio en sala')}
           ${kpi(k.agenda.atencionPromedioMin !== null ? `${k.agenda.atencionPromedioMin} min` : '—', 'Duración real promedio')}</div>
         <h3 class="dova-section-title">Pacientes</h3><div class="dova-ext-kpis">

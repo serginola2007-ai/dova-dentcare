@@ -1,4 +1,5 @@
 const { query } = require('../../config/db');
+const { nombreDe, palabras, clave } = require('../../utils/nombres');
 
 const COLUMNAS = `
   id, clinica_id, nombre, apellido, ci, fecha_nacimiento, sexo, telefono, whatsapp,
@@ -10,7 +11,7 @@ const COLUMNAS = `
   acepta_whatsapp, acepta_recordatorios, grupo_sanguineo, lista_precio_id, unida_a
 `;
 
-async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos = false, soloEliminados = false }) {
+async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos = false, soloEliminados = false, orden = 'apellido', con = {} }) {
   const condiciones = ['clinica_id = $1'];
   const params = [clinicaId];
 
@@ -19,12 +20,9 @@ async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos 
   if (q) {
     // Sin acentos y sin mayúsculas, nombre y apellido juntos ("juan perez" encuentra "Juan Pérez"),
     // C.I. sin puntos y teléfono sin espacios ni prefijo. Los comodines que escribe el usuario no cuentan.
-    const ACENTOS = "'áéíóúàèìòùäëïöüâêîôûñ', 'aeiouaeiouaeiouaeioun'";
-    const norm = (col) => `translate(LOWER(${col}), ${ACENTOS})`;
     const limpio = String(q).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim();
-    params.push(`%${limpio}%`);
-    const pq = params.length;
-    const ors = [`${norm("nombre || ' ' || COALESCE(apellido,'')")} LIKE $${pq}`, `${norm("COALESCE(apellido,'') || ' ' || nombre")} LIKE $${pq}`];
+    params.push(palabras(limpio));
+    const ors = [`${nombreDe()} LIKE ALL($${params.length}::text[])`];
     const digitos = /[a-zñ]/.test(limpio) ? '' : limpio.replace(/\D/g, ''); // con letras se busca por nombre, no por números
     if (digitos.length >= 3) {
       params.push(`%${digitos}%`);
@@ -35,7 +33,8 @@ async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos 
         ors.push(`regexp_replace(COALESCE(telefono,'') || ' ' || COALESCE(whatsapp,''), '\\D', '', 'g') LIKE $${params.length}`);
       }
     } else {
-      ors.push(`LOWER(COALESCE(ci,'')) LIKE $${pq}`);
+      params.push(`%${limpio}%`); // un parámetro sin usar hace fallar la consulta
+      ors.push(`LOWER(COALESCE(ci,'')) LIKE $${params.length}`);
     }
     condiciones.push(`(${ors.join(' OR ')})`);
   }
@@ -46,14 +45,32 @@ async function listar(clinicaId, { q, page = 1, pageSize = 20, incluirInactivos 
   const totalRes = await query(`SELECT COUNT(*) FROM pacientes WHERE ${where}`, params);
   const total = parseInt(totalRes.rows[0].count, 10);
 
+  // Buscando, primero los que tienen las palabras juntas y en ese orden; los parecidos van después.
+  let primero = '';
+  if (q) { params.push(`%${clave(q).replace(/[%_\\]/g, ' ').replace(/\s+/g, ' ').trim()}%`); primero = `(${nombreDe()} LIKE $${params.length}) DESC, `; }
   params.push(pageSize, offset);
   const dataRes = await query(
     `SELECT ${COLUMNAS} FROM pacientes WHERE ${where}
-     ORDER BY apellido, nombre
+     ORDER BY ${primero}${orden === 'nuevos' ? 'id DESC' : 'apellido, nombre, id'}
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
 
+  // Lo que recepción mira en la lista (solo lo que su rol puede ver), calculado de una vez para la página.
+  const ids = dataRes.rows.map((p) => p.id);
+  if (ids.length && (con.turnos || con.saldo)) {
+    const [t, s] = await Promise.all([
+      con.turnos ? query(`SELECT x.id, (SELECT max(t.fecha) FROM turnos t WHERE t.paciente_id=x.id AND t.estado='atendido') AS ultima,
+          (SELECT t.fecha::text || ' ' || to_char(t.hora_inicio,'HH24:MI') FROM turnos t WHERE t.paciente_id=x.id AND t.estado IN ('reservado','confirmado') AND t.fecha >= CURRENT_DATE ORDER BY t.fecha, t.hora_inicio LIMIT 1) AS proximo
+        FROM unnest($1::int[]) AS x(id)`, [ids]) : { rows: [] },
+      con.saldo ? query('SELECT paciente_id AS id, sum(debe-haber)::float8 AS saldo FROM dova_cuenta WHERE paciente_id = ANY($1::int[]) GROUP BY 1', [ids]) : { rows: [] },
+    ]);
+    const mt = new Map(t.rows.map((r) => [r.id, r])); const ms = new Map(s.rows.map((r) => [r.id, r.saldo]));
+    for (const p of dataRes.rows) {
+      if (con.turnos) { const r = mt.get(p.id) || {}; p.ultima_visita = r.ultima || null; p.proximo_turno = r.proximo || null; }
+      if (con.saldo) p.saldo = ms.get(p.id) || 0;
+    }
+  }
   return { data: dataRes.rows, total, page, pageSize };
 }
 

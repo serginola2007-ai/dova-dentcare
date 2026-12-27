@@ -31,12 +31,14 @@ function checkValidation(req) {
 async function listar(req, res, next) {
   try {
     checkValidation(req);
-    const { q, page, pageSize, incluirInactivos, eliminados } = req.query;
+    const { q, page, pageSize, incluirInactivos, eliminados, orden, resumen } = req.query;
+    const puede = (c) => resumen === '1' && req.usuario.permisos.includes(c);
     const resultado = await service.listar(req.clinicaId, {
       q, page: page ? parseInt(page, 10) : 1,
       pageSize: pageSize ? parseInt(pageSize, 10) : 20,
       incluirInactivos: incluirInactivos === 'true',
-      soloEliminados: eliminados === 'true',
+      soloEliminados: eliminados === 'true', orden,
+      con: { turnos: puede('agenda.view'), saldo: puede('pagos.view') },
     });
     if (resultado && Array.isArray(resultado.data)) resultado.data = resultado.data.map((p) => filtrar(req, p));
     else if (Array.isArray(resultado)) { res.json(resultado.map((p) => filtrar(req, p))); return; }
@@ -48,7 +50,10 @@ async function obtener(req, res, next) {
   try {
     const paciente = await service.obtener(req.clinicaId, req.params.id);
     if (req.method === 'GET') require('../privacidad/privacidad.service').anotarAcceso(req, paciente.id);
-    res.json(filtrar(req, paciente));
+    const p = filtrar(req, paciente);
+    // Cuándo vino y cuándo viene: lo ve quien ve la agenda, aunque no tenga acceso a la historia.
+    if (req.query.resumen === '1' && req.usuario.permisos.includes('agenda.view')) p.visitas = await service.visitas(paciente.id);
+    res.json(p);
   } catch (err) { next(err); }
 }
 

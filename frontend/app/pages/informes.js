@@ -58,9 +58,9 @@ const DovaInformes = (() => {
         <span class="dova-inf-acciones"><input type="date" data-ir-fecha value="${r.fecha}" aria-label="Ir a una fecha"/><button type="button" class="dova-btn-secundario" data-imprimir>Imprimir</button></span>
       </div>
       <div class="dova-ext-kpis dova-inf-kpis">
-        ${kpi(fmtGs(a.cobrado), 'Cobrado', `${a.cobros} cobro(s) ${variacion(a.cobrado, p.cobrado)}`)}
-        ${kpi(fmtGs(a.facturado), 'Facturado', `${a.facturas} comprobante(s) ${variacion(a.facturado, p.facturado)}`)}
-        ${kpi(a.atendidos, 'Pacientes atendidos', `de ${a.turnos} turno(s) ${variacion(a.atendidos, p.atendidos)}`)}
+        ${kpi(fmtGs(a.cobrado), 'Cobrado', `${DovaAyudantes.cant(a.cobros, 'cobro(s)')} ${variacion(a.cobrado, p.cobrado)}`)}
+        ${kpi(fmtGs(a.facturado), 'Facturado', `${DovaAyudantes.cant(a.facturas, 'comprobante(s)')} ${variacion(a.facturado, p.facturado)}`)}
+        ${kpi(a.atendidos, 'Pacientes atendidos', `de ${DovaAyudantes.cant(a.turnos, 'turno(s)')} ${variacion(a.atendidos, p.atendidos)}`)}
         ${kpi(a.ausencias, 'Ausencias', `${a.asistencia === null ? 'sin datos de asistencia' : `${X.fmtPct(a.asistencia)} de asistencia`} ${variacion(a.ausencias, p.ausencias, { menosEsMejor: true })}`)}
         ${kpi(a.pacientesNuevos, 'Pacientes nuevos', variacion(a.pacientesNuevos, p.pacientesNuevos))}
         ${kpi(fmtGs(a.aceptado), 'Presupuestos aceptados', `${a.aceptados} de ${a.presupuestos} ${variacion(a.aceptado, p.aceptado)}`)}
