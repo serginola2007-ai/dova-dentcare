@@ -42,7 +42,7 @@ const agendaRec = (r) => [
   ] },
   { t: 'Dar un turno', img: `${r}-nuevo-turno`, chica: 1, pie: 'Formulario de turno nuevo.', pasos: [
     'Tocá **+ Nuevo turno** (o un espacio libre de la agenda).',
-    'Buscá al paciente por nombre, apellido o cédula.',
+    'Buscá al paciente por nombre, apellido o cédula. Si todavía no está cargado, tocá **+ Cargar como paciente nuevo**: con el nombre, el apellido y el teléfono alcanza.',
     'Elegí odontólogo, fecha, hora, duración y, si lo sabés, el tratamiento. Con el tratamiento cargado, el precio pasa solo a la cuenta al atender.',
     'Tocá **Reservar turno**. Si el horario está ocupado o bloqueado, DOVA avisa y no lo guarda.',
   ] },
@@ -54,9 +54,9 @@ const agendaRec = (r) => [
     ['Cancelar turno', 'Libera el horario. Si hay lista de espera, es el momento de ofrecerlo.'],
     ['Atendido', 'Cierra el turno y carga el tratamiento a la cuenta, si no estaba ya en un presupuesto o plan.'],
   ] },
-  { t: 'Cuando el paciente llega', img: `${r}-sala`, pie: 'Clínica → Sala de espera.', p: 'En **Clínica → Sala de espera** se sigue a cada paciente y el odontólogo ve enseguida quién está esperando.', pasos: [
+  { t: 'Cuando el paciente llega', img: `${r}-sala`, pie: 'Clínica → Sala de espera.', p: 'En **Inicio**, cada turno de hoy tiene su próximo paso al costado, y al final **Cobrar** con lo que debe. En **Clínica → Sala de espera** están los mismos pasos, con el tiempo de espera de cada uno.', pasos: [
     'Tocá **Llegó** cuando se presenta en recepción. Desde ahí se cuenta la espera.',
-    'Tocá **Pasa al sillón** cuando entra al consultorio.',
+    'Tocá **Pasó al sillón** cuando entra al consultorio.',
     'Tocá **Terminó** cuando sale. Si el odontólogo finaliza la consulta, esto se marca solo.',
   ] },
   { t: 'Lista de espera', img: `${r}-espera`, pie: 'Agenda → Lista de espera.', p: 'Son los pacientes que quieren un turno antes. Con **+ Agregar a la lista** se anotan con su odontólogo y preferencia de horario. Cuando se libera un lugar, llamalos y tocá **Dar turno**.' },
@@ -132,7 +132,7 @@ const clinico = (r) => [
   { t: 'La consulta, paso a paso', img: 'odontologo-consulta', pie: 'Pantalla de consulta, con los datos importantes a la izquierda.', pasos: [
     'Tocá **Iniciar consulta** desde tu día, desde el turno o desde la ficha.',
     'Leé las **alertas médicas**: alergias, enfermedades y medicación.',
-    'Completá motivo, anamnesis, diagnóstico, piezas tratadas, procedimientos y evolución. Se guarda solo mientras escribís.',
+    'Completá motivo, anamnesis, diagnóstico, piezas tratadas, procedimientos y evolución. Se guarda solo mientras escribís. Si se corta internet, lo escrito queda en pantalla y se guarda cuando vuelve: no cierres la ventana.',
     'Agregá las indicaciones para el paciente; hay textos sugeridos.',
     'Desde los accesos rápidos se abre el odontograma, una receta, un estudio, un consentimiento o el presupuesto sin salir de la consulta.',
     'Tocá **Finalizar consulta** y confirmá con **Finalizar y firmar**. El turno queda como atendido.',
@@ -254,14 +254,14 @@ module.exports = {
   },
   odontologo: {
     titulo: 'Odontólogo', bajada: 'Tu día, la consulta, la ficha clínica y tus números.',
-    dia: [['Antes de empezar', 'Revisar Mi día: quién viene y qué hay que tener en cuenta.'], ['Con cada paciente', 'Leer las alertas, iniciar la consulta, registrar y firmar.'], ['Al terminar cada consulta', 'Dejar programada la próxima cita.'], ['Al final del día', 'Revisar Mis pendientes: evoluciones sin firmar y presupuestos sin respuesta.']],
+    dia: [['Antes de empezar', 'Revisar Mi día: quién viene y qué hay que tener en cuenta.'], ['Con cada paciente', 'Leer las alertas, iniciar la consulta, registrar y firmar.'], ['Al terminar cada consulta', 'Dejar dado el próximo turno.'], ['Al final del día', 'Revisar Mis pendientes: evoluciones sin firmar y presupuestos sin respuesta.']],
     noPuede: ['Reprogramar o cancelar turnos: eso lo hace recepción.', 'Registrar cobros, abrir la caja o emitir facturas.', 'Cambiar precios, usuarios o la configuración de la clínica.'],
     noPuedeNota: 'Podés ver la agenda de todos los odontólogos y dar turnos nuevos. De la facturación ves solo la de tus pacientes, y de las comisiones, solo las tuyas.',
     grupos: [grupo('Primeros pasos', ingreso('odontologo-menu')),
       grupo('Tu día', [
         { t: 'Mi día', img: 'odontologo-inicio', pie: 'Inicio del odontólogo.', p: 'Muestra tus pacientes de hoy y de mañana en orden, con lo que hay que tener en cuenta de cada uno: alergias, trabajos de laboratorio que no llegaron o cuestionario de salud sin completar.', pasos: ['Tocá el nombre para abrir la ficha.', 'Tocá **Iniciar consulta** cuando el paciente pasa al sillón.', 'En **Mis pendientes** quedan las evoluciones sin firmar y los presupuestos sin aceptar.'] },
-        { t: 'Agenda', img: 'odontologo-agenda', pie: 'Agenda de la clínica.', p: 'Filtrá por tu nombre para ver solo tus turnos. Con **+ Nuevo turno** programás la próxima cita del paciente.' },
-        { t: 'La ficha del paciente', img: 'odontologo-ficha', pie: 'Resumen de la ficha.', p: 'El resumen junta la última consulta, la próxima cita, las alergias y los planes en curso. El resto está en las pestañas de la izquierda.' },
+        { t: 'Agenda', img: 'odontologo-agenda', pie: 'Agenda de la clínica.', p: 'Filtrá por tu nombre para ver solo tus turnos. Con **+ Nuevo turno** le das el próximo turno al paciente.' },
+        { t: 'La ficha del paciente', img: 'odontologo-ficha', pie: 'Resumen de la ficha.', p: 'El resumen junta la última visita, el próximo turno, las faltas, las alergias y los planes en curso. El resto está en las pestañas de la izquierda.' },
       ]), grupo('Atender', clinico('odontologo')),
       grupo('Tus números', [
         { t: 'Comisiones', img: 'odontologo-comisiones', pie: 'Finanzas → Comisiones.', p: 'Elegí las fechas y tocá **Calcular**. Muestra tus trabajos realizados y tu comisión. **Detalle** los lista uno por uno, para comparar con lo que se te paga.' },

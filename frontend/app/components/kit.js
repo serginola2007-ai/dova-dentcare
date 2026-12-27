@@ -12,6 +12,7 @@ const DovaExt = (() => {
   const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date());
   const sumarDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const ETIQ = {
+    quimico: 'Químico', na: 'No aplica',
     whatsapp: 'WhatsApp', sms: 'SMS', ept: 'EPT (eléctrica)', ips: 'IPS', atencion: 'Atención', critica: 'Crítica', reevaluacion: 'Reevaluación', asa: 'ASA', eva_dolor: 'EVA dolor', oleary: "O'Leary", psr: 'PSR',
     // Palabras con tilde y nombres técnicos en lenguaje simple
     no_asistio: 'No asistió', administracion: 'Administración', esterilizacion: 'Esterilización', historia_clinica: 'Historia clínica', odontologos: 'Odontólogos',

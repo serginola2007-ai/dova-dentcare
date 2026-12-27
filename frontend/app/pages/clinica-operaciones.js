@@ -32,13 +32,13 @@ const DovaOperaciones = (() => {
         const estado = t.finalizado_en ? badge('Atendido', 'ok') : t.en_sillon_en ? badge('En el sillón', 'info') : t.llegada_en ? badge('Esperando', 'atencion') : badge(etiqueta(t.estado));
         return `<tr><td>${esc(String(t.hora_inicio).slice(0, 5))}</td><td>${linkPac(t.paciente_id, t.nombre, t.apellido)}</td><td>${esc(t.odontologo_nombre || '-')}${t.sillon_nombre ? `<br><span class="dova-nota">${esc(t.sillon_nombre)}</span>` : ''}</td><td>${estado}</td>
           <td>${t.minutos_esperando != null ? badge(`${t.minutos_esperando} min`, t.minutos_esperando > 20 ? 'critica' : 'atencion') : t.minutos_espera != null ? `${t.minutos_espera} min` : '-'}</td><td>${t.minutos_atencion != null ? `${t.minutos_atencion} min` : '-'}</td>
-          <td class="dova-ext-acciones">${puedeMover && !['atendido', 'no_asistio'].includes(t.estado) ? `${!t.llegada_en ? `<button class="dova-btn-link" data-paso="llegada" data-t="${t.id}">Llegó</button>` : ''}${t.llegada_en && !t.en_sillon_en ? `<button class="dova-btn-link" data-paso="sillon" data-t="${t.id}">Pasa al sillón</button>` : ''}${t.en_sillon_en && !t.finalizado_en ? `<button class="dova-btn-link" data-paso="finalizado" data-t="${t.id}">Terminó</button>` : ''}` : ''}</td></tr>`;
+          <td class="dova-ext-acciones">${puedeMover && !['atendido', 'no_asistio'].includes(t.estado) ? `${!t.llegada_en ? `<button class="dova-btn-link" data-paso="llegada" data-t="${t.id}">Llegó</button>` : ''}${t.llegada_en && !t.en_sillon_en ? `<button class="dova-btn-link" data-paso="sillon" data-t="${t.id}">Pasó al sillón</button>` : ''}${t.en_sillon_en && !t.finalizado_en ? `<button class="dova-btn-link" data-paso="finalizado" data-t="${t.id}">Terminó</button>` : ''}` : ''}</td></tr>`;
       }).join('') || '<tr><td colspan="7">No hay turnos hoy.</td></tr>'}</tbody></table></div>`;
     const mover = async (turnoId, paso, body = {}) => { await DOVA.post(`/operaciones/flujo/${turnoId}/${paso}`, body); subSala(c); };
     c.querySelectorAll('[data-paso]').forEach((b) => b.addEventListener('click', async () => {
       if (b.dataset.paso === 'sillon' && sillones.length) {
         X.modalForm('¿A qué sillón pasa?', [{ k: 'sillonId', label: 'Sillón', tipo: 'select', opciones: sillones.map((x) => [x.id, x.nombre]) }], {},
-          (d) => mover(b.dataset.t, 'sillon', d.sillonId ? { sillonId: Number(d.sillonId) } : {}), { textoBoton: 'Pasa al sillón' });
+          (d) => mover(b.dataset.t, 'sillon', d.sillonId ? { sillonId: Number(d.sillonId) } : {}), { textoBoton: 'Pasó al sillón' });
         return;
       }
       try { await mover(b.dataset.t, b.dataset.paso); } catch (e) { X.toast(e.message, 'error'); }

@@ -11,7 +11,8 @@ const DovaTurnos = (() => {
   // Métodos de pago configurados en Facturación → Configuración (si no se pueden leer, los básicos).
   const METODOS = [['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['transferencia', 'Transferencia'], ['qr', 'QR']];
   async function opcionesMetodos() {
-    try { const lista = await DovaFacturacion.metodos(); return lista.filter((m) => m.activo !== false).map((m) => [m.codigo, m.nombre]); } catch (_e) { return METODOS; }
+    try { const lista = await DovaFacturacion.metodos(); const act = lista.filter((m) => m.activo !== false); const conTipo = act.some((m) => /^tarjeta_/.test(m.codigo)); // «Tarjeta» a secas sobra si ya están débito y crédito
+      return act.filter((m) => !(conTipo && m.codigo === 'tarjeta')).map((m) => [m.codigo, m.nombre]); } catch (_e) { return METODOS; }
   }
   // "09:30:00" → "09:30"
   const hora5 = (hora) => String(hora || '').slice(0, 5);

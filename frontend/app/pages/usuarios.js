@@ -78,17 +78,17 @@ const DovaUsuarios = (() => {
         <button type="button" class="dova-btn-secundario" id="${prefix}-desmarcar-todos">Desmarcar todos</button>
       </div>
       <div id="${prefix}-permisos-grupos">
-        ${Object.keys(grupos).sort().map((modulo) => `
+        ${Object.keys(grupos).sort((a, b) => DovaExt.etiqueta(a).localeCompare(DovaExt.etiqueta(b), 'es')).map((modulo) => `
           <div class="dova-permiso-modulo" data-modulo-grupo="${esc(modulo)}">
             <div class="dova-permiso-modulo-header">
-              <strong>${esc(modulo)}</strong>
+              <strong>${esc(DovaExt.etiqueta(modulo))}</strong>
               <button type="button" class="dova-btn-link" data-marcar-modulo="${esc(modulo)}">todos</button>
               · <button type="button" class="dova-btn-link" data-desmarcar-modulo="${esc(modulo)}">ninguno</button>
             </div>
             ${grupos[modulo].map((p) => `
-              <label class="dova-permiso-item" data-permiso-label="${esc(p.codigo)} ${esc(p.descripcion)}">
+              <label class="dova-permiso-item" title="${esc(p.codigo)}" data-permiso-label="${esc(p.codigo)} ${esc(p.descripcion)}">
                 <input type="checkbox" class="${prefix}-check-permiso" value="${esc(p.codigo)}" data-modulo="${esc(modulo)}" ${codigosActivos.includes(p.codigo) ? 'checked' : ''} />
-                ${esc(p.descripcion)} <span class="dova-nota">(${esc(p.codigo)})</span>
+                ${esc(p.descripcion)}
               </label>
             `).join('')}
           </div>
