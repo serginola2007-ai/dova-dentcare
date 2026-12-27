@@ -45,7 +45,7 @@ const DovaInicio = (() => {
     const hoyIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora);
     const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Asuncion', hour: '2-digit', minute: '2-digit', hour12: false }).format(ahora);
     let lista;
-    try { lista = await DOVA.get(`/agenda?desde=${hoyIso}&hasta=${hoyIso}`); } catch (_e) { box.innerHTML = '<p class="dova-nota">No se pudo cargar la agenda de hoy.</p>'; return; }
+    try { lista = await DOVA.get(`/agenda?desde=${hoyIso}&hasta=${hoyIso}&conSaldo=1`); } catch (_e) { box.innerHTML = '<p class="dova-nota">No se pudo cargar la agenda de hoy.</p>'; return; }
     const turnos = (Array.isArray(lista) ? lista : (lista.items || [])).filter((t) => !['cancelado', 'reprogramado'].includes(t.estado));
     if (!turnos.length) { box.innerHTML = '<p class="dova-nota">No hay turnos para hoy.</p>'; return; }
     const proximo = turnos.find((t) => String(t.hora_inicio).slice(0, 5) >= hhmm && !['atendido', 'finalizado', 'no_asistio'].includes(t.estado));
@@ -66,16 +66,40 @@ const DovaInicio = (() => {
           </div>
         </div></div>` : '';
     const rotulo = '<p class="dova-ios-grupo dova-solo-movil">Turnos de hoy</p>';
+    // Lo que sigue con cada paciente, sin salir de Inicio: llegó → pasó al sillón → terminó → cobrar.
+    const edita = DOVA.tienePermiso('agenda.edit');
+    const paso = (t) => {
+      if (['reservado', 'confirmado'].includes(t.estado)) {
+        if (!edita) return null;
+        return t.en_sillon_en ? ['finalizado', 'Terminó', 'Turno terminado'] : t.llegada_en ? ['sillon', 'Pasó al sillón', 'Paciente en consulta'] : ['llegada', 'Llegó', 'Paciente en sala de espera'];
+      }
+      return t.estado === 'atendido' && t.paciente_debe > 0 && DOVA.tienePermiso('pagos.create') ? ['cobrar', 'Cobrar', ''] : null;
+    };
+    const hora = (x) => new Date(x).toLocaleTimeString('es-PY', { timeZone: 'America/Asuncion', hour: '2-digit', minute: '2-digit', hour12: false });
+    const estadoHoy = (t) => {
+      if (['reservado', 'confirmado'].includes(t.estado) && t.en_sillon_en) return `En consulta desde ${hora(t.en_sillon_en)}`;
+      if (['reservado', 'confirmado'].includes(t.estado) && t.llegada_en) return `En espera desde ${hora(t.llegada_en)}`;
+      if (t.estado === 'atendido' && t.paciente_debe > 0) return `Debe ${DovaAyudantes.fmtGs(t.paciente_debe)}`;
+      return t === proximo ? 'Próximo' : ESTADO_TURNO[t.estado] || t.estado || '';
+    };
     box.innerHTML = `${tarjeta}${rotulo}<ul class="dova-hoy-lista">${turnos.slice(0, MAX).map((t) => {
       const pasado = String(t.hora_inicio).slice(0, 5) < hhmm || ['atendido', 'finalizado', 'no_asistio'].includes(t.estado);
-      return `<li><button type="button" class="dova-hoy-fila${t === proximo ? ' proximo' : ''}${pasado ? ' pasado' : ''}" data-hoy-paciente="${esc(t.paciente_id)}">
+      const sig = paso(t);
+      return `<li${sig ? ' class="con-paso"' : ''}><button type="button" class="dova-hoy-fila${t === proximo ? ' proximo' : ''}${pasado ? ' pasado' : ''}" data-hoy-paciente="${esc(t.paciente_id)}">
         <span class="dova-hoy-hora">${esc(String(t.hora_inicio).slice(0, 5))}</span>
         <span class="dova-hoy-quien"><strong>${esc(t.paciente_nombre)} ${esc(t.paciente_apellido)}</strong><span class="dova-nota">${esc(t.odontologo_nombre || '')}${t.motivo ? ` · ${esc(t.motivo)}` : ''}</span></span>
-        <span class="dova-hoy-estado">${t === proximo ? 'Próximo' : esc(ESTADO_TURNO[t.estado] || t.estado || '')}</span></button></li>`;
+        <span class="dova-hoy-estado">${esc(estadoHoy(t))}</span></button>${sig ? `<button type="button" class="dova-btn-secundario dova-hoy-paso" data-hoy-paso="${sig[0]}" data-t="${esc(t.id)}" aria-label="${esc(sig[1])}: ${esc(t.paciente_nombre)} ${esc(t.paciente_apellido)}">${sig[1]}</button>` : ''}</li>`;
     }).join('')}</ul>
     <button type="button" class="dova-btn-link" data-hoy-agenda>${turnos.length > MAX ? `Ver los ${turnos.length} en la agenda` : 'Abrir la agenda'}</button>`;
     box.querySelectorAll('[data-hoy-paciente]').forEach((b) => b.addEventListener('click', () => irA('paciente', b.dataset.hoyPaciente)));
     box.querySelector('[data-hoy-agenda]').addEventListener('click', () => irA('agenda'));
+    box.querySelectorAll('[data-hoy-paso]').forEach((b) => b.addEventListener('click', async () => {
+      const t = turnos.find((x) => String(x.id) === b.dataset.t); const sig = paso(t); const recargar = () => cargarHoy(root, irA);
+      if (sig[0] === 'cobrar') { DovaFichaOperativa.modalCobro(t.paciente_id, { alGuardar: recargar }); return; }
+      b.disabled = true;
+      try { await DOVA.post(`/operaciones/flujo/${t.id}/${sig[0]}`, {}); DovaAyudantes.toast(sig[2], 'ok'); recargar(); } catch (e) { DovaAyudantes.toast(e.message, 'error'); b.disabled = false; }
+    }));
+    if (window.DovaExt) DovaExt.vivo(box, ['turnos', 'pagos'], () => cargarHoy(root, irA));
     const bf = box.querySelector('[data-hoy-ficha]'); if (bf) bf.addEventListener('click', () => irA('paciente', proximo.paciente_id));
     const bl = box.querySelector('[data-hoy-llego]');
     if (bl) bl.addEventListener('click', async () => {

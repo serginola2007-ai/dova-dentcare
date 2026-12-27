@@ -566,7 +566,7 @@ const DovaApp = (() => {
       elLogout.addEventListener('click', async () => {
         // Pregunta antes de salir (un toque sin querer no corta la sesión).
         const seguro = window.DovaTurnos
-          ? await DovaTurnos.confirmar('Cerrar sesión', '¿Estás seguro de que querés cerrar la sesión?', 'Cerrar')
+          ? await DovaTurnos.confirmar('Cerrar sesión', `${window.DovaVentanas && await DovaVentanas.haySinGuardar() ? '<strong>Hay una ventana con texto sin guardar: si salís, se pierde.</strong> ' : ''}¿Estás seguro de que querés cerrar la sesión?`, 'Cerrar')
           : true;
         if (!seguro) return;
         if (window.DovaVivo) DovaVivo.detener();

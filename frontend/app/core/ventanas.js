@@ -113,6 +113,17 @@ const DovaVentanas = (() => {
     v.max = nuevo || null;
     ubicar(v); enfocar(v); guardar();
   }
+  // ¿Quedó algo escrito sin guardar en esta ventana? (la consulta lo informa con DovaSinGuardar, que antes intenta guardar)
+  async function sinGuardar(v) {
+    try { const f = v.iframe.contentWindow.DovaSinGuardar; return f ? await f() : false; } catch (_e) { return false; }
+  }
+  async function pedirCierre(v) {
+    if (v.cerrando) return;
+    v.cerrando = true;
+    const falta = await sinGuardar(v); v.cerrando = false;
+    if (falta && window.DovaTurnos && !(await DovaTurnos.confirmar('Hay texto sin guardar', 'Lo último que escribiste en esta ventana todavía no está guardado. Si la cerrás ahora, se pierde.', 'Cerrar igual'))) return;
+    cerrar(v);
+  }
   function cerrar(v) {
     const i = ventanas.indexOf(v);
     if (i < 0) return;
@@ -254,7 +265,7 @@ const DovaVentanas = (() => {
     v.iframe.addEventListener('load', () => conectarContenido(v));
     v.iframe.src = src(ruta, params, sub);
     v.el.querySelector('[data-minimizar]').addEventListener('click', () => minimizar(v));
-    v.el.querySelector('[data-cerrar]').addEventListener('click', () => cerrar(v));
+    v.el.querySelector('[data-cerrar]').addEventListener('click', () => pedirCierre(v));
     v.el.querySelector('[data-maximizar]').addEventListener('click', () => maximizar(v));
     v.el.querySelector('.dova-ventana-barra').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) maximizar(v); });
     v.el.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
@@ -357,7 +368,7 @@ const DovaVentanas = (() => {
     if (ref) ref.parentNode.insertBefore(barra, ref); else document.body.appendChild(barra);
     barra.addEventListener('click', (e) => {
       const c = e.target.closest('[data-tarea-cerrar]');
-      if (c) { const v = ventanas.find((x) => x.id === c.dataset.tareaCerrar); if (v) cerrar(v); return; }
+      if (c) { const v = ventanas.find((x) => x.id === c.dataset.tareaCerrar); if (v) pedirCierre(v); return; }
       if (e.target.closest('[data-escritorio]')) { mostrarEscritorio(); return; }
       const b = e.target.closest('[data-tarea]');
       if (!b) return;
@@ -428,7 +439,7 @@ const DovaVentanas = (() => {
     window.addEventListener('pagehide', () => { if (!antes) return; document.querySelectorAll('.dova-modal-overlay').forEach((m) => m.remove()); revisar(); });
   })();
 
-  return { iniciar, abrir, desplazarA, alNavegar, cerrarDesde, mostrarEscritorio, aplicarTema, abiertas: () => ventanas.map((v) => ({ id: v.id, ruta: v.ruta, params: v.params, titulo: v.titulo, min: v.min })) };
+  return { haySinGuardar: async () => { for (const v of ventanas) if (await sinGuardar(v)) return true; return false; }, iniciar, abrir, desplazarA, alNavegar, cerrarDesde, mostrarEscritorio, aplicarTema, abiertas: () => ventanas.map((v) => ({ id: v.id, ruta: v.ruta, params: v.params, titulo: v.titulo, min: v.min })) };
 
 })();
 window.DovaVentanas = DovaVentanas;

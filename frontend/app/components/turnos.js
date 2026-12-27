@@ -30,32 +30,78 @@ const DovaTurnos = (() => {
       <p class="dova-ext-ayuda" data-pac-elegido></p>
     </div>`;
   }
-  function activarBuscadorPaciente(scope, alElegir) {
+  /* conAlta: si la persona no está cargada, se la carga ahí mismo (nombre, apellido y teléfono)
+     sin perder lo que ya se completó en el resto del formulario. */
+  function activarBuscadorPaciente(scope, alElegir, { conAlta = false } = {}) {
     const inp = scope.querySelector('[data-buscar-pac]');
     if (!inp) return;
     const res = scope.querySelector('[data-pac-res]');
     const hid = scope.querySelector('[data-pac-id]');
     const eleg = scope.querySelector('[data-pac-elegido]');
-    let t = null;
+    const alta = conAlta && puede('pacientes.create');
+    let t = null; let pedido = 0;
+    const elegir = (id, nombre, texto = '✓ Paciente seleccionado') => {
+      hid.value = id; inp.value = nombre; res.innerHTML = ''; eleg.textContent = texto;
+      if (alElegir) alElegir(Number(id));
+    };
     inp.addEventListener('input', () => {
-      clearTimeout(t);
+      clearTimeout(t); pedido += 1;
       hid.value = ''; eleg.textContent = '';
       const q = inp.value.trim();
       if (q.length < 2) { res.innerHTML = ''; return; }
       t = setTimeout(async () => {
+        const n = pedido;
         try {
           const r = await DOVA.get(`/pacientes?q=${encodeURIComponent(q)}&pageSize=8`);
+          if (n !== pedido) return; // ya se siguió escribiendo
           const lista = r.data || r.items || r;
-          res.innerHTML = lista.map((p) => `<button type="button" class="dova-op-res-item" data-id="${p.id}" data-nombre="${esc(`${p.nombre} ${p.apellido}`)}">${esc(p.nombre)} ${esc(p.apellido)} <span class="dova-nota">${p.ci ? 'CI ' + esc(p.ci) : ''} ${p.telefono ? '· ' + esc(p.telefono) : ''}</span></button>`).join('')
-            || '<p class="dova-vacio">Sin resultados.</p>';
-          res.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => {
-            hid.value = b.dataset.id; inp.value = b.dataset.nombre; res.innerHTML = '';
-            eleg.textContent = '✓ Paciente seleccionado';
-            if (alElegir) alElegir(Number(b.dataset.id));
-          }));
-        } catch (e) { res.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; }
+          res.innerHTML = (lista.map((p) => `<button type="button" class="dova-op-res-item" data-id="${p.id}" data-nombre="${esc(`${p.nombre} ${p.apellido}`)}">${esc(p.nombre)} ${esc(p.apellido)} <span class="dova-nota">${p.ci ? 'CI ' + esc(p.ci) : ''} ${p.telefono ? '· ' + esc(p.telefono) : ''}</span></button>`).join('')
+            || `<p class="dova-op-res-nada">No hay ningún paciente con «${esc(q)}».</p>`)
+            + (alta ? '<button type="button" class="dova-op-res-item dova-op-res-alta" data-alta>+ Cargar como paciente nuevo</button>' : '');
+          res.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => elegir(b.dataset.id, b.dataset.nombre)));
+          const ba = res.querySelector('[data-alta]'); if (ba) ba.addEventListener('click', () => altaEnElLugar(q));
+        } catch (e) { if (n === pedido) res.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; }
       }, 250);
     });
+    // Con el teclado: flecha abajo entra a la lista y Enter elige el primero (sin mandar el formulario).
+    inp.addEventListener('keydown', (e) => {
+      const items = [...res.querySelectorAll('.dova-op-res-item')];
+      if (e.key === 'Enter' && !hid.value) { e.preventDefault(); if (items.length) items[0].click(); }
+      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); items[0].focus(); }
+    });
+    res.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const items = [...res.querySelectorAll('.dova-op-res-item')]; const i = items.indexOf(document.activeElement); if (i < 0) return;
+      e.preventDefault(); const sig = items[i + (e.key === 'ArrowDown' ? 1 : -1)]; (sig || inp).focus();
+    });
+
+    function altaEnElLugar(q) {
+      const num = q.replace(/[^\d]/g, ''); const esNumero = !/[a-zñáéíóú]/i.test(q) && num.length >= 5; const esTel = esNumero && /^(0?9|595)/.test(num) && num.length >= 9;
+      const partes = esNumero ? [] : q.split(/\s+/); const corte = partes.length > 1 ? Math.floor(partes.length / 2) : 1;
+      const mayus = (l) => l.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      const campo = (id, label, v, extra = '') => `<div class="dova-ext-campo"><label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" autocomplete="off" ${extra}/></div>`;
+      res.innerHTML = `<div class="dova-op-alta" data-form-alta>
+        ${campo('alta-nombre', 'Nombre *', mayus(partes.slice(0, corte)), 'maxlength="100"')}${campo('alta-apellido', 'Apellido *', mayus(partes.slice(corte)), 'maxlength="100"')}
+        ${campo('alta-tel', 'Teléfono', esTel ? q : '', 'inputmode="tel" maxlength="30"')}${campo('alta-ci', 'Cédula', esNumero && !esTel ? q : '', 'maxlength="20"')}
+        <p class="dova-error-text" data-alta-error hidden></p>
+        <div class="dova-op-alta-pie"><button type="button" class="dova-btn-secundario" data-alta-no>Volver a buscar</button><button type="button" class="dova-btn-primary" data-alta-si>Cargar paciente</button></div></div>`;
+      const caja = res.querySelector('[data-form-alta]'); const v = (id) => caja.querySelector(`#${id}`).value.trim();
+      const guardar = async () => {
+        const err = caja.querySelector('[data-alta-error]'); err.hidden = true;
+        const falta = !v('alta-nombre') ? 'alta-nombre' : !v('alta-apellido') ? 'alta-apellido' : null;
+        if (falta) { err.textContent = falta === 'alta-nombre' ? 'Falta el nombre.' : 'Falta el apellido.'; err.hidden = false; caja.querySelector(`#${falta}`).focus(); return; }
+        const b = caja.querySelector('[data-alta-si]'); b.disabled = true;
+        try {
+          const p = await DOVA.post('/pacientes', { nombre: v('alta-nombre'), apellido: v('alta-apellido'), telefono: v('alta-tel') || undefined, ci: v('alta-ci') || undefined });
+          elegir(p.id, `${v('alta-nombre')} ${v('alta-apellido')}`, '✓ Paciente nuevo cargado. El resto de sus datos se completa en la ficha.');
+        } catch (ex) { err.textContent = ex.message || 'No se pudo cargar el paciente.'; err.hidden = false; b.disabled = false; }
+      };
+      if (window.DovaRapido) DovaRapido.parecidos(caja, { nombre: '#alta-nombre', apellido: '#alta-apellido', ci: '#alta-ci', tel: '#alta-tel' }, (id, p) => elegir(id, `${p.nombre} ${p.apellido || ''}`.trim()), 'Elegir');
+      caja.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); guardar(); } });
+      caja.querySelector('[data-alta-si]').addEventListener('click', guardar);
+      caja.querySelector('[data-alta-no]').addEventListener('click', () => { res.innerHTML = ''; inp.focus(); inp.select(); });
+      const primero = !v('alta-nombre') ? 'alta-nombre' : !v('alta-apellido') ? 'alta-apellido' : 'alta-tel'; caja.querySelector(`#${primero}`).focus();
+    }
   }
   function fijarPaciente(scope, id, nombre) {
     const inp = scope.querySelector('[data-buscar-pac]');
@@ -145,7 +191,7 @@ const DovaTurnos = (() => {
     }, { editando: !!turno, textoBoton: turno ? 'Guardar cambios' : 'Reservar turno', ancho: 'ancho' });
     if (!turno) {
       form.insertAdjacentHTML('afterbegin', campoPacienteHtml());
-      activarBuscadorPaciente(form);
+      activarBuscadorPaciente(form, null, { conAlta: true });
       if (fijo.pacienteId) fijarPaciente(form, fijo.pacienteId, fijo.pacienteNombre);
       if (fijo.tratamientoId) form.querySelector('[name="tratamientoId"]').value = String(fijo.tratamientoId);
       if (fijo.duracion) form.querySelector('[name="duracionMinutos"]').value = fijo.duracion;

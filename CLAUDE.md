@@ -440,3 +440,6 @@ Local: crear `backend/.env` a partir de `backend/.env.example` con un Postgres l
 - Buscar personas por nombre: siempre `utils/nombres.js` (`${nombreDe('p')} LIKE ALL($n::text[])` con `palabras(q)`). Un parámetro que queda sin usar en la consulta la hace fallar: agregarlo solo donde se usa.
 - Cantidades: `cant(n, 'turno(s) pendiente(s)')` (`DovaAyudantes.cant` y `utils/texto.js`), nunca «turno(s)» a la vista.
 - Ficha: lo de todos los días en el encabezado; lo que casi no se usa, en `<details class="dova-mas">`. `GET /pacientes?resumen=1` y `/pacientes/:id?resumen=1` agregan visitas y saldo según permisos (`tests/pacientes-lista.test.js`).
+- Buscador de paciente en un formulario: `DovaTurnos.activarBuscadorPaciente(form, alElegir, { conAlta: true })` deja cargar a la persona ahí mismo; sin `conAlta` donde no corresponde crear fichas (privacidad, conciliación).
+- Una ventana con texto que se puede perder define `window.DovaSinGuardar` (async, `true` = falta guardar; mira `form.isConnected`): la X y «Salir» preguntan. Lo que se guarda solo reintenta si `!e.status || e.status >= 500`.
+- Un turno tiene un solo borrador de historia por profesional (`historia.service.crear`). `GET /agenda?conSaldo=1` agrega `paciente_debe` (lo vencido) a los atendidos.

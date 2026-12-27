@@ -11,7 +11,7 @@ async function listarPorPieza(clinicaId, pacienteId, pieza) {
   return repo.listarPorPieza(clinicaId, pacienteId, pieza);
 }
 
-const { query } = require('../../config/db');
+const { query, conCandado } = require('../../config/db');
 
 // Normaliza y valida lo que llega del formulario de consulta.
 function limpiar(d) {
@@ -48,6 +48,18 @@ async function crear(clinicaId, datosIn, usuario) {
   if (!paciente) throw new ApiError(404, 'Paciente no encontrado en esta clínica');
   await verificarVinculos(clinicaId, paciente.id, datos);
   if (!datos.odontologoId && usuario.odontologoId) datos.odontologoId = usuario.odontologoId;
+  // Un turno tiene un solo borrador por profesional: si la respuesta del primer guardado se perdió
+  // (internet inestable), el siguiente sigue escribiendo en el mismo en lugar de abrir otro.
+  if (datos.turnoId) {
+    return conCandado(`historia:turno:${Number(datos.turnoId)}`, async () => {
+      const b = await query('SELECT id FROM historia_clinica WHERE clinica_id=$1 AND turno_id=$2 AND creado_por=$3 AND firmada=false ORDER BY id DESC LIMIT 1', [clinicaId, Number(datos.turnoId), usuario.id]);
+      if (b.rowCount) return actualizarBorrador(clinicaId, b.rows[0].id, datosIn, usuario);
+      return guardarNueva(clinicaId, datos, usuario);
+    });
+  }
+  return guardarNueva(clinicaId, datos, usuario);
+}
+async function guardarNueva(clinicaId, datos, usuario) {
   const entrada = await repo.crear(clinicaId, datos, usuario.id);
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,

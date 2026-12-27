@@ -8,7 +8,7 @@ const presupuestosRepo = require('../presupuestos/presupuestos.repository');
 const pagosRepo = require('../pagos/pagos.repository');
 const odontologosRepo = require('../odontologos/odontologos.repository');
 
-const { conCandado } = require('../../config/db');
+const { conCandado, query } = require('../../config/db');
 const { str } = require('../../utils/texto');
 const sede = require('../../utils/sede');
 
@@ -57,7 +57,6 @@ async function verificarBloqueo(clinicaId, d) {
   // Sillón: debe ser de esta clínica y no puede estar ocupado por otro turno.
   if (d.sillonId) {
     const { verificarReferencia } = require('../../utils/recurso');
-    const { query } = require('../../config/db');
     await verificarReferencia(clinicaId, 'sillones', Number(d.sillonId), 'sillonId');
     const ocupado = await query(
       `SELECT 1 FROM turnos WHERE clinica_id=$1 AND sillon_id=$2 AND fecha=$3 AND estado NOT IN ('cancelado','reprogramado','no_asistio')
@@ -181,7 +180,6 @@ async function actualizar(clinicaId, id, datos, usuario) {
 
   // Flujo del paciente + seguimiento automático al cambiar el estado.
   if (datos.estado && datos.estado !== actual.estado) {
-    const { query } = require('../../config/db');
     if (datos.estado === 'confirmado') {
       await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=COALESCE(confirmado_en, now()) WHERE id=$1 AND clinica_id=$2", [id, clinicaId]);
     }
@@ -209,6 +207,7 @@ async function actualizar(clinicaId, id, datos, usuario) {
     }
     // Si un turno atendido vuelve a otro estado (se marcó por error), se anula su cargo y los insumos vuelven al stock.
     if (actual.estado === 'atendido' && datos.estado !== 'atendido') {
+      await query('UPDATE turnos SET finalizado_en=NULL WHERE id=$1 AND clinica_id=$2', [Number(id), clinicaId]);
       const anulado = await cargos.anularAtencion(clinicaId, Number(id), usuario);
       if (turno && typeof turno === 'object') turno.cargoAnulado = anulado;
       await require('../inventario/kits.service').revertirTurno(clinicaId, Number(id), usuario);
@@ -281,4 +280,13 @@ async function contextoClinico(clinicaId, id, permisos) {
   };
 }
 
-module.exports = { listar, obtener, crear, actualizar, cambiarEstado, contextoClinico, ESTADOS_VALIDOS };
+// Lo que ya venció de cada paciente atendido (las cuotas que todavía no vencen no se le cobran hoy).
+async function sumarSaldos(clinicaId, lista) {
+  const ids = [...new Set(lista.filter((t) => t.estado === 'atendido').map((t) => t.paciente_id))];
+  if (!ids.length) return;
+  const { filas } = await require('../finanzas-ext/cuentas.service').reporteAntiguedad(clinicaId, ids);
+  const debe = new Map(filas.map((x) => [x.paciente.id, x.vencido]));
+  lista.forEach((t) => { if (t.estado === 'atendido') t.paciente_debe = debe.get(t.paciente_id) || 0; });
+}
+
+module.exports = { sumarSaldos, listar, obtener, crear, actualizar, cambiarEstado, contextoClinico, ESTADOS_VALIDOS };

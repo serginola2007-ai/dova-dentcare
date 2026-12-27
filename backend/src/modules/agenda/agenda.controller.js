@@ -3,7 +3,10 @@ const service = require('./agenda.service');
 async function listar(req, res, next) {
   try {
     const { desde, hasta, odontologoId, estado } = req.query;
-    res.json(await service.listar(req.clinicaId, { desde, hasta, odontologoId, estado, pacienteId: req.query.pacienteId }));
+    const lista = await service.listar(req.clinicaId, { desde, hasta, odontologoId, estado, pacienteId: req.query.pacienteId });
+    // Inicio: cuánto debe cada uno de los que ya se atendieron, para cobrarle antes de que se vaya.
+    if (req.query.conSaldo === '1' && req.usuario.permisos.includes('pagos.view')) await service.sumarSaldos(req.clinicaId, lista);
+    res.json(lista);
   } catch (err) { next(err); }
 }
 

@@ -317,6 +317,7 @@ const DovaAgenda = (() => {
       <div class="dova-modal-actions dova-cal-acciones">
         <button class="dova-btn-secundario" data-d="ficha">Ver ficha</button>
         ${waTurno(t) ? `<a class="dova-btn-secundario" href="${esc(waTurno(t))}" target="_blank" rel="noopener" title="Abre WhatsApp con un mensaje para confirmar el turno">WhatsApp</a>` : ''}
+        ${t.estado === 'atendido' && puede('pagos.create') ? '<button class="dova-btn-secundario" data-d="cobrar">Cobrar</button>' : ''}
         ${puede('agenda.create') && ['atendido', 'no_asistio', 'cancelado'].includes(t.estado) ? '<button class="dova-btn-secundario" data-d="proximo">Dar otro turno</button>' : ''}
         ${puede('agenda.edit') && ['reservado', 'confirmado'].includes(t.estado) && !t.llegada_en && String(t.fecha).slice(0, 10) === hoy() ? '<button class="dova-btn-secundario" data-d="llego">Llegó (en espera)</button>' : ''}
         ${DOVA.tienePermiso('historia_clinica.edit') && !['cancelado', 'no_asistio'].includes(t.estado) ? '<button class="dova-btn-primary" data-d="consulta">Iniciar consulta</button>' : ''}
@@ -339,6 +340,7 @@ const DovaAgenda = (() => {
       if (a === 'consulta') return navegar('consulta', `${t.paciente_id}/t${t.id}`);
       if (a === 'reprogramar') return modalTurno({ turno: t, alGuardar: alTerminar });
       if (a === 'proximo') return modalTurno({ fijo: { pacienteId: t.paciente_id, pacienteNombre: `${t.paciente_nombre || ''} ${t.paciente_apellido || ''}`.trim(), odontologoId: t.odontologo_id }, alGuardar: alTerminar });
+      if (a === 'cobrar') return DovaFichaOperativa.modalCobro(t.paciente_id, { alGuardar: alTerminar });
       if (a === 'llego') return DOVA.post(`/operaciones/flujo/${t.id}/llegada`, {}).then(() => { toast('Paciente en sala de espera', 'ok'); alTerminar(); }).catch((e) => toast(e.message, 'error'));
       return cambiarEstadoTurno(t, a, alTerminar);
     }));
@@ -439,7 +441,7 @@ const DovaAgenda = (() => {
         toast('Agregado a la lista de espera', 'ok'); recargar();
       }, { ancho: 'ancho' });
       form.insertAdjacentHTML('afterbegin', campoPacienteHtml());
-      activarBuscadorPaciente(form);
+      activarBuscadorPaciente(form, null, { conAlta: true });
     });
     const mo = c.querySelector('[data-mas-ofertas]');
     if (mo) mo.addEventListener('click', () => { c.querySelectorAll('.dova-oferta[hidden]').forEach((x) => { x.hidden = false; }); mo.remove(); });

@@ -1031,3 +1031,22 @@ a.dova-btn-link[download] { text-decoration: underline; }
 .dova-ficha-visitas { margin-bottom: 12px; }
 .dova-ficha-faltas { color: var(--rust); }
 @media (max-width: 768px) { .dova-mas > summary { justify-content: center; width: 100%; box-sizing: border-box; } .dova-mas-lista { left: 0; } .dova-mas-lista button { padding: 13px 14px; font-size: 15px; } }
+
+/* Cargar un paciente sin salir del turno. */
+.dova-op-res-nada { margin: 0; padding: 10px; font-size: 13px; color: var(--ink-soft); }
+.dova-op-res-alta { color: var(--terracotta-dark, var(--terracotta)); font-weight: 600; }
+.dova-op-resultados:has(.dova-op-alta) { max-height: none; overflow: visible; }
+.dova-op-alta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 14px; }
+.dova-op-alta > :is(.dova-parecidos, .dova-error-text, .dova-op-alta-pie) { grid-column: 1 / -1; margin: 0; }
+.dova-op-alta .dova-ext-campo { margin: 0; min-width: 0; } .dova-op-alta input { width: 100%; box-sizing: border-box; }
+.dova-op-alta-pie { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 640px) { .dova-op-alta { grid-template-columns: 1fr; } .dova-op-alta-pie > * { flex: 1; } }
+.dova-sug-cab select { margin: 0 !important; }
+
+/* Turnos de hoy: el próximo paso de cada paciente al costado. */
+.dova-hoy-lista > li.con-paso { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.dova-hoy-paso { min-height: 28px !important; padding: 3px 12px !important; font-size: 12px !important; white-space: nowrap; margin: 0 2px 0 0; }
+@media (max-width: 768px) { .dova-hoy-lista > li.con-paso { gap: 0; box-shadow: inset 0 -.5px 0 var(--ios-linea); } .dova-hoy-paso { min-height: 34px !important; margin-right: 14px; border-radius: 17px !important; } }
+
+/* Sin conexión durante la consulta: el aviso se ve aunque se esté escribiendo abajo. */
+.dova-cli-guardado.error { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 8px; background: var(--white); border: 1px solid var(--rust); box-shadow: 0 6px 18px rgba(0,0,0,.18); text-align: center; }

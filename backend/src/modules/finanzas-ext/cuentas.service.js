@@ -131,11 +131,11 @@ async function cuentaCorriente(clinicaId, pacienteId) {
 
 // Antigüedad de deuda de toda la clínica (lista de cobranza). Primero la base dice quién debe
 // (un saldo por paciente) y después se traen de una vez los movimientos solo de esos.
-async function reporteAntiguedad(clinicaId) {
+async function reporteAntiguedad(clinicaId, soloEstos = null) {
   const pacs = await query(
     `WITH s AS (SELECT paciente_id FROM dova_cuenta WHERE clinica_id=$1 GROUP BY paciente_id HAVING sum(debe-haber) > 0)
-     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 AND ($2::int[] IS NULL OR dova_sede_paciente(p.id) = ANY($2)) ORDER BY p.id`,
-    [clinicaId, require('../../utils/sede').filtro()]);
+     SELECT p.id, p.nombre, p.apellido, p.telefono, p.whatsapp FROM pacientes p JOIN s ON s.paciente_id=p.id WHERE p.clinica_id=$1 AND ($2::int[] IS NULL OR dova_sede_paciente(p.id) = ANY($2)) AND ($3::int[] IS NULL OR p.id = ANY($3)) ORDER BY p.id`,
+    [clinicaId, soloEstos ? null : require('../../utils/sede').filtro(), soloEstos]);
   const ids = pacs.rows.map((p) => p.id);
   const [pres, pagos, ajustes, planes] = ids.length ? await Promise.all([
     query("SELECT id, paciente_id, fecha, total FROM presupuestos WHERE clinica_id=$1 AND estado='aceptado' AND paciente_id = ANY($2::int[])", [clinicaId, ids]),

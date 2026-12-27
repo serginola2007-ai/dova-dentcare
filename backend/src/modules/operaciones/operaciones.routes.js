@@ -75,7 +75,8 @@ x.post('/flujo/:turnoId/:paso', requirePermiso('agenda.edit', 'historia_clinica.
   if (!t.rowCount) throw new ApiError(404, 'Turno no encontrado');
   if (['cancelado', 'no_asistio'].includes(t.rows[0].estado)) throw new ApiError(409, `El turno está ${t.rows[0].estado}`);
   const sillon = req.body && req.body.sillonId ? Number(req.body.sillonId) : null;
-  const guardar = () => query(`UPDATE turnos SET ${col}=now()${sillon ? ', sillon_id=$3' : ''}, actualizado_en=now() WHERE id=$1 AND clinica_id=$2`, sillon ? [t.rows[0].id, req.clinicaId, sillon] : [t.rows[0].id, req.clinicaId]);
+  // La llegada se anota una sola vez: si otra persona vuelve a tocar «Llegó», la espera no arranca de nuevo.
+  const guardar = () => query(`UPDATE turnos SET ${col}=${col === 'llegada_en' ? 'COALESCE(llegada_en, now())' : 'now()'}${sillon ? ', sillon_id=$3' : ''}, actualizado_en=now() WHERE id=$1 AND clinica_id=$2`, sillon ? [t.rows[0].id, req.clinicaId, sillon] : [t.rows[0].id, req.clinicaId]);
   if (sillon && sillon !== t.rows[0].sillon_id) {
     // Pasar al sillón: el sillón tiene que ser de la clínica y estar libre en
     // el horario del turno (mismo candado que usa la agenda al reservar).

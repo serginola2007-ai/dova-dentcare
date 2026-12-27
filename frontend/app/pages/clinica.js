@@ -177,13 +177,13 @@ const DovaClinica = (() => {
       }).catch(() => {});
     }
     const salir = () => (ctx.turno ? navegar('agenda') : navegar('paciente', pid));
-    root.querySelector('[data-salir]').addEventListener('click', async () => { await guardarYa(); salir(); });
-    root.querySelector('[data-ficha]').addEventListener('click', async () => { await guardarYa(); navegar('paciente', pid); });
+    root.querySelector('[data-salir]').addEventListener('click', async () => { if (await puedeSalir()) salir(); });
+    root.querySelector('[data-ficha]').addEventListener('click', async () => { if (await puedeSalir()) navegar('paciente', pid); });
 
     // ---------- autoguardado del borrador ----------
     const form = root.querySelector('[data-form]');
     const estado = root.querySelector('[data-guardado]');
-    let sucio = false; let timer = null; let guardando = null;
+    let sucio = false; let timer = null; let guardando = null; let espera = 4000;
     const datosForm = () => (form ? Object.fromEntries(CAMPOS.map(([k]) => [k, form.elements[k].value.trim()])) : {});
     const vacio = (d) => Object.values(d).every((v) => !v);
     async function guardar() {
@@ -194,12 +194,29 @@ const DovaClinica = (() => {
       try {
         if (!hc) hc = await DOVA.post('/historia-clinica', { pacienteId: pid, turnoId: ctx.turno ? ctx.turno.id : undefined, ...d, piezas: d.piezas || undefined });
         else hc = await DOVA.put(`/historia-clinica/${hc.id}`, { ...d, piezas: d.piezas || null });
+        espera = 4000;
         estado.textContent = `Guardado ${new Date().toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
       } catch (e) {
-        sucio = true; estado.textContent = `No se pudo guardar: ${e.message}`; estado.className = 'dova-cli-guardado error';
+        sucio = true; estado.className = 'dova-cli-guardado error';
+        // Sin internet (o el servidor no contesta): lo escrito queda en pantalla y se vuelve a intentar solo.
+        if (!e.status || e.status >= 500) {
+          estado.textContent = 'Sin conexión: lo que escribiste sigue acá y se guarda solo cuando vuelva.';
+          clearTimeout(timer); timer = setTimeout(guardarYa, espera); espera = Math.min(espera * 2, 30000);
+        } else estado.textContent = `No se pudo guardar: ${e.message}`;
       }
     }
     async function guardarYa() { clearTimeout(timer); if (guardando) await guardando; guardando = guardar(); await guardando; guardando = null; }
+    // Antes de salir: guarda y, si no se pudo, pregunta en lugar de perder lo escrito.
+    async function puedeSalir() {
+      await guardarYa();
+      return !sucio || !form || !form.isConnected || DovaTurnos.confirmar('Hay texto sin guardar', 'No se pudo guardar lo último que escribiste. Si salís ahora, se pierde.', 'Salir igual');
+    }
+    if (form) {
+      const alVolver = () => { if (!form.isConnected) window.removeEventListener('online', alVolver); else if (sucio) guardarYa(); };
+      window.addEventListener('online', alVolver);
+      // Lo consulta la página principal al cerrar esta ventana con la X.
+      window.DovaSinGuardar = async () => { if (!form.isConnected) return false; await guardarYa(); return sucio; };
+    }
     if (form) {
       if (hc) { CAMPOS.forEach(([k]) => { form.elements[k].value = valorHC(hc, k); }); estado.textContent = 'Borrador recuperado'; }
       else if (ctx.turno && (ctx.turno.tratamiento || ctx.turno.motivo)) form.elements.motivoConsulta.value = ctx.turno.motivo || ctx.turno.tratamiento;
@@ -231,7 +248,7 @@ const DovaClinica = (() => {
       for (const [k, v] of Object.entries(d)) { const e = form.elements[k]; e.value = !e.value.trim() ? v : k === 'piezas' ? [...new Set(`${e.value} ${v}`.split(/[\s,;]+/).filter(Boolean))].join(', ') : `${e.value.trim()}${e.tagName === 'TEXTAREA' ? '\n' : '. '}${v}`; }
       sucio = true; return guardarYa();
     } }));
-    function avisoSalida(e) { if (sucio && root.isConnected) { e.preventDefault(); e.returnValue = ''; } }
+    function avisoSalida(e) { if (sucio && form.isConnected) { e.preventDefault(); e.returnValue = ''; } }
 
     // ---------- finalizar ----------
     const btnFin = root.querySelector('[data-finalizar]');
@@ -269,7 +286,7 @@ const DovaClinica = (() => {
 
     function ofrecerSiguiente() {
       const acc = [
-        puede('agenda.create') ? '<button class="dova-btn-primary" data-sig="proxima">Programar próxima cita</button>' : '',
+        puede('agenda.create') ? '<button class="dova-btn-primary" data-sig="proxima">Dar el próximo turno</button>' : '',
         puede('pagos.create') ? '<button class="dova-btn-secundario" data-sig="pago">Registrar pago</button>' : '',
         puede('recetas.manage') ? '<button class="dova-btn-secundario" data-sig="receta">Hacer una receta</button>' : '',
         '<button class="dova-btn-secundario" data-sig="volver">Terminar</button>',
@@ -302,7 +319,7 @@ const DovaClinica = (() => {
         Vistas.initPanelConsulta(a, pid);
         if (a === 'odontograma') pn.insertAdjacentHTML('beforeend', '<p><button class="dova-btn-link" data-odo-completo>Abrir el odontograma completo de la ficha</button></p>');
         const oc = pn.querySelector('[data-odo-completo]');
-        if (oc) oc.addEventListener('click', async () => { await guardarYa(); navegar('paciente', pid); setTimeout(() => { const t = document.querySelector('#ficha-tabs [data-tab="odontograma"]'); if (t) t.click(); }, 400); });
+        if (oc) oc.addEventListener('click', async () => { if (!(await puedeSalir())) return; navegar('paciente', pid); setTimeout(() => { const t = document.querySelector('#ficha-tabs [data-tab="odontograma"]'); if (t) t.click(); }, 400); });
       } catch (e) { pn.innerHTML = `<p class="dova-error-text">${esc(e.message)}</p>`; }
       return null;
     }

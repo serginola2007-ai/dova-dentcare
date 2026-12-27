@@ -21,6 +21,14 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 - Cantidades bien escritas («1 turno», «3 turnos» en lugar de «turno(s)»), fechas siempre dd/mm/aaaa, importes y encabezados alineados, tablas como tarjetas con título en el celular.
 - Pruebas: `pacientes-lista` 23/23 (nueva), `ui-ficha-acciones` 22/22 (nueva), `busqueda-pacientes` 17/17, `cuentas-cierran` 20/20, barrido sin fallas.
 
+## Un día de trabajo, con internet lento (27/12/2026)
+Se recorrió el día de recepción y el de la odontóloga por la pantalla, con demoras y cortes de internet. Se corrigió lo que trababa:
+- **Llama alguien que no es paciente:** se lo carga dentro del mismo turno (nombre, apellido y teléfono), sin perder lo ya completado; avisa si ya hay una ficha parecida y deja elegirla. También en presupuestos, lista de espera y seguimiento. La búsqueda se maneja con el teclado.
+- **Inicio:** cada turno de hoy tiene su próximo paso al costado: «Llegó» → «Pasó al sillón» → «Terminó» → «Cobrar» (con lo que debe hoy; las cuotas que no vencieron no cuentan). De la llegada al cobro son 5 toques, sin salir de Inicio.
+- **Agenda:** «Cobrar» en el turno atendido. Tocar «Llegó» dos veces ya no reinicia la espera, y un turno que se había marcado atendido por error ya no queda «finalizado».
+- **Se corta internet en plena consulta:** el aviso se ve donde se está escribiendo, se guarda solo cuando vuelve la conexión, una respuesta perdida no crea dos consultas, y cerrar la ventana o salir pregunta antes de perder el texto. También al cerrar un presupuesto a medio armar.
+- Pruebas nuevas: `ui-paciente-en-el-turno` 22/22, `turno-paso-a-paso` 11/11, `ui-turno-paso-a-paso` 18/18, `ui-consulta-sin-internet` 11/11.
+
 ## Revisión pantalla por pantalla (27/12/2026)
 - **Agenda:** los domingos sin turnos abre en la semana que empieza, no en la que ya pasó.
 - **Historial de cambios:** cada acción con nombre claro («Contraseña equivocada», «Reserva desde la página») en lugar del nombre interno, y la lista de acciones por orden alfabético.

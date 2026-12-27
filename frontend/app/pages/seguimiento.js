@@ -129,7 +129,7 @@ const DovaSeguimiento = (() => {
         <p class="dova-error-text dova-ext-campo-completo" data-error hidden></p>
         <div class="dova-modal-actions dova-ext-campo-completo"><button type="button" class="dova-btn-secundario" data-cerrar-modal>Cancelar</button><button class="dova-btn-primary">Crear</button></div></form>`);
       const fn = document.querySelector('.dova-modal-box [data-fn]');
-      DovaTurnos.activarBuscadorPaciente(fn);
+      DovaTurnos.activarBuscadorPaciente(fn, null, { conAlta: true });
       fn.addEventListener('submit', async (e) => {
         e.preventDefault(); const err = fn.querySelector('[data-error]'); err.hidden = true;
         try {

@@ -283,8 +283,10 @@ const DovaPresupuestos = (() => {
       } catch (e) { toast(e.message, 'error'); }
       pintarImagenes(cajaImg, id, []);
       revisar();
-    });
+    }, { conAlta: true });
     if (!ed) form.querySelector('[data-buscar-pac]').addEventListener('input', () => { st.pacienteId = null; campoCi.hidden = true; ciActual.hidden = true; revisar(); });
+    // Cerrar la ventana con un presupuesto a medio armar pregunta antes.
+    window.DovaSinGuardar = async () => form.isConnected && !ed && items().length > 0;
     form.pacienteCi.addEventListener('input', revisar);
     form.descuento.addEventListener('input', revisar);
     form.querySelector('[data-agregar]').addEventListener('click', () => { fila(); revisar(); });
