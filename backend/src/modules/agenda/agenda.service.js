@@ -134,7 +134,13 @@ async function actualizar(clinicaId, id, datos, usuario) {
   const cambiaTratamiento = sigueAtendido && cambia(datos.tratamientoId, actual.tratamiento_id);
   const cambiaDatosCargo = sigueAtendido && (cambia(datos.fecha, actual.fecha) || cambia(datos.odontologoId, actual.odontologo_id));
   if ((eraAtendido && !sigueAtendido) || cambiaTratamiento || cambiaDatosCargo) await cargos.exigirPeriodoAbierto(clinicaId, Number(id));
+  let yaEstaba = false; // otra persona hizo el mismo cambio recién: no se repiten cargos ni insumos
   const guardar = async () => {
+    if (!cambiaHorario && datos.estado && datos.estado !== actual.estado) {
+      const ahora = await repo.obtenerPorId(clinicaId, id);
+      if (ahora.estado === datos.estado) yaEstaba = true;
+      else if (ahora.estado !== actual.estado) throw new ApiError(409, 'Otra persona acaba de cambiar este turno. Actualizá la agenda y volvé a intentar.');
+    }
     if (cambiaHorario) {
       // Ya con el candado: si otra persona lo movió recién, lo que se verificó antes no vale.
       const ahora = await repo.obtenerPorId(clinicaId, id);
@@ -167,19 +173,19 @@ async function actualizar(clinicaId, id, datos, usuario) {
       sillonId: datos.sillonId ?? actual.sillon_id,
       fecha: datos.fecha ?? actual.fecha,
     })], guardar)
-    : await guardar();
+    : await conCandado(`turno:mover:${Number(id)}`, guardar);
 
   // Guardar historial de cambios relevantes (reprogramación, cambio de estado)
   const cambiosRelevantes = {};
   const COLUMNA = { fecha: 'fecha', horaInicio: 'hora_inicio', estado: 'estado', odontologoId: 'odontologo_id' };
   for (const campo of ['fecha', 'horaInicio', 'estado', 'odontologoId']) {
-    if (datos[campo] !== undefined && String(actual[COLUMNA[campo]]) !== String(datos[campo])) {
+    if (datos[campo] !== undefined && String(actual[COLUMNA[campo]]) !== String(datos[campo]) && !(campo === 'estado' && yaEstaba)) {
       cambiosRelevantes[campo] = { de: actual[COLUMNA[campo]], a: datos[campo] };
     }
   }
 
   // Flujo del paciente + seguimiento automático al cambiar el estado.
-  if (datos.estado && datos.estado !== actual.estado) {
+  if (datos.estado && datos.estado !== actual.estado && !yaEstaba) {
     if (datos.estado === 'confirmado') {
       await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=COALESCE(confirmado_en, now()) WHERE id=$1 AND clinica_id=$2", [id, clinicaId]);
     }

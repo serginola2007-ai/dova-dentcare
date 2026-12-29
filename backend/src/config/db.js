@@ -54,7 +54,7 @@ async function conCandado(claves, fn) {
     return fn();
   }
   const client = await pool.connect();
-  const tienda = { client };
+  const tienda = { client, despues: [] };
   try {
     await client.query('BEGIN');
     for (const k of lista) await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [k]);
@@ -62,6 +62,7 @@ async function conCandado(claves, fn) {
     // Si adentro se atajó un error de SQL, Postgres responde ROLLBACK al COMMIT sin avisar: nada se guardó.
     const fin = await client.query('COMMIT');
     if (fin.command === 'ROLLBACK') throw new Error('La operación no se guardó: hubo un error de base dentro de la transacción');
+    for (const f of tienda.despues) { try { f(); } catch (e) { console.error('[db] después de guardar:', e.message); } }
     return r;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -72,8 +73,15 @@ async function conCandado(claves, fn) {
   }
 }
 
+/* Lo que depende de datos ya guardados (vaciar una memoria, cortar una conexión): dentro de una transacción
+   espera al COMMIT. Antes de eso, otro pedido volvería a llenar la memoria con el dato viejo. */
+function alConfirmar(fn) {
+  const actual = contexto.getStore();
+  if (actual && actual.client) actual.despues.push(fn); else fn();
+}
+
 async function getClient() {
   return pool.connect();
 }
 
-module.exports = { pool, query, getClient, conCandado };
+module.exports = { pool, query, getClient, conCandado, alConfirmar };

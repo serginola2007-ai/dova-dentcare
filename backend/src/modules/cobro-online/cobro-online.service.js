@@ -13,6 +13,7 @@ const planes = require('../../config/planes');
 const proveedor = require('./proveedores/pagopar');
 
 const SISTEMA = { id: null, nombre: 'Cobro online', permisos: [] };
+const ESPERA_PREPARACION = 20000;
 const HORAS_VALIDEZ = 72;
 
 const moduloActivo = async (clinicaId) => {
@@ -67,27 +68,43 @@ async function iniciarConEnlace(token, d) {
   const monto = Math.round(Number(cuota.monto));
   if (!(monto > 0)) throw new ApiError(409, 'Esa cuota no tiene un monto para cobrar');
 
-  return conCandado([`cobroonline:cuota:${cuotaId}`], async () => {
-    const abierto = (await query("SELECT id, url_pago FROM cobros_online WHERE cuota_id=$1 AND estado='creado' AND vence_en > now() AND url_pago IS NOT NULL ORDER BY id DESC LIMIT 1", [cuotaId])).rows[0];
-    if (abierto) return { url: abierto.url_pago };
+  /* La pasarela puede tardar: se la llama FUERA de la transacción, para no retener una conexión de la base ni la cuota.
+     1) con el candado de la cuota (el mismo que anula el plan) se vuelve a mirar y se anota el pedido;
+     2) se crea en la pasarela; 3) se guarda la dirección de pago. Un segundo toque espera la dirección del primero. */
+  const pedido = `dova-${pt.clinica_id}-${cuotaId}-${crypto.randomBytes(5).toString('hex')}`; const vence = new Date(Date.now() + HORAS_VALIDEZ * 3600 * 1000);
+  const hasta = Date.now() + ESPERA_PREPARACION;
+  for (;;) {
+    const r = await conCandado([`cuota:${cuotaId}`, `cobroonline:cuota:${cuotaId}`], async () => {
+      const ahora = (await query('SELECT estado FROM cuotas WHERE id=$1', [cuotaId])).rows[0];
+      if (!ahora || ahora.estado === 'anulada') throw new ApiError(409, 'Esa cuota ya no está vigente. Consultá en la clínica.');
+      if (ahora.estado === 'pagada') throw new ApiError(409, 'Esa cuota ya está pagada');
+      // Quedó a medio preparar (se apagó el servidor): nadie recibió esa dirección, así que no se puede haber pagado.
+      await query("UPDATE cobros_online SET estado='cancelado', ultimo_error='No se llegó a preparar', actualizado_en=now() WHERE cuota_id=$1 AND estado='creado' AND url_pago IS NULL AND creado_en < now() - interval '1 minute'", [cuotaId]);
+      const abierto = (await query("SELECT id, url_pago FROM cobros_online WHERE cuota_id=$1 AND estado='creado' AND vence_en > now() ORDER BY id DESC LIMIT 1", [cuotaId])).rows[0];
+      if (abierto) return abierto.url_pago ? { url: abierto.url_pago } : { preparando: true };
+      return { id: (await query(`INSERT INTO cobros_online (clinica_id, paciente_id, cuota_id, monto, proveedor, pedido_comercio, vence_en)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [pt.clinica_id, pt.paciente_id, cuotaId, monto, proveedor.nombre, pedido, vence])).rows[0].id };
+    });
+    if (r.url) return { url: r.url };
+    if (r.id) return prepararEnPasarela(r.id, { pt, cuota, monto, pedido, vence });
+    if (Date.now() > hasta) throw new ApiError(409, 'El pago se está preparando. Esperá unos segundos y volvé a tocar «Pagar ahora».');
+    await new Promise((ok) => { setTimeout(ok, 400); });
+  }
+}
+async function prepararEnPasarela(id, { pt, cuota, monto, pedido, vence }) {
+  try {
     const pac = (await query('SELECT nombre, apellido, ci, telefono, whatsapp, email FROM pacientes WHERE id=$1', [pt.paciente_id])).rows[0];
     const cli = (await query('SELECT nombre, email FROM clinicas WHERE id=$1', [pt.clinica_id])).rows[0];
-    const vence = new Date(Date.now() + HORAS_VALIDEZ * 3600 * 1000);
-    const pedido = `dova-${pt.clinica_id}-${cuotaId}-${crypto.randomBytes(5).toString('hex')}`;
-    const ins = (await query(`INSERT INTO cobros_online (clinica_id, paciente_id, cuota_id, monto, proveedor, pedido_comercio, vence_en)
-        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [pt.clinica_id, pt.paciente_id, cuotaId, monto, proveedor.nombre, pedido, vence])).rows[0];
-    try {
-      const r = await proveedor.crearCobro({
-        clinicaId: pt.clinica_id, pedidoComercio: pedido, monto, vence, descripcion: `Cuota ${cuota.numero} de ${cuota.cantidad_cuotas} - ${cli.nombre}`,
-        comprador: { nombre: `${pac.nombre} ${pac.apellido}`.trim(), email: pac.email || cli.email || '', documento: pac.ci || '0', telefono: pac.whatsapp || pac.telefono || '' },
-      });
-      await query('UPDATE cobros_online SET hash_proveedor=$2, url_pago=$3, actualizado_en=now() WHERE id=$1', [ins.id, r.hash, r.url]);
-      return { url: r.url };
-    } catch (e) {
-      await query("UPDATE cobros_online SET estado='cancelado', ultimo_error=$2, actualizado_en=now() WHERE id=$1", [ins.id, String(e.message).slice(0, 300)]);
-      throw new ApiError(502, e.message);
-    }
-  });
+    const r = await proveedor.crearCobro({
+      clinicaId: pt.clinica_id, pedidoComercio: pedido, monto, vence, descripcion: `Cuota ${cuota.numero} de ${cuota.cantidad_cuotas} - ${cli.nombre}`,
+      comprador: { nombre: `${pac.nombre} ${pac.apellido}`.trim(), email: pac.email || cli.email || '', documento: pac.ci || '0', telefono: pac.whatsapp || pac.telefono || '' },
+    });
+    await query('UPDATE cobros_online SET hash_proveedor=$2, url_pago=$3, actualizado_en=now() WHERE id=$1', [id, r.hash, r.url]);
+    return { url: r.url };
+  } catch (e) {
+    await query("UPDATE cobros_online SET estado='cancelado', ultimo_error=$2, actualizado_en=now() WHERE id=$1", [id, String(e.message).slice(0, 300)]);
+    throw new ApiError(502, e.message);
+  }
 }
 
 /* ---------------------------------------------------------------- confirmar */

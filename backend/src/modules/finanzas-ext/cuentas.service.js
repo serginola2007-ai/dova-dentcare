@@ -301,8 +301,10 @@ async function precioParaPaciente(clinicaId, pacienteId, tratamientoId) {
   };
 }
 
+// Llamarla DENTRO de la transacción que guarda: FOR SHARE hace que un cierre simultáneo espere a que esta termine
+// (o que esta espere al cierre y lo vea).
 async function verificarBloqueoContable(clinicaId, fecha) {
-  const r = await query('SELECT fecha_bloqueo_contable FROM clinicas WHERE id=$1', [clinicaId]);
+  const r = await query('SELECT fecha_bloqueo_contable FROM clinicas WHERE id=$1 FOR SHARE', [clinicaId]);
   const bloqueo = r.rows[0] && r.rows[0].fecha_bloqueo_contable;
   if (bloqueo && String(fecha).slice(0, 10) <= String(bloqueo).slice(0, 10)) {
     throw new ApiError(409, `El período contable está cerrado hasta el ${String(bloqueo).slice(0, 10)}: no se pueden registrar ni modificar movimientos de esa fecha o anteriores.`);

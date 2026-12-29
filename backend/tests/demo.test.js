@@ -44,7 +44,9 @@ const SLUG = `demo-${Date.now() % 100000000}`;
 
     const t0 = Date.now();
     const d = await req('POST', `/plataforma/clinicas/${id}/demo`, {}, A);
-    P('carga la demo', d.s === 200 && d.j.pacientes === 36 && d.j.turnos > 200 && d.j.pagos > 100 && d.j.presupuestos === 6 && d.j.insumos === 14, d.j);
+    P('carga la demo', d.s === 200 && d.j.pacientes === 36 && d.j.turnos > 200 && d.j.pagos > 100 && d.j.presupuestos === 7 && d.j.insumos === 14, d.j);
+    const orto = (await db.query("SELECT count(*)::int n, count(DISTINCT plan_pago_id)::int pl, (SELECT count(*)::int FROM orto_visitas WHERE clinica_id=$1) v FROM orto_casos WHERE clinica_id=$1", [id])).rows[0];
+    P('trae casos de ortodoncia con cuotas y controles', d.j.ortodoncia === 7 && orto.n === 7 && orto.pl === 7 && orto.v > 30, orto);
     P('tarda menos de 60 segundos', Date.now() - t0 < 60000, Date.now() - t0);
     P('devuelve dos usuarios de prueba con clave', d.j.usuarios.length === 2 && d.j.usuarios.every((u) => /^Demo-/.test(u.clave)), d.j.usuarios);
     P('no se puede cargar dos veces', (await req('POST', `/plataforma/clinicas/${id}/demo`, {}, A)).s === 409);

@@ -117,43 +117,30 @@ async function anular(clinicaId, id, usuario, { motivo } = {}) {
   const m = str(motivo).trim().slice(0, 500);
   if (m.length < 5) throw new ApiError(400, 'Escribí el motivo de la anulación (queda registrado)');
   await require('../../utils/sede').elegida(clinicaId); // la devolución sale de una caja
-  // Cierre contable: un pago de un período cerrado no se puede anular.
-  const { query } = require('../../config/db');
-  const previo = await query('SELECT fecha, cuota_id FROM pagos WHERE clinica_id=$1 AND id=$2', [clinicaId, id]);
-  if (previo.rowCount) {
-    const { verificarBloqueoContable } = require('../finanzas-ext/cuentas.service');
-    const fechaLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date(previo.rows[0].fecha));
-    await verificarBloqueoContable(clinicaId, fechaLocal);
-  }
-  // El pago y su cuota cambian juntos: la cuota vuelve a quedar pendiente (se reclama y se puede cobrar de nuevo).
-  const pago = await require('../../config/db').conCandado([`pago:${Number(id)}`, previo.rowCount && previo.rows[0].cuota_id ? `cuota:${previo.rows[0].cuota_id}` : null], async () => {
+  const { query, conCandado } = require('../../config/db');
+  const previo = (await query('SELECT fecha, cuota_id FROM pagos WHERE clinica_id=$1 AND id=$2', [clinicaId, id])).rows[0];
+  // Todo o nada: el pago, su cuota (vuelve a quedar pendiente), la devolución en la caja abierta y la factura (vuelve a
+  // quedar pendiente; NO se anula sola, eso lo decide una persona). Si algo falla, el cobro sigue como estaba.
+  const pago = await conCandado([`pago:${Number(id)}`, previo && previo.cuota_id ? `cuota:${previo.cuota_id}` : null], async () => {
+    // Cierre contable: un pago de un período cerrado no se puede anular.
+    if (previo) {
+      const fechaLocal = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion' }).format(new Date(previo.fecha));
+      await require('../finanzas-ext/cuentas.service').verificarBloqueoContable(clinicaId, fechaLocal);
+    }
     const p = await repo.anular(clinicaId, id, m, usuario.id);
-    if (p && p.cuota_id) p.cuotaReabierta = await planesPagoRepo.reabrirCuota(p.cuota_id);
+    if (!p) throw new ApiError(404, 'Pago no encontrado o ya estaba anulado');
+    if (p.cuota_id) p.cuotaReabierta = await planesPagoRepo.reabrirCuota(p.cuota_id);
+    // Si la plata había entrado a la caja, sale de la abierta (si no, el arqueo esperaría un dinero que ya no está).
+    const entro = (await query('SELECT 1 FROM caja_movimientos WHERE pago_id=$1 LIMIT 1', [p.id])).rowCount > 0;
+    p.devolucionEnCaja = entro ? !!(await cajaService.registrarDevolucionPago(clinicaId, p, m, usuario)) : false;
+    await require('../facturacion/facturacion.service').alAnularPago(clinicaId, Number(id), usuario);
     return p;
   });
-  if (!pago) throw new ApiError(404, 'Pago no encontrado o ya estaba anulado');
-  // Si la plata había entrado a la caja, se registra la devolución en la caja
-  // abierta (si no, el arqueo esperaría un dinero que ya no está).
-  let caja = null;
-  try {
-    const mov = await query('SELECT m.id FROM caja_movimientos m WHERE m.pago_id=$1 LIMIT 1', [pago.id]);
-    if (mov.rowCount) {
-      const cajaSvc = require('../caja/caja.service');
-      caja = await cajaSvc.registrarDevolucionPago(clinicaId, pago, m, usuario);
-    }
-  } catch (e) { console.error('[caja] no se pudo registrar la devolución del cobro anulado:', e.message); }
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
     accion: 'anular_pago', modulo: 'pagos', entidadId: id,
-    detalle: { motivo: m, monto: Number(pago.monto), metodo: pago.metodo, pacienteId: pago.paciente_id, fecha: pago.fecha, devolucionEnCaja: !!caja },
+    detalle: { motivo: m, monto: Number(pago.monto), metodo: pago.metodo, pacienteId: pago.paciente_id, fecha: pago.fecha, devolucionEnCaja: pago.devolucionEnCaja },
   });
-  pago.devolucionEnCaja = !!caja;
-  // Si el pago estaba en una factura, la factura vuelve a quedar pendiente
-  // (la factura NO se anula sola: eso lo decide una persona).
-  try {
-    const fact = require('../facturacion/facturacion.service');
-    await fact.alAnularPago(clinicaId, Number(id), usuario);
-  } catch (e) { console.error('[facturacion] no se pudo actualizar la factura del pago anulado:', e.message); }
   return pago;
 }
 

@@ -298,3 +298,9 @@ Riesgo residual:
 - `0044_sin_2fa.js`: limpia los datos de la verificación en dos pasos (se decidió no usarla).
 
 No se editó ninguna migración anterior.
+
+## 7. Ronda del 29/12/2026: operaciones simultáneas
+
+Revisión externa del código en dos rondas (17 hallazgos). Sin acceso cruzado entre clínicas, rutas sin permiso ni XSS confirmados. Lo corregido es de integridad: invalidación de sesiones, renovación del refresh (un solo ganador), claves, anulación de cobros, cierre contable, compras, notas de crédito, estados de turno, insumos, cobro online, pase de pacientes, códigos del portal y tareas automáticas. Migración `0097_tareas_con_latido.js`.
+
+No aplicaron: la segunda pestaña que renueva a la vez no recibe otro refresh (las pestañas comparten la cookie, que ya es la nueva), y una tarea que siga trabajando 10 minutos sin poder avisar a la base (sin base no puede hacer nada, y los envíos tienen clave única).

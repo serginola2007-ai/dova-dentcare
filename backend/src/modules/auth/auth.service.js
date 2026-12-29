@@ -8,7 +8,7 @@ const clinicaRepo = require('../clinica/clinica.repository');
 const auditoria = require('../../utils/auditoria');
 const sesiones = require('../../utils/sesiones');
 const { alertarAdmins } = require('../../utils/alertas');
-const { query } = require('../../config/db');
+const { query, conCandado } = require('../../config/db');
 const segCfg = require('../../config/seguridad');
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -191,8 +191,11 @@ async function refresh(refreshTokenRaw, { deCuerpo = false, ip, agente } = {}) {
     }
     throw new ApiError(401, 'Sesión expirada, iniciá sesión nuevamente');
   }
-  await authRepo.revocarRefreshToken(tokenHash, 'rotado');
-  const s2 = await emitirSesion(usuario, { sesionId: sid, sesionInicio: registro.sesion_inicio, ip, agente });
+  // El viejo se gasta y el nuevo nace juntos: si se corta en el medio, el viejo sigue sirviendo.
+  const s2 = await conCandado(null, async () => ((await authRepo.rotarRefreshToken(tokenHash))
+    ? emitirSesion(usuario, { sesionId: sid, sesionInicio: registro.sesion_inicio, ip, agente }) : null));
+  // Otra pestaña lo usó en este mismo instante: se responde como a esa segunda pestaña (solo un acceso nuevo).
+  if (!s2) return refresh(refreshTokenRaw, { deCuerpo, ip, agente });
   // Permisos actuales: la pantalla los actualiza sin tener que volver a iniciar sesión.
   const soporte = await permisosDeSoporte(sid, usuario);
   return { accessToken: s2.accessToken, refreshToken: s2.refreshToken, refreshVence: s2.refreshVence, permisos: soporte || s2.permisos, odontologoId: soporte ? null : (usuario.odontologo_id || null) };
@@ -236,9 +239,12 @@ async function cambiarClavePropia(usuarioId, { actual, nueva } = {}, ctx = {}) {
   const n = String(nueva);
   if (n === actual) throw new ApiError(400, 'La nueva contraseña tiene que ser distinta de la actual');
   sesiones.validarClaveFuerte(n, { username: u.username });
-  await authRepo.marcarClaveCambiada(usuarioId, await claves.cifrar(n));
-  // Las demás sesiones abiertas (otros dispositivos) se cierran; esta sigue con tokens nuevos.
-  await sesiones.invalidarSesiones(usuarioId, 'cambio_clave');
+  const hash = await claves.cifrar(n);
+  // Las demás sesiones abiertas (otros dispositivos) se cierran junto con el cambio; esta sigue con tokens nuevos.
+  await conCandado(`usuario:${Number(usuarioId)}`, async () => {
+    await authRepo.marcarClaveCambiada(usuarioId, hash);
+    await sesiones.invalidarSesiones(usuarioId, 'cambio_clave');
+  });
   const yo = await authRepo.findUsuarioById(usuarioId);
   if (yo) await auditoria.registrar({ clinicaId: yo.clinica_id, usuarioId, usuarioNombre: yo.nombre, accion: 'cambiar_clave_propia', modulo: 'seguridad' });
   const s2 = await emitirSesion(yo, ctx);

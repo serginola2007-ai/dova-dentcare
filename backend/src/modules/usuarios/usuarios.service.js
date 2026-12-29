@@ -141,7 +141,11 @@ async function odontologoDeLaClinica(clinicaId, odontologoId, usuarioId = null) 
   return id;
 }
 
+// Con candado por clínica: dos cambios a la vez no pueden dejarla sin administradores ni vincular dos usuarios al mismo odontólogo.
 async function actualizar(clinicaId, id, datos, actor) {
+  return require('../../config/db').conCandado(`usuarios:${Number(clinicaId)}`, () => actualizarConCandado(clinicaId, id, datos, actor));
+}
+async function actualizarConCandado(clinicaId, id, datos, actor) {
   const usuario = await repo.obtener(clinicaId, id);
   if (!usuario || usuario.eliminado_en) throw new ApiError(404, 'Usuario no encontrado');
   soloAdminSobreAdmin(actor, usuario);
@@ -218,11 +222,13 @@ async function cambiarPassword(clinicaId, id, nuevaPassword, actor) {
   soloAdminSobreAdmin(actor, usuario);
   sesiones.validarClaveFuerte(nuevaPassword, { username: usuario.username, nombre: usuario.nombre });
   const hash = await claves.cifrar(nuevaPassword);
-  await repo.cambiarPassword(id, hash);
   // Es una contraseña temporal: la persona la tiene que cambiar al entrar, y
-  // cualquier sesión abierta con la contraseña anterior se cierra.
-  await query('UPDATE usuarios SET debe_cambiar_clave=true WHERE id=$1', [id]);
-  await sesiones.invalidarSesiones(id, 'blanqueo_clave');
+  // cualquier sesión abierta con la contraseña anterior se cierra. Todo junto.
+  await require('../../config/db').conCandado(`usuario:${Number(id)}`, async () => {
+    await repo.cambiarPassword(id, hash);
+    await query('UPDATE usuarios SET debe_cambiar_clave=true WHERE id=$1', [id]);
+    await sesiones.invalidarSesiones(id, 'blanqueo_clave');
+  });
   await auditoria.registrar({
     clinicaId, usuarioId: actor.id, usuarioNombre: actor.nombre,
     accion: 'cambiar_password', modulo: 'administracion', entidadId: id,
@@ -301,7 +307,8 @@ async function eliminar(clinicaId, id, actor) {
     throw new ApiError(403, 'No se puede eliminar: la clínica quedaría sin administradores activos');
   }
   const { conCandado } = require('../../config/db');
-  const modo = await conCandado([`usuario:${id}`], async () => {
+  const modo = await conCandado(`usuarios:${Number(clinicaId)}`, async () => {
+    if (usuario.rol_codigo === 'admin' && (await repo.contarAdminsActivos(clinicaId, id)) === 0) throw new ApiError(403, 'No se puede eliminar: la clínica quedaría sin administradores activos');
     await sesiones.invalidarSesiones(id, 'eliminado');
     if (!(await tieneActividad(id))) {
       // Si igual algo lo impide (por ejemplo, la auditoría inmutable), se hace la baja.

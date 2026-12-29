@@ -1,13 +1,16 @@
 /* Procesos automáticos (recordatorios, avisos de cobro, precios programados, SIFEN…).
    ejecutar(nombre, fn):
      - corre en UN solo servidor a la vez aunque haya varios: toma la tarea anotándose en la base (sin retener
-       una conexión); si ese servidor se cayó, a los 30 minutos otro la puede tomar;
+       una conexión) y late cada minuto; si ese servidor se cayó, a los 10 minutos sin latido otro la puede tomar;
      - deja anotado inicio, duración, resultado y error en tareas_ejecuciones;
      - si falla, no afecta a las demás tareas ni a la agenda o la caja; al segundo fallo seguido
        aparece en el monitoreo y les avisa a los proveedores.
    Se ve en Plataforma → Estado del sistema. */
 const { query } = require('../config/db');
 const monitoreo = require('./monitoreo');
+const crypto = require('crypto');
+
+const LATIDO_MS = 60 * 1000; const CAIDA = "interval '10 minutes'";
 
 const enCurso = new Set(); const programadas = [];
 let apagando = false;
@@ -16,18 +19,19 @@ async function ejecutar(nombre, fn) {
   if (apagando) return { omitido: 'apagando' };
   if (enCurso.has(nombre)) return { omitido: 'en_curso' };
   let terminar; const marca = new Promise((ok) => { terminar = ok; }); marca.nombre = nombre;
-  enCurso.add(nombre); vivas.add(marca);
+  enCurso.add(nombre); vivas.add(marca); let latido = null; const dueno = crypto.randomBytes(9).toString('hex');
   try {
     const t0 = Date.now();
-    const tomada = await query(`INSERT INTO tareas_ejecuciones (nombre, inicio) VALUES ($1, now()) ON CONFLICT (nombre) DO UPDATE SET inicio=now(), fin=NULL
-      WHERE tareas_ejecuciones.fin IS NOT NULL OR tareas_ejecuciones.inicio < now() - interval '30 minutes' RETURNING nombre`, [nombre]);
+    const tomada = await query(`INSERT INTO tareas_ejecuciones (nombre, inicio, latido, dueno) VALUES ($1, now(), now(), $2) ON CONFLICT (nombre) DO UPDATE SET inicio=now(), latido=now(), dueno=$2, fin=NULL
+      WHERE tareas_ejecuciones.fin IS NOT NULL OR COALESCE(tareas_ejecuciones.latido, tareas_ejecuciones.inicio) < now() - ${CAIDA} RETURNING nombre`, [nombre, dueno]);
     if (!tomada.rowCount) return { omitido: 'otro_servidor' };
+    latido = setInterval(() => { query('UPDATE tareas_ejecuciones SET latido=now() WHERE nombre=$1 AND dueno=$2 AND fin IS NULL', [nombre, dueno]).catch(() => {}); }, LATIDO_MS); latido.unref();
     try {
       const r = (await fn()) || {};
-      await query('UPDATE tareas_ejecuciones SET fin=now(), ok=true, duracion_ms=$2, fallos_seguidos=0, error=NULL, resultado=$3, ultimo_ok=now() WHERE nombre=$1', [nombre, Date.now() - t0, JSON.stringify(r)]);
+      await query('UPDATE tareas_ejecuciones SET fin=now(), ok=true, duracion_ms=$2, fallos_seguidos=0, error=NULL, resultado=$3, ultimo_ok=now() WHERE nombre=$1 AND dueno=$4', [nombre, Date.now() - t0, JSON.stringify(r), dueno]);
       return r;
     } catch (e) {
-      const f = await query('UPDATE tareas_ejecuciones SET fin=now(), ok=false, duracion_ms=$2, fallos_seguidos=fallos_seguidos+1, error=$3 WHERE nombre=$1 RETURNING fallos_seguidos', [nombre, Date.now() - t0, monitoreo.mensajeLimpio(e.message)]);
+      const f = await query('UPDATE tareas_ejecuciones SET fin=now(), ok=false, duracion_ms=$2, fallos_seguidos=fallos_seguidos+1, error=$3 WHERE nombre=$1 AND dueno=$4 RETURNING fallos_seguidos', [nombre, Date.now() - t0, monitoreo.mensajeLimpio(e.message), dueno]);
       console.error(`[tarea ${nombre}]`, e.message);
       if (f.rows[0] && f.rows[0].fallos_seguidos === 2) monitoreo.registrarError({ ref: 'tarea', metodo: 'TAREA', ruta: nombre, error: e });
       return { error: true };
@@ -36,6 +40,7 @@ async function ejecutar(nombre, fn) {
     console.error(`[tarea ${nombre}] no se pudo ejecutar:`, e.message);
     return { error: true };
   } finally {
+    if (latido) clearInterval(latido);
     enCurso.delete(nombre); vivas.delete(marca); terminar();
   }
 }
@@ -99,7 +104,7 @@ async function detener(maxMs = 15000) {
 }
 async function estado() {
   const r = await query(`SELECT nombre, inicio, fin, ok, duracion_ms, fallos_seguidos, error, ultimo_ok,
-      (fin IS NULL AND inicio < now() - interval '30 minutes') AS interrumpida FROM tareas_ejecuciones ORDER BY nombre`);
+      (fin IS NULL AND COALESCE(latido, inicio) < now() - ${CAIDA}) AS interrumpida FROM tareas_ejecuciones ORDER BY nombre`);
   return r.rows;
 }
 

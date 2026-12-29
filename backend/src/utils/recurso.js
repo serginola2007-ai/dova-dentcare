@@ -214,9 +214,13 @@ function crearRecurso(cfg) {
         );
       };
       const clave = cfg.candado && cfg.candado(datos, ctx);
-      const r = clave ? await conCandado(`${cfg.tabla}:${req.clinicaId}:${clave}`, insertar) : await insertar();
-      const fila = await obtener(req.clinicaId, r.rows[0].id);
-      if (cfg.despuesDeGuardar) await cfg.despuesDeGuardar(fila, ctx);
+      // El registro y lo que cambia con él (despuesDeGuardar) se guardan juntos.
+      const fila = await conCandado(clave ? `${cfg.tabla}:${req.clinicaId}:${clave}` : null, async () => {
+        const r = await insertar();
+        const f = await obtener(req.clinicaId, r.rows[0].id);
+        if (cfg.despuesDeGuardar) await cfg.despuesDeGuardar(f, ctx);
+        return f;
+      });
       await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'crear', modulo: cfg.modulo, entidadId: fila.id, detalle: { tabla: cfg.tabla, pacienteId: fila.paciente_id } });
       res.status(201).json(await obtener(req.clinicaId, fila.id));
     } catch (e) { next(e); }
@@ -229,18 +233,22 @@ function crearRecurso(cfg) {
       if (!previo || esAjena(req, previo)) throw new ApiError(404, 'Registro no encontrado');
       const ctx = { clinicaId: req.clinicaId, usuario: req.usuario, creando: false, previo, body: req.body };
       const datos = await normalizar(req.body || {}, ctx);
-      if (cfg.antesDeGuardar) await cfg.antesDeGuardar(datos, ctx);
-      if (cfg.actualizadoEn) datos.actualizado_en = new Date().toISOString();
-      const cols = Object.keys(datos);
-      if (cols.length) {
-        const vals = cols.map((c) => (datos[c] !== null && typeof datos[c] === 'object' ? JSON.stringify(datos[c]) : datos[c]));
-        await query(
-          `UPDATE ${cfg.tabla} SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(', ')} WHERE id=$${cols.length + 1} AND clinica_id=$${cols.length + 2}`,
-          [...vals, id, req.clinicaId]
-        );
-      }
-      const fila = await obtener(req.clinicaId, id);
-      if (cfg.despuesDeGuardar) await cfg.despuesDeGuardar(fila, ctx);
+      let cols = [];
+      const fila = await conCandado(null, async () => {
+        if (cfg.antesDeGuardar) await cfg.antesDeGuardar(datos, ctx);
+        if (cfg.actualizadoEn) datos.actualizado_en = new Date().toISOString();
+        cols = Object.keys(datos);
+        if (cols.length) {
+          const vals = cols.map((c) => (datos[c] !== null && typeof datos[c] === 'object' ? JSON.stringify(datos[c]) : datos[c]));
+          await query(
+            `UPDATE ${cfg.tabla} SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(', ')} WHERE id=$${cols.length + 1} AND clinica_id=$${cols.length + 2}`,
+            [...vals, id, req.clinicaId]
+          );
+        }
+        const f = await obtener(req.clinicaId, id);
+        if (cfg.despuesDeGuardar) await cfg.despuesDeGuardar(f, ctx);
+        return f;
+      });
       const cambios = {};
       for (const c of cols) if (c !== 'actualizado_en' && JSON.stringify(previo[c]) !== JSON.stringify(fila[c])) cambios[c] = { antes: previo[c], despues: fila[c] };
       await auditoria.registrar({ clinicaId: req.clinicaId, usuarioId: req.usuario.id, usuarioNombre: req.usuario.nombre, accion: 'editar', modulo: cfg.modulo, entidadId: id, detalle: { tabla: cfg.tabla, cambios } });

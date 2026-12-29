@@ -8,3 +8,7 @@ backend/uploads/
 Thumbs.db
 backend/tests/seguridad/rutas.json
 frontend/_redirects
+
+# Página de presentación armada para Netlify (scripts/pagina-netlify.js)
+pagina-publica/
+.netlify/

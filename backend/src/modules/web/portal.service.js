@@ -170,9 +170,12 @@ async function generarCodigo(clinicaId, pacienteId, usuario) {
   const doc = ciLimpia(p.ci);
   if (!/^[0-9A-Za-z-]{4,20}$/.test(doc)) throw new ApiError(400, 'El paciente no tiene cédula cargada en la ficha. Cargala primero: con la cédula entra a la web.');
   const codigo = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  await query('UPDATE web_codigos SET usado=true WHERE clinica_id=$1 AND ci=$2 AND NOT usado', [clinicaId, doc]);
-  const r = await query(`INSERT INTO web_codigos (clinica_id, paciente_id, ci, codigo_hash, expira_en, usuario_id)
+  // Mismo candado que al usarlo: vale un solo código a la vez, el último que se dio.
+  const r = await conCandado([`web:ci:${clinicaId}:${doc}`], async () => {
+    await query('UPDATE web_codigos SET usado=true WHERE clinica_id=$1 AND ci=$2 AND NOT usado', [clinicaId, doc]);
+    return query(`INSERT INTO web_codigos (clinica_id, paciente_id, ci, codigo_hash, expira_en, usuario_id)
                          VALUES ($1,$2,$3,$4, now() + interval '48 hours', $5) RETURNING expira_en`, [clinicaId, p.id, doc, hashCodigo(`${clinicaId}:${doc}`, codigo), usuario.id]);
+  });
   const tieneCuenta = (await query('SELECT 1 FROM web_cuentas WHERE paciente_id=$1', [p.id])).rowCount > 0;
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre || usuario.username, accion: 'codigo_web_paciente', modulo: 'web', entidadId: p.id, detalle: { tieneCuenta } });
   return { codigo, expira: r.rows[0].expira_en, ci: doc, nombre: p.nombre, apellido: p.apellido, telefono: p.whatsapp || p.telefono, tieneCuenta };
@@ -289,13 +292,17 @@ async function accionTurno(pt, id, accion) {
   if (accion === 'cancelar') {
     if (!v.puedeCancelar) throw new ApiError(409, `Falta poco para el turno: para cancelarlo comunicate con la clínica (se puede cancelar online hasta ${lista.cancelacionHoras} h antes).`);
     // Solo si sigue pendiente: recepción pudo marcarlo atendido o cancelarlo en este mismo momento.
-    if (!(await query("UPDATE turnos SET estado='cancelado', actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id])).rowCount) throw new ApiError(409, 'Este turno ya no se puede cancelar');
-    await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ estado: { antes: t.estado, despues: 'cancelado' }, por: 'el paciente desde su cuenta web' })]);
+    await conCandado(null, async () => {
+      if (!(await query("UPDATE turnos SET estado='cancelado', actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id])).rowCount) throw new ApiError(409, 'Este turno ya no se puede cancelar');
+      await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ estado: { antes: t.estado, despues: 'cancelado' }, por: 'el paciente desde su cuenta web' })]);
+    });
     await w.notificarRecepcion(pt.clinicaId, { tipo: 'turno_web', titulo: `Turno cancelado desde la web: ${pt.nombre} ${pt.apellido}`, mensaje: `${w.nombreDia(t.fecha)} ${t.hora}. El horario quedó libre.`, entidad: 'turno', entidadId: t.id, ruta: 'agenda' });
     require('../mensajes/mensajes.service').turnoLiberado(pt.clinicaId, t.id).catch(() => {}); // ofrecer el horario a la lista de espera (no demora la respuesta)
   } else if (accion === 'confirmar') {
-    await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id]);
-    await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ confirmacion: 'confirmado por el paciente desde su cuenta web' })]);
+    await conCandado(null, async () => {
+      if (!(await query("UPDATE turnos SET confirmacion='confirmado', confirmado_en=now(), estado=CASE WHEN estado='reservado' THEN 'confirmado' ELSE estado END, actualizado_en=now() WHERE id=$1 AND estado IN ('reservado','confirmado')", [t.id])).rowCount) throw new ApiError(409, 'Este turno ya no está vigente');
+      await query('INSERT INTO turno_historial (turno_id, usuario_id, cambio) VALUES ($1,NULL,$2)', [t.id, JSON.stringify({ confirmacion: 'confirmado por el paciente desde su cuenta web' })]);
+    });
   } else throw new ApiError(400, 'Acción inválida');
   return turnos(pt);
 }

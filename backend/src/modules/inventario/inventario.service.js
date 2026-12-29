@@ -3,6 +3,7 @@ const { ApiError } = require('../../middlewares/error.middleware');
 const repo = require('./inventario.repository');
 const auditoria = require('../../utils/auditoria');
 const { str } = require('../../utils/texto');
+const { monto } = require('../../utils/montos');
 
 async function listarProveedores(clinicaId, filtros) { return repo.listarProveedores(clinicaId, filtros); }
 
@@ -22,9 +23,12 @@ async function exigirProveedorPropio(clinicaId, proveedorId) {
   if (!p.some((x) => x.id === Number(proveedorId))) throw new ApiError(400, 'Proveedor no encontrado');
 }
 
+const hayValor = (v) => v !== undefined && v !== null && v !== '';
+const cantidadValida = (v) => !hayValor(v) || (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e9);
 async function crearInsumo(clinicaId, datos, usuario) {
   if (!datos.nombre) throw new ApiError(400, 'El nombre del insumo es obligatorio');
-  if (Number(datos.stockActual) < 0 || Number(datos.stockMinimo) < 0) throw new ApiError(400, 'El stock no puede ser negativo');
+  if (!cantidadValida(datos.stockActual) || !cantidadValida(datos.stockMinimo)) throw new ApiError(400, 'El stock no puede ser negativo');
+  if (hayValor(datos.precioCompra)) datos.precioCompra = monto(datos.precioCompra, { campo: 'El precio de compra', cero: true });
   await exigirProveedorPropio(clinicaId, datos.proveedorId);
   let insumo = await repo.crearInsumo(clinicaId, { ...datos, stockActual: 0 });
   // El stock inicial entra como un lote (con su lote y vencimiento si se indicaron).
@@ -89,11 +93,14 @@ async function crearCompra(clinicaId, datos, usuario) {
     if (!(Number(item.cantidad) > 0) || !Number.isFinite(Number(item.cantidad)) || Number(item.cantidad) > 1e9) throw new ApiError(400, 'Cada ítem necesita una cantidad mayor a cero');
     if (!(await repo.obtenerInsumo(clinicaId, Number(item.insumoId)))) throw new ApiError(400, 'Hay un insumo que no es de esta clínica');
     if (item.vencimiento && !/^\d{4}-\d{2}-\d{2}$/.test(item.vencimiento)) throw new ApiError(400, 'Vencimiento inválido');
+    item.precioUnitario = hayValor(item.precioUnitario) ? monto(item.precioUnitario, { campo: 'El precio de cada ítem', cero: true }) : 0;
   }
-  const compraId = await repo.crearCompra(clinicaId, datos);
-  for (const item of datos.items) {
-    await conCandado(`insumo:${Number(item.insumoId)}`, () => repo.registrarMovimiento(Number(item.insumoId), 'entrada', Number(item.cantidad), `Compra #${compraId}`, usuario.id, { lote: item.lote, vencimiento: item.vencimiento }));
-  }
+  // La compra, sus ítems y todo el stock entran juntos: nunca una compra a medias.
+  const compraId = await conCandado(datos.items.map((i) => `insumo:${Number(i.insumoId)}`), async () => {
+    const nueva = await repo.crearCompra(clinicaId, datos);
+    for (const item of datos.items) await repo.registrarMovimiento(Number(item.insumoId), 'entrada', Number(item.cantidad), `Compra #${nueva}`, usuario.id, { lote: item.lote, vencimiento: item.vencimiento });
+    return nueva;
+  });
   await auditoria.registrar({
     clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre,
     accion: 'crear_compra', modulo: 'inventario', entidadId: compraId, detalle: { items: datos.items.length },
@@ -154,7 +161,8 @@ async function actualizarInsumo(clinicaId, id, datos, usuario) {
   const antes = await repo.obtenerInsumo(clinicaId, id);
   if (!antes) throw new ApiError(404, 'Insumo no encontrado');
   if (datos.nombre !== undefined && !String(datos.nombre).trim()) throw new ApiError(400, 'El nombre no puede quedar vacío');
-  if (Number(datos.stockMinimo) < 0) throw new ApiError(400, 'El mínimo no puede ser negativo');
+  if (!cantidadValida(datos.stockMinimo)) throw new ApiError(400, 'El mínimo no puede ser negativo');
+  if (hayValor(datos.precioCompra)) datos.precioCompra = monto(datos.precioCompra, { campo: 'El precio de compra', cero: true });
   if (datos.diasReposicion !== undefined && datos.diasReposicion !== null && datos.diasReposicion !== '' && !(Number.isInteger(Number(datos.diasReposicion)) && Number(datos.diasReposicion) >= 0 && Number(datos.diasReposicion) <= 365)) throw new ApiError(400, 'Los días que tarda en llegar van de 0 a 365');
   await exigirProveedorPropio(clinicaId, datos.proveedorId);
   const despues = await repo.actualizarInsumo(clinicaId, id, datos);

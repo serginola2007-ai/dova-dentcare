@@ -58,10 +58,12 @@ async function desdePortal(pt, d) {
 }
 async function resolver(cid, id, d, u) {
   if (!['resuelta', 'rechazada'].includes(d.estado)) throw new ApiError(400, 'Elegí si se resolvió o no corresponde'); const respuesta = txt(d.respuesta, 1000); if (!respuesta || respuesta.length < 5) throw new ApiError(400, 'Escribí qué se hizo o por qué no corresponde');
-  const r = await query("UPDATE privacidad_solicitudes SET estado=$3, respuesta=$4, resuelta_por=$5, resuelta_en=now() WHERE clinica_id=$1 AND id=$2 AND estado='pendiente' RETURNING id, tipo, paciente_id", [cid, ent(id, 'Pedido'), d.estado, respuesta, u.id]); if (!r.rowCount) throw new ApiError(409, 'Ese pedido ya no está pendiente');
-  // «No recibir mensajes» se cumple en el mismo paso.
-  if (r.rows[0].tipo === 'mensajes' && d.estado === 'resuelta' && r.rows[0].paciente_id) await query('UPDATE pacientes SET acepta_whatsapp=false, acepta_recordatorios=false WHERE clinica_id=$1 AND id=$2', [cid, r.rows[0].paciente_id]);
-  await auditoria.registrar({ clinicaId: cid, usuarioId: u.id, usuarioNombre: u.nombre, accion: 'resolver_privacidad', modulo: 'privacidad', entidadId: Number(id), detalle: { estado: d.estado, tipo: r.rows[0].tipo, pacienteId: r.rows[0].paciente_id } }); return { ok: true };
+  return conCandado(null, async () => {
+    const r = await query("UPDATE privacidad_solicitudes SET estado=$3, respuesta=$4, resuelta_por=$5, resuelta_en=now() WHERE clinica_id=$1 AND id=$2 AND estado='pendiente' RETURNING id, tipo, paciente_id", [cid, ent(id, 'Pedido'), d.estado, respuesta, u.id]); if (!r.rowCount) throw new ApiError(409, 'Ese pedido ya no está pendiente');
+    // «No recibir mensajes» se cumple en el mismo paso.
+    if (r.rows[0].tipo === 'mensajes' && d.estado === 'resuelta' && r.rows[0].paciente_id) await query('UPDATE pacientes SET acepta_whatsapp=false, acepta_recordatorios=false WHERE clinica_id=$1 AND id=$2', [cid, r.rows[0].paciente_id]);
+    await auditoria.registrar({ clinicaId: cid, usuarioId: u.id, usuarioNombre: u.nombre, accion: 'resolver_privacidad', modulo: 'privacidad', entidadId: Number(id), detalle: { estado: d.estado, tipo: r.rows[0].tipo, pacienteId: r.rows[0].paciente_id } }); return { ok: true };
+  });
 }
 async function guardarAjustes(cid, d, u) {
   const m = d.interesadosMeses === null || d.interesadosMeses === '' || d.interesadosMeses === undefined ? null : Number(d.interesadosMeses); if (m !== null && (!Number.isInteger(m) || m < 1 || m > 60)) throw new ApiError(400, 'Los meses van de 1 a 60');

@@ -16,10 +16,11 @@ const PUB = 'pub-prueba'; const PRIV = 'priv-prueba';
 
 // ---- Pasarela falsa ----
 const pedidos = {}; // hash -> { pedido, monto, pagado, cancelado }
-let creados = 0;
+let creados = 0; let demora = 0;
 const mock = http.createServer((rq, rs) => {
   let b = ''; rq.on('data', (c) => { b += c; });
-  rq.on('end', () => {
+  rq.on('end', async () => {
+    if (demora && rq.url.endsWith('iniciar-transaccion')) await new Promise((r) => { setTimeout(r, demora); });
     const j = JSON.parse(b || '{}'); const out = (o) => { rs.setHeader('content-type', 'application/json'); rs.end(JSON.stringify(o)); };
     if (rq.url === '/api/comercios/2.0/iniciar-transaccion') {
       if (j.token !== sha1(`${PRIV}${j.id_pedido_comercio}${String(parseFloat(j.monto_total))}`) || j.public_key !== PUB) return out({ respuesta: false, resultado: 'Token no coincide.' });
@@ -136,6 +137,17 @@ const hashDe = (url) => decodeURIComponent(url.split('/').pop());
     P('cancelado en la pasarela: queda cancelado', (await q1('SELECT estado FROM cobros_online WHERE hash_proveedor=$1', [hE])).estado === 'cancelado');
     const h2 = hashDe((await req('POST', `/web/publico/pago/${tE}/online`, { cuotaId: cuE })).j.url);
     P('después se puede intentar de nuevo con un cobro nuevo', h2 !== hE);
+
+    // 7b) Pasarela lenta: no retiene la base; dos toques a la vez son un solo pedido
+    const len = await pac('Len'); const cuL = await cuota(len); const tL = await enlace(len); demora = 2500; const antesL = creados;
+    const par = [1, 2, 3].map(() => req('POST', `/web/publico/pago/${tL}/online`, { cuotaId: cuL })); await new Promise((r) => { setTimeout(r, 1200); });
+    const tomadas = Number((await q1("SELECT count(*) n FROM pg_stat_activity WHERE datname=current_database() AND state='idle in transaction'")).n); const rl = await Promise.all(par); demora = 0;
+    P('mientras la pasarela tarda no queda ninguna conexión de la base tomada', tomadas === 0, { tomadas });
+    P('tres toques a la vez: un solo pedido y la misma dirección', creados === antesL + 1 && rl.every((x) => x.s === 200 && x.j.url === rl[0].j.url), rl);
+    // 7c) Se anula el plan justo cuando el paciente toca «Pagar ahora»
+    const anu = await pac('Anu'); const cuA = await cuota(anu); const tA = await enlace(anu); const antesA = creados; const cl = await db.connect(); let ra;
+    try { await cl.query('BEGIN'); await cl.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`cuota:${cuA}`]); const van = req('POST', `/web/publico/pago/${tA}/online`, { cuotaId: cuA }); await new Promise((r) => { setTimeout(r, 500); }); await cl.query("UPDATE cuotas SET estado='anulada' WHERE id=$1", [cuA]); await cl.query('COMMIT'); ra = await van; } finally { cl.release(); }
+    P('no se cobra por internet una cuota que se está anulando', ra.s === 409 && creados === antesA, ra);
 
     // 8) Según el plan
     await db.query("UPDATE clinicas SET modulos_quitar='{cobro_online}' WHERE id=1");

@@ -28,7 +28,7 @@ const DovaExt = (() => {
     inicio_pausa: 'Inicio de pausa', fin_pausa: 'Fin de pausa', nota_credito: 'Nota de crédito', bonificacion: 'Bonificación', cortesia: 'Cortesía',
     tarjeta_debito: 'Tarjeta de débito', tarjeta_credito: 'Tarjeta de crédito', qr: 'QR', pagada: 'Pagada', anulada: 'Anulada', emitida: 'Emitida', credito: 'Crédito', contado: 'Contado',
     diagnostico: 'Diagnóstico', estetica: 'Estética', periodoncia: 'Periodoncia', ortodoncia: 'Ortodoncia', endodoncia: 'Endodoncia', implantologia: 'Implantología',
-    odontopediatria: 'Odontopediatría', radiologia: 'Radiología', panoramica: 'Panorámica', tomografia: 'Tomografía', electronico: 'Electrónico',
+    brackets_metalicos: 'Brackets metálicos', brackets_esteticos: 'Brackets estéticos', odontopediatria: 'Odontopediatría', radiologia: 'Radiología', panoramica: 'Panorámica', tomografia: 'Tomografía', electronico: 'Electrónico',
   };
   // Un código sin nombre propio se muestra igual con sus tildes y siglas bien puestas.
   const PALABRAS = { ci: 'C.I.', pdf: 'PDF', qr: 'QR', sifen: 'SIFEN', api: 'API', whatsapp: 'WhatsApp', dova: 'DOVA', odontologo: 'odontólogo', clinica: 'clínica', clinicas: 'clínicas', credito: 'crédito', electronica: 'electrónica', financiacion: 'financiación',

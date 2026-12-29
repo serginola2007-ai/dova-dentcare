@@ -1,9 +1,11 @@
 const repo = require('./notificaciones.repository');
 const push = require('../push/push.service');
+const { alConfirmar } = require('../../config/db');
 
 async function notificar(clinicaId, usuarioId, datos) {
   // La notificación nunca debe tumbar el flujo principal que la dispara.
-  try { await repo.crear(clinicaId, usuarioId, datos); push.enviar(clinicaId, usuarioId, datos).catch(() => {}); }
+  // El aviso al celular sale recién cuando lo que avisa quedó guardado (si la operación se deshace, no sale).
+  try { await repo.crear(clinicaId, usuarioId, datos); alConfirmar(() => { push.enviar(clinicaId, usuarioId, datos).catch(() => {}); }); }
   catch (err) { console.error('[notificaciones] error al crear', err.message); }
 }
 

@@ -5,7 +5,7 @@
      usuarios.token_version (los tokens de acceso viejos dejan de valer) y se
      revocan sus refresh tokens.
    - Lista de bloqueo de tokens de acceso (jti) al cerrar sesión. */
-const { query } = require('../config/db');
+const { query, conCandado, alConfirmar } = require('../config/db');
 const { ApiError } = require('../middlewares/error.middleware');
 const instancias = require('./instancias');
 
@@ -27,14 +27,20 @@ function validarClaveFuerte(clave, { username, nombre } = {}) {
   return c;
 }
 
+// Las tres tablas cambian juntas: si algo falla, no queda un refresh token vivo con las sesiones cerradas.
 async function invalidarSesiones(usuarioId, motivo = 'invalidacion') {
-  await query('UPDATE usuarios SET token_version = token_version + 1 WHERE id=$1', [Number(usuarioId)]);
-  await query('UPDATE sesiones SET cerrada_en=now(), motivo=COALESCE(motivo, $2) WHERE usuario_id=$1 AND cerrada_en IS NULL', [Number(usuarioId), String(motivo).slice(0, 30)]);
-  estados.clear();
-  await query('UPDATE refresh_tokens SET revocado=true, revocado_en=COALESCE(revocado_en, now()), motivo=COALESCE(motivo, $2) WHERE usuario_id=$1 AND revocado=false', [Number(usuarioId), String(motivo).slice(0, 30)]);
-  require('../middlewares/auth.middleware').olvidarUsuario(Number(usuarioId));
-  require('./tiempoReal').cerrarUsuario(Number(usuarioId));
-  await instancias.avisar('usuario', Number(usuarioId));
+  const id = Number(usuarioId); const m = String(motivo).slice(0, 30);
+  await conCandado(`usuario:${id}`, async () => {
+    await query('UPDATE usuarios SET token_version = token_version + 1 WHERE id=$1', [id]);
+    await query('UPDATE sesiones SET cerrada_en=now(), motivo=COALESCE(motivo, $2) WHERE usuario_id=$1 AND cerrada_en IS NULL', [id, m]);
+    await query('UPDATE refresh_tokens SET revocado=true, revocado_en=COALESCE(revocado_en, now()), motivo=COALESCE(motivo, $2) WHERE usuario_id=$1 AND revocado=false', [id, m]);
+    alConfirmar(() => {
+      estados.clear();
+      require('../middlewares/auth.middleware').olvidarUsuario(id);
+      require('./tiempoReal').cerrarUsuario(id);
+    });
+    await instancias.avisar('usuario', id); // NOTIFY sale con el COMMIT
+  });
 }
 
 // ---- jti revocados (cierre de sesión) ----

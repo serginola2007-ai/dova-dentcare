@@ -99,6 +99,11 @@ async function revocarRefreshToken(tokenHash, motivo = 'logout') {
   await query('UPDATE refresh_tokens SET revocado = true, revocado_en = COALESCE(revocado_en, now()), motivo = COALESCE(motivo, $2) WHERE token_hash = $1', [tokenHash, motivo]);
 }
 
+// Rotación: solo un pedido se lo lleva. Devuelve false si otro (otra pestaña) ya lo había usado.
+async function rotarRefreshToken(tokenHash) {
+  return (await query("UPDATE refresh_tokens SET revocado = true, revocado_en = now(), motivo = 'rotado' WHERE token_hash = $1 AND revocado = false", [tokenHash])).rowCount > 0;
+}
+
 // Incluye los revocados (para detectar la reutilización de un token ya rotado).
 async function findRefreshTokenCualquiera(tokenHash) {
   const res = await query('SELECT *, (revocado_en > now() - ($2::int * interval \'1 second\')) AS en_gracia FROM refresh_tokens WHERE token_hash = $1 AND expira_en > now()', [tokenHash, require('../../config/seguridad').sesion.graciaRotacionSeg]);
@@ -143,5 +148,6 @@ module.exports = {
   guardarRefreshToken,
   findRefreshToken,
   revocarRefreshToken,
+  rotarRefreshToken,
   findRefreshTokenCualquiera,
 };

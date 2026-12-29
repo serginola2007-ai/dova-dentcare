@@ -12,7 +12,7 @@ const { pool } = require('../config/db');
 const { YO } = require('./instancias');
 
 const MAX_CUERPO = 200 * 1024;
-const ESPERA_MS = 25000;
+const ESPERA_MS = 25000; const LATIDO_MS = 30000;
 const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 let ultimaLimpieza = 0;
 
@@ -61,9 +61,18 @@ async function operacionUnica(req, res, next) {
   if (previa === 'en_curso') return res.status(409).json({ error: { message: 'Esto se está guardando todavía. Esperá unos segundos y actualizá la pantalla.' } });
   if (previa) return repetir(res, previa);
 
+  // Late mientras corre: así «vieja» quiere decir que el servidor se apagó, no que el guardado tarda. Tope: 15 minutos.
+  let latidos = 0;
+  const latido = setInterval(() => {
+    latidos += 1; if (latidos > 30) { clearInterval(latido); return; }
+    pool.query('UPDATE operaciones_unicas SET creado_en=now() WHERE clave=$1 AND estado IS NULL', [clave]).catch(() => {});
+  }, LATIDO_MS);
+  latido.unref();
+
   let anotada = null;
   const anotar = (estado, cuerpo) => {
     if (anotada) return anotada;
+    clearInterval(latido);
     anotada = (estado >= 400
       ? pool.query('DELETE FROM operaciones_unicas WHERE clave=$1', [clave]) // no se guardó nada: se puede volver a intentar
       : pool.query('UPDATE operaciones_unicas SET estado=$2, cuerpo=$3 WHERE clave=$1', [clave, estado, cuerpo])

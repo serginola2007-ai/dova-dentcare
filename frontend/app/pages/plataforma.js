@@ -210,7 +210,7 @@ const DovaPlataforma = (() => {
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.pacientes}</div><div class="dova-ext-kpi-label">Pacientes (${d.uso.pacientesNuevos30} nuevos en 30 días)</div></div>
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.turnos30}</div><div class="dova-ext-kpi-label">Turnos en los últimos 30 días</div></div>
         <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${d.uso.turnosFuturos}</div><div class="dova-ext-kpi-label">Turnos por venir</div></div>
-        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${esc(haceCuanto(d.ultimoIngreso))}</div><div class="dova-ext-kpi-label">Último ingreso · ${d.uso.sesionesAbiertas} sesión${d.uso.sesionesAbiertas === 1 ? '' : 'es'} abierta${d.uso.sesionesAbiertas === 1 ? '' : 's'}</div></div>
+        <div class="dova-ext-kpi"><div class="dova-ext-kpi-valor">${esc(haceCuanto(d.ultimoIngreso))}</div><div class="dova-ext-kpi-label">Último ingreso · ${DovaAyudantes.cant(d.uso.sesionesAbiertas, 'sesión(es) abierta(s)')}</div></div>
       </div>
       <div class="dova-plat-columnas">
         <section><h3 class="dova-section-title">Contacto del cliente</h3><dl class="dova-plat-datos">

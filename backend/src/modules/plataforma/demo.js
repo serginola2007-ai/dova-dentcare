@@ -180,7 +180,7 @@ async function cargar(clinicaId, actor, op = {}) {
       horario_atencion = COALESCE(NULLIF(horario_atencion,''), $4),
       recordatorio_auto=false, cobranza_auto=false, lista_espera_auto=false, controles_auto=false, encuesta_auto=false,
       resumen_activo=false, indicaciones_auto=false, presupuesto_seguimiento=false, cargo_al_atender=true,
-      config = COALESCE(config, '{}'::jsonb) || '{"demo": true}'::jsonb, actualizado_en=now()
+      config = COALESCE(config, '{}'::jsonb) || '{"demo": true, "puesta_en_marcha_oculta": true}'::jsonb, actualizado_en=now()
     WHERE id=$1`, [cid, op.direccion || 'Av. Mcal. López 1234 c/ Kubitschek, Asunción', op.telefono || '0900 100 000',
     op.horario || HORARIO, op.correo || 'contacto@demo.dova.invalid']);
 
@@ -241,11 +241,11 @@ async function cargar(clinicaId, actor, op = {}) {
     resumen.pacientes++;
   }
 
-  // 6) Agenda: 6 semanas atrás, hoy y 2 semanas adelante.
+  // 6) Agenda: 9 semanas atrás (así el mes se compara con otro completo), hoy y 2 semanas adelante.
   const HORAS = ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
   const ahora = horaLocal();
   const atendidos = [];
-  for (let d = -42; d <= 14; d++) {
+  for (let d = -62; d <= 14; d++) {
     const fecha = sumarDias(hoy, d);
     const dow = diaSemana(fecha);
     if (dow === 0) continue;
@@ -255,7 +255,7 @@ async function cargar(clinicaId, actor, op = {}) {
       const elegidas = [...horas].sort(() => r() - 0.5).slice(0, cantidad).sort();
       for (const horaInicio of elegidas) {
         const t = odontologoId === odontologos[0] && /ortodoncia/i.test(ODS[0].especialidad || '') && r() < 0.5 ? porNombre('Control de ortodoncia') : tratamientoAlAzar();
-        const paciente = elegir(pacientes);
+        const paciente = elegir(d < -20 ? pacientes.slice(0, Math.ceil(pacientes.length * 0.8)) : pacientes); // el resto llegó este mes
         let turno;
         try {
           turno = await agenda.crear(cid, {
@@ -274,13 +274,16 @@ async function cargar(clinicaId, actor, op = {}) {
     }
   }
 
+  // La ficha se abrió antes de la primera visita, no hoy: los informes cuentan bien a los pacientes nuevos.
+  await query(`UPDATE pacientes p SET creado_en = LEAST(now(), COALESCE((SELECT min(t.fecha) FROM turnos t WHERE t.paciente_id=p.id), now()::date)::timestamptz) - (CASE WHEN EXISTS (SELECT 1 FROM turnos t WHERE t.paciente_id=p.id AND t.fecha < $2::date - 20) THEN (p.id % 5) * 11 ELSE 0 END || ' days')::interval WHERE clinica_id=$1`, [cid, hoy]);
+
   // 7) Cobros de las atenciones (la mayoría pagada; algunos quedan debiendo).
   const metodos = ['efectivo', 'efectivo', 'efectivo', 'transferencia', 'tarjeta_debito', 'tarjeta_credito', 'qr'];
   const pagosHoy = [];
   for (const a of atendidos) {
     if (a.tratamiento.precio <= 0) continue;
     const esHoy = a.fecha === hoy;
-    if (!esHoy && r() < 0.12) continue; // queda pendiente
+    if (!esHoy && r() < 0.06) continue; // queda pendiente
     const pago = await pagos.crear(cid, {
       pacienteId: a.paciente.id, monto: a.tratamiento.precio, metodo: elegir(metodos), concepto: a.tratamiento.nombre,
     }, usuario);
@@ -338,6 +341,7 @@ async function cargar(clinicaId, actor, op = {}) {
   await presu(pacientes[5], od(2), [[porNombre('Restauración con resina (2 caras)'), '16'], [porNombre('Restauración con resina (1 cara)'), '26']], 'enviado');
   await presu(pacientes[11], od(2), [[porNombre('Blanqueamiento en consultorio')]], 'rechazado');
   await presu(pacientes[17], od(1), [[porNombre('Extracción de muela de juicio'), '48']], 'borrador');
+  const prMes = await presu(pacientes[14], od(1), [[porNombre('Corona de porcelana'), '26']], 'aceptado');
   const prOrto = await presu(pacientes[0], od(0), [[porNombre('Instalación de brackets')]], 'aceptado');
   const prImpl = await presu(pacientes[8], od(1), [[porNombre('Implante dental'), '46']], 'aceptado');
 
@@ -357,6 +361,16 @@ async function cargar(clinicaId, actor, op = {}) {
   await cuotas(pacientes[0], prOrto, 3500000, 500000, 12, 4, 2);
   // Implante: 6 cuotas, empezó hace 2 meses, al día.
   await cuotas(pacientes[8], prImpl, 6500000, 2000000, 6, 2, 1);
+
+  // Fechas repartidas: un presupuesto de hoy con cuotas de hace meses no existe.
+  for (const [pr, dias] of [[prOrto, 120], [prImpl, 60], [prMes, 6]]) await query('UPDATE presupuestos SET fecha=$3 WHERE clinica_id=$1 AND id=$2', [cid, pr.id, sumarDias(hoy, -dias)]);
+  await query(`UPDATE presupuestos SET fecha=$2::date - CASE estado WHEN 'rechazado' THEN 21 WHEN 'enviado' THEN 4 + (id % 3) * 3 ELSE 0 END WHERE clinica_id=$1 AND estado IN ('enviado','rechazado')`, [cid, hoy]);
+
+  // Ortodoncia: casos en curso, con sus controles y cuotas (si el plan la incluye y hay ortodoncista).
+  const kOrto = ODS.findIndex((o) => /ortodoncia/i.test(o.especialidad || '')); const edad = (p) => Number(hoy.slice(0, 4)) - Number(String(p.fecha_nacimiento || '').slice(0, 4));
+  const usados = new Set([0, 2, 5, 8, 11, 14, 17].map((k) => pacientes[k] && pacientes[k].id));
+  const paraOrto = pacientes.filter((p) => !usados.has(p.id)).sort((x, y) => (edad(x) >= 12 && edad(x) <= 35 ? 0 : 1) - (edad(y) >= 12 && edad(y) <= 35 ? 0 : 1));
+  if (kOrto >= 0) resumen.ortodoncia = await require('./demo.ortodoncia').cargarOrtodoncia(cid, { pacientes: paraOrto, odontologoId: odontologos[kOrto], hoy, sumarDias, usuario, resumen });
 
   // 10) Inventario
   const proveedores = [];

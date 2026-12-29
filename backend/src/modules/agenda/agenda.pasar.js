@@ -167,13 +167,14 @@ async function aplicar(clinicaId, d, usuario) {
   let pacientes = null;
   if (d.pacientesA) {
     const dest = Number(d.pacientesA); const u = async (sql) => (await query(sql, [dest, clinicaId, origen.id])).rowCount;
-    pacientes = {
+    // Todo junto: no puede quedar la mitad con cada odontólogo.
+    pacientes = await conCandado(`odo:pasar:${clinicaId}:${origen.id}`, async () => ({
       planes: await u("UPDATE planes_tratamiento SET odontologo_id=$1 WHERE clinica_id=$2 AND odontologo_id=$3 AND estado NOT IN ('finalizado','cancelado')"),
       controles: await u("UPDATE paciente_recalls SET odontologo_id=$1 WHERE clinica_id=$2 AND odontologo_id=$3 AND estado='activo'"),
       controlesPostoperatorios: await u("UPDATE controles_programados SET odontologo_id=$1 WHERE clinica_id=$2 AND odontologo_id=$3 AND estado='pendiente'"),
       ortodoncia: await u('UPDATE orto_casos SET odontologo_id=$1 WHERE clinica_id=$2 AND odontologo_id=$3 AND fecha_retiro_real IS NULL'),
       listaEspera: await u("UPDATE lista_espera SET odontologo_id=$1 WHERE clinica_id=$2 AND odontologo_id=$3 AND estado IN ('esperando','contactado')"),
-    };
+    }));
   }
   await auditoria.registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'turnos_pasados', modulo: 'agenda', entidadId: origen.id,
     detalle: { origen: origen.nombre, pasados: pasados.length, fallidos: fallidos.length, destinos: [...destinos.values()].map((o) => o.nombre), pacientes } });

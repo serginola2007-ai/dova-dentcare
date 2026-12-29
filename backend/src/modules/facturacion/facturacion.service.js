@@ -385,6 +385,7 @@ async function crear(clinicaId, datos, usuario, { movimiento = null } = {}) {
   const claves = [`factura:serie:${clinicaId}`, ...pagoIds.map((id) => `factura:pago:${Number(id)}`), ...(movimiento ? [`factura:mov:${movimiento.id}`] : [])];
 
   const factura = await conCandado(claves, async () => {
+    await verificarBloqueoContable(clinicaId, fecha); // otra vez acá adentro: el período pudo cerrarse mientras se armaba
     const pagos = await validarPagos(clinicaId, pacienteId, pagoIds);
     if (movimiento && (await query("SELECT 1 FROM facturas WHERE caja_movimiento_id=$1 AND estado<>'anulada'", [movimiento.id])).rowCount) throw new ApiError(409, 'Este ingreso ya tiene factura.');
     // Cobro en el momento: UN pago por el módulo de pagos (refleja la caja una sola vez).
@@ -514,6 +515,9 @@ async function anular(clinicaId, id, motivo, usuario, a) {
   }
   const sif = f.tipo === 'factura_fiscal' ? await require('../sifen/sifen.service').alAnular(clinicaId, f, m) : null;
   await conCandado(`factura:${id}`, async () => {
+    // Con el candado se vuelve a mirar: recién pudo emitirse una nota electrónica o cerrarse el período.
+    if (f.tipo === 'factura_fiscal' && !sif && (await query("SELECT 1 FROM notas_credito WHERE factura_id=$1 AND tipo='nota_credito_fiscal' AND estado='emitida' LIMIT 1", [id])).rowCount) throw new ApiError(409, 'La factura tiene notas de crédito electrónicas: ya no se puede anular.');
+    if (!sif) await verificarBloqueoContable(clinicaId, String(f.fecha).slice(0, 10)); // pudo cerrarse recién (si ya se canceló en el SIFEN, se anota igual)
     const r = await query(`UPDATE facturas SET estado='anulada', anulada_en=now(), anulada_por=$3, motivo_anulacion=$4, actualizado_en=now(),
                             sifen_estado=COALESCE($5, sifen_estado), sifen_evento=COALESCE($6::jsonb, sifen_evento)
                             WHERE id=$1 AND clinica_id=$2 AND estado<>'anulada' RETURNING id`, [id, clinicaId, usuario.id, m, sif ? sif.sifen_estado : null, sif ? JSON.stringify(sif.sifen_evento) : null]);
@@ -549,6 +553,9 @@ async function crearNotaCredito(clinicaId, id, datos, usuario, a) {
   }
   const serie = await serieActiva(clinicaId, fiscal ? 'nota_credito_fiscal' : 'nota_credito_interna');
   const nc = await conCandado([`factura:${id}`, `nc:serie:${clinicaId}`], async () => {
+    const vigente = (await query('SELECT estado, sifen_estado FROM facturas WHERE id=$1', [id])).rows[0]; // pudieron anularla mientras se cargaba la nota
+    if (vigente.estado === 'anulada') throw new ApiError(409, 'La factura está anulada');
+    if (fiscal && vigente.sifen_estado !== 'aprobado') throw new ApiError(409, 'La factura ya no está vigente en el SIFEN.');
     const ya = Number((await query("SELECT COALESCE(SUM(monto),0) s FROM notas_credito WHERE factura_id=$1 AND estado='emitida'", [id])).rows[0].s);
     if (ya + monto > Number(f.total)) throw new ApiError(400, `La nota de crédito no puede superar lo que queda de la factura (Gs. ${(Number(f.total) - ya).toLocaleString('es-PY')}).`);
     const num = await tomarNumero(serie.id);

@@ -8,6 +8,12 @@
 | **Comercial** | `render-pago.yaml` | Base que no vence, servidor siempre encendido y disco para los adjuntos (unos US$ 14 por mes). |
 | **Separada** | `netlify.toml` + backend en Render u otro | Solo si hace falta publicar las pantallas aparte. Render solo ya sirve todo. |
 
+## Página de DOVA en Netlify y sistema en Render (recomendado)
+La página que ven los clientes (funciones, planes, contacto) no necesita base ni servidor: publicada en Netlify abre siempre al instante, aunque Render esté dormido. El sistema, la web de cada clínica y la base siguen en Render.
+
+1. `node scripts/pagina-netlify.js pagina-publica` arma la carpeta (con `DOVA_SISTEMA_URL` si el sistema cambia de dirección).
+2. Netlify → proyecto `dova-py` → Deploys → arrastrar la carpeta.
+
 ## Pantallas en Netlify y backend en otro servidor
 El navegador habla siempre con el dominio de Netlify, que reenvía `/api` y `/c` al backend. Es a propósito: la cookie de sesión es `HttpOnly` y `SameSite=Strict`, y un navegador no la manda a otro dominio. No hay que abrir CORS con credenciales ni guardar tokens en el navegador.
 

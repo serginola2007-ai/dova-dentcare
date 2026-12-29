@@ -70,8 +70,10 @@ router.use('/coberturas', crearRecurso({
     principal: { tipo: 'bool', defecto: true }, activa: { tipo: 'bool', defecto: true },
   },
   despuesDeGuardar: async (f) => {
-    // Solo una cobertura principal por paciente.
-    if (f.principal) await query('UPDATE paciente_coberturas SET principal=false WHERE paciente_id=$1 AND id<>$2', [f.paciente_id, f.id]);
+    // Solo una cobertura principal por paciente. De a una: dos altas a la vez se sacaban la marca entre sí y no quedaba ninguna.
+    if (!f.principal) return;
+    await query("SELECT pg_advisory_xact_lock(hashtext('cobertura:' || $1::text))", [f.paciente_id]);
+    await query('UPDATE paciente_coberturas SET principal=false WHERE paciente_id=$1 AND id<>$2', [f.paciente_id, f.id]);
   },
 }));
 

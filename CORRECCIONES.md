@@ -14,6 +14,21 @@ Al desplegar, Render corre solo las migraciones nuevas (`0021`, `0022`) y el see
 
 
 
+## Auditoría de lo que pasa a la vez (29/12/2026)
+Segunda opinión externa sobre todo el código, dos rondas: cada hallazgo se comprobó acá con una prueba antes de tocar nada. De 17, 15 eran reales (varios, difíciles de que ocurran) y están corregidos; 2 no aplicaban.
+- **Turnos:** atender y cancelar en el mismo instante podía dejar insumos descontados sin el cargo, o un turno cancelado con el cargo puesto. Ahora el segundo recibe el aviso de que otra persona lo cambió. Cuatro toques en «Atendido» dejan un solo cargo y una sola línea en el historial.
+- **Cobros:** anular un cobro es todo o nada (cobro, cuota, caja y factura), y el cierre contable se respeta aunque se cierre en ese momento.
+- **Compras:** no aceptan precios negativos ni inválidos; si algo falla no queda la compra a medias.
+- **Facturas:** no se emite una nota de crédito sobre una factura que se está anulando.
+- **Cobro online:** no se cobra una cuota que se está anulando, y una pasarela lenta ya no ocupa la base.
+- **Insumos:** corregir lo usado en un turno dos veces a la vez descontaba de más. Kits y devoluciones también son todo o nada.
+- **Sesiones:** cambiar una clave o quitar un permiso cierra todo junto. **Coberturas:** siempre queda una sola principal. **Pasar pacientes** de odontólogo no queda por la mitad. **Código de la web:** vale solo el último.
+- **Tareas automáticas:** una que tarda mucho avisa que sigue viva, así otro servidor no la repite.
+- **Avisos al celular:** salen recién cuando lo que avisan quedó guardado.
+- **Datos de ejemplo para mostrar DOVA:** traían la pantalla de Ortodoncia vacía. Ahora vienen 7 casos con controles y cuotas (dos atrasados, dos con deuda), dos meses completos para comparar, presupuestos con fecha real y sin el cartel de «Puesta en marcha».
+- **Página de DOVA** lista para publicarse aparte, en Netlify (`docs/DESPLIEGUE.md`).
+- Pruebas nuevas: `sesiones-atomicas` 5/5, `integridad-simultanea` 13/13, `cruces` 12/12; `cobro-online` 36/36. Con el código anterior fallan. Migración `0097`. Batería completa sin fallas (130 corridas) y seguridad: 785 rutas sin anomalías, 273 relaciones sin cruces entre clínicas, 5.500 pedidos con IDs ajenos sin ningún cambio.
+
 ## Pacientes más a mano (27/12/2026)
 - **Ficha:** arriba quedan Iniciar consulta, Dar turno, Cobrar y WhatsApp; «Unir con otra ficha» y «Eliminar paciente» pasaron a «Más». El resumen dice la última visita, el próximo turno y las veces que faltó (antes decía «Sin consultas» aunque hubiera venido, si nadie había escrito la evolución).
 - **Lista:** muestra última visita, próximo turno y saldo (cada dato solo a quien tiene ese permiso), el total y «Ver más»: antes cortaba en 50 sin avisar. Se puede ordenar por los últimos cargados.

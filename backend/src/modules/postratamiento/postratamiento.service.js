@@ -44,7 +44,7 @@ async function usarSugeridos(clinicaId, u) {
 // Las dos nunca frenan el cambio de estado del turno.
 async function iniciar(clinicaId, turnoId) {
   try {
-    const t = (await query(`SELECT t.id, t.paciente_id, t.odontologo_id, t.fecha::text AS fecha, tr.id AS trat, tr.nombre, tr.seguimiento_dias AS dias FROM turnos t JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.clinica_id=$1 AND t.id=$2`, [clinicaId, turnoId])).rows[0];
+    const t = (await query(`SELECT t.id, t.paciente_id, t.odontologo_id, t.fecha::text AS fecha, tr.id AS trat, tr.nombre, tr.seguimiento_dias AS dias FROM turnos t JOIN tratamientos tr ON tr.id=t.tratamiento_id WHERE t.clinica_id=$1 AND t.id=$2 AND t.estado='atendido'`, [clinicaId, turnoId])).rows[0];
     // Una atención vieja que se carga recién ahora no genera preguntas atrasadas.
     if (!t || !t.dias.length || sumar(t.fecha, t.dias[t.dias.length - 1]) < hoyIso()) return null;
     return await conCandado(`postratamiento:${turnoId}`, async () => {

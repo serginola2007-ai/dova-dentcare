@@ -286,8 +286,11 @@ async function nuevaClaveAdmin(id, actor) {
   if (!u) throw new ApiError(404, 'La clínica no tiene administrador principal');
   if (Number(u.id) === Number(actor.id)) throw new ApiError(400, 'Tu propia contraseña se cambia desde Configuración');
   const clave = `Dova-${crypto.randomBytes(9).toString('base64url')}`;
-  await query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, activo=true WHERE id=$1', [u.id, await cifrado.cifrar(clave)]);
-  await require('../../utils/sesiones').invalidarSesiones(u.id, 'clave_por_soporte');
+  const hash = await cifrado.cifrar(clave);
+  await require('../../config/db').conCandado(`usuario:${Number(u.id)}`, async () => {
+    await query('UPDATE usuarios SET password_hash=$2, debe_cambiar_clave=true, activo=true WHERE id=$1', [u.id, hash]);
+    await require('../../utils/sesiones').invalidarSesiones(u.id, 'clave_por_soporte');
+  });
   await auditar(actor, id, 'clinica_clave_admin', { clinica: c.nombre, usuario: u.username });
   return { usuario: u.username, claveTemporal: clave, aviso: 'Anotá la clave ahora: no se vuelve a mostrar. Se pide cambiarla al ingresar y se cerraron sus sesiones abiertas.' };
 }

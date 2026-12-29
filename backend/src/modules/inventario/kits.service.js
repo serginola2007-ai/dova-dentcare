@@ -3,7 +3,7 @@
    carga a mano). Si falta stock de algún insumo, la sesión se registra igual y se avisa qué no se
    pudo descontar. Nunca descuenta dos veces la misma sesión. */
 const sede = require('../../utils/sede');
-const { query } = require('../../config/db');
+const { query, conCandado } = require('../../config/db');
 const { ApiError } = require('../../middlewares/error.middleware');
 const inventario = require('./inventario.service');
 const alertas = require('../../utils/alertas');
@@ -53,10 +53,13 @@ async function guardar(clinicaId, tratamientoId, items, usuario) {
     const propios = (await query('SELECT id FROM insumos WHERE clinica_id=$1 AND id = ANY($2::int[])', [clinicaId, limpios.map((x) => x.insumoId)])).rows;
     if (propios.length !== limpios.length) throw new ApiError(400, 'Insumo no encontrado');
   }
-  await query('DELETE FROM tratamiento_kits WHERE clinica_id=$1 AND tratamiento_id=$2', [clinicaId, t.id]);
-  for (const x of limpios) {
-    await query('INSERT INTO tratamiento_kits (clinica_id, tratamiento_id, insumo_id, cantidad) VALUES ($1,$2,$3,$4)', [clinicaId, t.id, x.insumoId, x.cantidad]);
-  }
+  // Se cambia todo o nada: si algo falla, queda el kit anterior.
+  await conCandado(`kit:${clinicaId}:${t.id}`, async () => {
+    await query('DELETE FROM tratamiento_kits WHERE clinica_id=$1 AND tratamiento_id=$2', [clinicaId, t.id]);
+    for (const x of limpios) {
+      await query('INSERT INTO tratamiento_kits (clinica_id, tratamiento_id, insumo_id, cantidad) VALUES ($1,$2,$3,$4)', [clinicaId, t.id, x.insumoId, x.cantidad]);
+    }
+  });
   await require('../../utils/auditoria').registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'guardar_kit', modulo: 'inventario', entidadId: t.id, detalle: { items: limpios } });
   return obtener(clinicaId, t.id);
 }
@@ -80,7 +83,7 @@ async function aplicarASesionAhi(clinicaId, sesionId, tratamientoId, usuario) {
        WHERE s.id=$1 LIMIT 1`, [sesionId]);
     if (yaTurno.rowCount) return { ...res, omitido: 'ya se descontó con el turno' };
     res.aplicado = true;
-    for (const x of items) {
+    await conCandado(clavesInsumos(items), async () => { for (const x of items) {
       try {
         const r = await inventario.registrarConsumoProcedimiento(clinicaId, 'sesion', sesionId, { insumoId: x.insumoId, cantidad: x.cantidad }, usuario);
         res.descontados.push({ insumoId: x.insumoId, insumo: x.insumo, cantidad: x.cantidad, stockResultante: Number(r.stockResultante) });
@@ -90,7 +93,7 @@ async function aplicarASesionAhi(clinicaId, sesionId, tratamientoId, usuario) {
       } catch (e) {
         res.faltantes.push({ insumoId: x.insumoId, insumo: x.insumo, cantidad: x.cantidad, motivo: e.status === 409 ? 'stock insuficiente' : 'no se pudo descontar' });
       }
-    }
+    } });
     if (res.faltantes.length) {
       await alertas.alertarAdmins(clinicaId, { clave: `kit-faltante-${tratamientoId}`, titulo: 'Faltó stock para un kit', mensaje: `No se pudo descontar: ${res.faltantes.map((f) => f.insumo).join(', ')}. Revisá el inventario.`, tipo: 'inventario' });
     }
@@ -101,6 +104,8 @@ async function aplicarASesionAhi(clinicaId, sesionId, tratamientoId, usuario) {
 
 /* ============================ Consumo al atender un turno ============================ */
 const r2 = (n) => Math.round(Number(n) * 100) / 100;
+// Varios insumos en una misma transacción: siempre se toman todos juntos (conCandado los ordena), igual que en una compra.
+const clavesInsumos = (l) => l.map((x) => `insumo:${Number(x.insumoId)}`);
 
 // Kit base de la clínica: [{ insumoId, insumo, cantidad, stockActual, stockMinimo, activo }].
 async function itemsBase(clinicaId) {
@@ -158,15 +163,21 @@ async function aplicarATurnoAhi(clinicaId, turnoId, usuario) {
     const kit = t.tratamiento_id && !yaSesion ? (await itemsDe(clinicaId, t.tratamiento_id)).filter((x) => x.activo) : [];
     const base = (await itemsBase(clinicaId)).filter((x) => x.activo);
     if (!kit.length && !base.length) return res;
-    const tomado = await query('UPDATE turnos SET kit_aplicado=true WHERE id=$1 AND clinica_id=$2 AND NOT kit_aplicado RETURNING id', [turnoId, clinicaId]);
-    if (!tomado.rowCount) return res;
+    // Todo el descuento va junto y con los insumos tomados en orden (así dos atenciones no se esperan entre sí).
+    // Solo si sigue atendido: si lo deshicieron en este mismo momento, no se descuenta nada.
+    const hecho = await conCandado([`turno:kit:${Number(turnoId)}`, ...clavesInsumos([...kit, ...base])], async () => {
+      const tomado = await query("UPDATE turnos SET kit_aplicado=true WHERE id=$1 AND clinica_id=$2 AND NOT kit_aplicado AND estado='atendido' RETURNING id", [turnoId, clinicaId]);
+      if (!tomado.rowCount) return false;
+      await descontarLista(clinicaId, turnoId, kit, 'kit', usuario, res, 'Se usó en una atención.');
+      await descontarLista(clinicaId, turnoId, base, 'base', usuario, res, 'Se usó en una atención (kit base).');
+      return true;
+    });
+    if (!hecho) return res;
     res.aplicado = true;
-    await descontarLista(clinicaId, turnoId, kit, 'kit', usuario, res, 'Se usó en una atención.');
-    await descontarLista(clinicaId, turnoId, base, 'base', usuario, res, 'Se usó en una atención (kit base).');
     if (res.faltantes.length) {
       await alertas.alertarAdmins(clinicaId, { clave: `faltante-${res.faltantes.map((f) => f.insumoId).sort((x, y) => x - y).join('-')}`, titulo: 'Faltó stock en una atención', mensaje: `No se pudo descontar: ${res.faltantes.map((f) => f.insumo).join(', ')}. Revisá el inventario.`, tipo: 'inventario' });
     }
-  } catch (e) { console.error('[kits] no se pudo aplicar al turno', e.message); }
+  } catch (e) { console.error('[kits] no se pudo aplicar al turno', e.message); return { aplicado: false, descontados: [], faltantes: [] }; }
   return res;
 }
 
@@ -189,11 +200,14 @@ async function devolver(clinicaId, turnoId, insumoId, cantidad, usuario) {
 async function revertirTurno(clinicaId, turnoId, usuario) { const x = Number.isInteger(Number(turnoId)) ? (await query('SELECT sede_id s FROM turnos WHERE id=$1', [Number(turnoId)])).rows[0] : null; return sede.en(x && x.s, () => revertirTurnoAhi(clinicaId, turnoId, usuario)); }
 async function revertirTurnoAhi(clinicaId, turnoId, usuario) {
   try {
-    const libre = await query('UPDATE turnos SET kit_aplicado=false WHERE id=$1 AND clinica_id=$2 AND kit_aplicado RETURNING id', [turnoId, clinicaId]);
-    if (!libre.rowCount) return { devueltos: 0 };
-    let n = 0;
-    for (const x of await netoTurno(clinicaId, turnoId)) { if (x.cantidad > 0) { await devolver(clinicaId, turnoId, x.insumoId, r2(x.cantidad), usuario); n++; } }
-    if (n) await require('../../utils/auditoria').registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'devolver_insumos_turno', modulo: 'inventario', entidadId: turnoId, detalle: { insumos: n } });
+    const n = await conCandado(`turno:kit:${Number(turnoId)}`, async () => {
+      const libre = await query('UPDATE turnos SET kit_aplicado=false WHERE id=$1 AND clinica_id=$2 AND kit_aplicado RETURNING id', [turnoId, clinicaId]);
+      if (!libre.rowCount) return 0;
+      const usados = (await netoTurno(clinicaId, turnoId)).filter((x) => x.cantidad > 0);
+      return conCandado(clavesInsumos(usados), async () => { for (const x of usados) await devolver(clinicaId, turnoId, x.insumoId, r2(x.cantidad), usuario); return usados.length; });
+    });
+    if (!n) return { devueltos: 0 };
+    await require('../../utils/auditoria').registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'devolver_insumos_turno', modulo: 'inventario', entidadId: turnoId, detalle: { insumos: n } });
     return { devueltos: n };
   } catch (e) { console.error('[kits] no se pudo revertir el turno', e.message); return { devueltos: 0 }; }
 }
@@ -231,20 +245,24 @@ async function corregirTurnoAhi(clinicaId, turnoId, items, usuario) {
   if (new Set(limpios.map((x) => x.insumoId)).size !== limpios.length) throw new ApiError(400, 'Hay un insumo repetido');
   const ins = limpios.length ? (await query('SELECT id, nombre, stock_minimo::float AS minimo FROM insumos WHERE clinica_id=$1 AND id = ANY($2::int[])', [clinicaId, limpios.map((x) => x.insumoId)])).rows : [];
   if (ins.length !== limpios.length) throw new ApiError(400, 'Insumo no encontrado');
-  const actual = await netoTurno(clinicaId, t.id);
   const res = { descontados: [], faltantes: [], devueltos: [] };
-  // Lo que no viene en la lista se considera no usado (cantidad 0).
-  const todos = new Map(actual.map((x) => [x.insumoId, 0]));
-  for (const x of limpios) todos.set(x.insumoId, x.cantidad);
-  for (const [insumoId, nueva] of todos) {
-    const antes = (actual.find((x) => x.insumoId === insumoId) || { cantidad: 0 }).cantidad;
-    const dif = r2(nueva - antes);
-    if (dif > 0) {
-      const i = ins.find((y) => y.id === insumoId);
-      await descontarLista(clinicaId, t.id, [{ insumoId, insumo: i.nombre, cantidad: dif, stockMinimo: i.minimo }], 'correccion', usuario, res, 'Corrección de una atención.');
-    } else if (dif < 0) { await devolver(clinicaId, t.id, insumoId, -dif, usuario); res.devueltos.push({ insumoId, cantidad: -dif }); }
-  }
-  await query('UPDATE turnos SET kit_aplicado=true WHERE id=$1', [t.id]);
+  // Con el turno tomado: dos correcciones a la vez, o una corrección mientras se deshace la atención, no cuentan doble.
+  await conCandado(`turno:kit:${t.id}`, async () => {
+    if ((await exigirTurno(clinicaId, t.id)).estado !== 'atendido') throw new ApiError(409, 'Solo se corrigen los insumos de un turno atendido');
+    const actual = await netoTurno(clinicaId, t.id);
+    // Lo que no viene en la lista se considera no usado (cantidad 0).
+    const todos = new Map(actual.map((x) => [x.insumoId, 0]));
+    for (const x of limpios) todos.set(x.insumoId, x.cantidad);
+    await conCandado(clavesInsumos([...todos.keys()].map((insumoId) => ({ insumoId }))), async () => { for (const [insumoId, nueva] of todos) {
+      const antes = (actual.find((x) => x.insumoId === insumoId) || { cantidad: 0 }).cantidad;
+      const dif = r2(nueva - antes);
+      if (dif > 0) {
+        const i = ins.find((y) => y.id === insumoId);
+        await descontarLista(clinicaId, t.id, [{ insumoId, insumo: i.nombre, cantidad: dif, stockMinimo: i.minimo }], 'correccion', usuario, res, 'Corrección de una atención.');
+      } else if (dif < 0) { await devolver(clinicaId, t.id, insumoId, -dif, usuario); res.devueltos.push({ insumoId, cantidad: -dif }); }
+    } });
+    await query('UPDATE turnos SET kit_aplicado=true WHERE id=$1', [t.id]);
+  });
   await require('../../utils/auditoria').registrar({ clinicaId, usuarioId: usuario.id, usuarioNombre: usuario.nombre, accion: 'corregir_insumos_turno', modulo: 'inventario', entidadId: t.id, detalle: { items: limpios } });
   if (res.faltantes.length) throw new ApiError(409, `No alcanza el stock de: ${res.faltantes.map((f) => f.insumo).join(', ')}. Lo demás se guardó.`);
   return consumosTurno(clinicaId, t.id);

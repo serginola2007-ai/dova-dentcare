@@ -65,7 +65,7 @@ async function cancelar(clinicaId, id, { motivo } = {}, usuario) {
     if ((await query("SELECT 1 FROM web_pagos WHERE cuota_id = ANY($1::int[]) AND estado='pendiente'", [ids])).rowCount) {
       throw new ApiError(409, 'El paciente mandó un comprobante de una de estas cuotas y está en revisión. Revisalo primero en Página web → Pagos para revisar.');
     }
-    if ((await query("SELECT 1 FROM cobros_online WHERE cuota_id = ANY($1::int[]) AND estado='creado' AND vence_en > now()", [ids])).rowCount) {
+    if ((await query("SELECT 1 FROM cobros_online WHERE cuota_id = ANY($1::int[]) AND estado='creado' AND vence_en > now() AND (url_pago IS NOT NULL OR creado_en > now() - interval '1 minute')", [ids])).rowCount) {
       throw new ApiError(409, 'El paciente está pagando una de estas cuotas por internet. Esperá a que termine o a que venza ese pago.');
     }
     const orto = (await query('SELECT id FROM orto_casos WHERE plan_pago_id=$1', [plan.id])).rows[0];
