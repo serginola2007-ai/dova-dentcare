@@ -144,6 +144,9 @@ const hashDe = (url) => decodeURIComponent(url.split('/').pop());
     const tomadas = Number((await q1("SELECT count(*) n FROM pg_stat_activity WHERE datname=current_database() AND state='idle in transaction'")).n); const rl = await Promise.all(par); demora = 0;
     P('mientras la pasarela tarda no queda ninguna conexión de la base tomada', tomadas === 0, { tomadas });
     P('tres toques a la vez: un solo pedido y la misma dirección', creados === antesL + 1 && rl.every((x) => x.s === 200 && x.j.url === rl[0].j.url), rl);
+    const tar = await pac('Tar'); const cuT = await cuota(tar); const tT = await enlace(tar); demora = 1500; const van = req('POST', `/web/publico/pago/${tT}/online`, { cuotaId: cuT });
+    await new Promise((r) => { setTimeout(r, 700); }); await db.query("UPDATE cobros_online SET estado='cancelado' WHERE cuota_id=$1", [cuT]); const rt = await van; demora = 0; const coT = await q1('SELECT estado, url_pago FROM cobros_online WHERE cuota_id=$1', [cuT]);
+    P('una respuesta tardía de la pasarela no revive un pedido cancelado', rt.s === 502 && coT.estado === 'cancelado' && coT.url_pago === null, { rt, coT });
     // 7c) Se anula el plan justo cuando el paciente toca «Pagar ahora»
     const anu = await pac('Anu'); const cuA = await cuota(anu); const tA = await enlace(anu); const antesA = creados; const cl = await db.connect(); let ra;
     try { await cl.query('BEGIN'); await cl.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`cuota:${cuA}`]); const van = req('POST', `/web/publico/pago/${tA}/online`, { cuotaId: cuA }); await new Promise((r) => { setTimeout(r, 500); }); await cl.query("UPDATE cuotas SET estado='anulada' WHERE id=$1", [cuA]); await cl.query('COMMIT'); ra = await van; } finally { cl.release(); }

@@ -27,7 +27,7 @@ Segunda opinión externa sobre todo el código, dos rondas: cada hallazgo se com
 - **Avisos al celular:** salen recién cuando lo que avisan quedó guardado.
 - **Datos de ejemplo para mostrar DOVA:** traían la pantalla de Ortodoncia vacía. Ahora vienen 7 casos con controles y cuotas (dos atrasados, dos con deuda), dos meses completos para comparar, presupuestos con fecha real y sin el cartel de «Puesta en marcha».
 - **Página de DOVA** lista para publicarse aparte, en Netlify (`docs/DESPLIEGUE.md`).
-- Pruebas nuevas: `sesiones-atomicas` 5/5, `integridad-simultanea` 13/13, `cruces` 12/12; `cobro-online` 36/36. Con el código anterior fallan. Migración `0097`. Batería completa sin fallas (130 corridas) y seguridad: 785 rutas sin anomalías, 273 relaciones sin cruces entre clínicas, 5.500 pedidos con IDs ajenos sin ningún cambio.
+- Pruebas nuevas: `sesiones-atomicas` 5/5, `integridad-simultanea` 13/13, `cruces` 12/12; `cobro-online` 37/37. Con el código anterior fallan. Migración `0097`. Batería completa sin fallas (130 corridas) y seguridad: 785 rutas sin anomalías, 273 relaciones sin cruces entre clínicas, 5.500 pedidos con IDs ajenos sin ningún cambio.
 
 ## Pacientes más a mano (27/12/2026)
 - **Ficha:** arriba quedan Iniciar consulta, Dar turno, Cobrar y WhatsApp; «Unir con otra ficha» y «Eliminar paciente» pasaron a «Más». El resumen dice la última visita, el próximo turno y las veces que faltó (antes decía «Sin consultas» aunque hubiera venido, si nadie había escrito la evolución).

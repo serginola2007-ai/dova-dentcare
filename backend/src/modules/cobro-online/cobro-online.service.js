@@ -99,10 +99,12 @@ async function prepararEnPasarela(id, { pt, cuota, monto, pedido, vence }) {
       clinicaId: pt.clinica_id, pedidoComercio: pedido, monto, vence, descripcion: `Cuota ${cuota.numero} de ${cuota.cantidad_cuotas} - ${cli.nombre}`,
       comprador: { nombre: `${pac.nombre} ${pac.apellido}`.trim(), email: pac.email || cli.email || '', documento: pac.ci || '0', telefono: pac.whatsapp || pac.telefono || '' },
     });
-    await query('UPDATE cobros_online SET hash_proveedor=$2, url_pago=$3, actualizado_en=now() WHERE id=$1', [id, r.hash, r.url]);
+    // Si mientras tanto el pedido se canceló, una respuesta tardía no lo revive: el paciente no recibe esa dirección.
+    const ok = await query("UPDATE cobros_online SET hash_proveedor=$2, url_pago=$3, actualizado_en=now() WHERE id=$1 AND estado='creado'", [id, r.hash, r.url]);
+    if (!ok.rowCount) throw new Error('El pago tardó demasiado en prepararse. Volvé a tocar «Pagar ahora».');
     return { url: r.url };
   } catch (e) {
-    await query("UPDATE cobros_online SET estado='cancelado', ultimo_error=$2, actualizado_en=now() WHERE id=$1", [id, String(e.message).slice(0, 300)]);
+    await query("UPDATE cobros_online SET estado='cancelado', ultimo_error=$2, actualizado_en=now() WHERE id=$1 AND estado='creado'", [id, String(e.message).slice(0, 300)]);
     throw new ApiError(502, e.message);
   }
 }
